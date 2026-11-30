@@ -132,8 +132,8 @@ export function Sidebar({ orgSlug, role, orgName = 'Acme Commerce' }: SidebarPro
 
   return (
     <aside
-      className={`relative flex flex-col border-r border-black/[0.08] bg-white transition-all duration-200 select-none z-10 ${
-        collapsed ? 'w-16' : 'w-64'
+      className={`relative flex flex-col border-r border-black/[0.08] bg-white transition-all duration-200 select-none z-10 shrink-0 ${
+        collapsed ? 'w-16' : 'w-[15%]'
       }`}
     >
       {/* Brand Header */}
@@ -206,7 +206,7 @@ export function Sidebar({ orgSlug, role, orgName = 'Acme Commerce' }: SidebarPro
                       }`}
                       title={collapsed ? item.name : undefined}
                     >
-                      <div className="flex items-center gap-2.5 overflow-hidden">
+                      <div className="flex items-center gap-2 overflow-hidden min-w-0">
                         <IconComponent
                           className={`h-4 w-4 shrink-0 transition-colors ${
                             isActive ? 'text-white' : 'text-zinc-500 group-hover:text-black'
@@ -225,7 +225,7 @@ export function Sidebar({ orgSlug, role, orgName = 'Acme Commerce' }: SidebarPro
 
                       {!collapsed && item.badge !== undefined && (
                         <span
-                          className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          className={`ml-1.5 shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                             isActive
                               ? 'bg-white/20 text-white'
                               : item.badgeVariant === 'danger'

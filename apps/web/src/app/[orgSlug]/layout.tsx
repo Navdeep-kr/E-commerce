@@ -120,11 +120,11 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex h-screen w-full min-w-full overflow-hidden bg-white text-black antialiased">
-      {/* Collapsible Left Sidebar */}
+      {/* Collapsible Left Sidebar (15% screen width) */}
       <Sidebar orgSlug={orgSlug} role={currentSession.role} orgName={currentSession.organizationName} />
 
-      {/* Main Workspace Column */}
-      <div className="flex flex-1 flex-col overflow-hidden bg-white w-full min-w-0">
+      {/* Main Workspace Column (85% screen width) */}
+      <div className="flex flex-col overflow-hidden bg-white w-[85%] flex-1 min-w-0">
         {/* Top Header Bar */}
         <Topbar
           session={currentSession}
