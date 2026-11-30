@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { X, ShoppingCart, Package, Headphones, Kanban } from 'lucide-react';
+import { X, ShoppingCart, Package, Headphones, Kanban, Plus, ArrowRight } from 'lucide-react';
 
 interface QuickCreateDialogProps {
   isOpen: boolean;
@@ -13,34 +13,59 @@ interface QuickCreateDialogProps {
 export function QuickCreateDialog({ isOpen, onClose, orgSlug }: QuickCreateDialogProps) {
   const router = useRouter();
 
-  if (!isOpen) return null;
-
   const items = [
     {
-      title: 'Manual Order',
-      description: 'Create phone, wholesale or draft order with stock reservation',
+      keyDigit: '1',
+      title: 'Manual Phone / B2B Order',
+      description: 'Draft custom order with customer lookup and immediate stock reservation',
       icon: ShoppingCart,
-      href: `/${orgSlug}/orders?action=new`,
+      href: `/${orgSlug}/orders/new`,
     },
     {
-      title: 'Product / Variant',
-      description: 'Add new SKU, variant options, pricing, and initial stock',
+      keyDigit: '2',
+      title: 'New Product / Variant SKU',
+      description: 'Add title, price, cost of goods, and initial warehouse bin location',
       icon: Package,
-      href: `/${orgSlug}/catalog?action=new`,
+      href: `/${orgSlug}/catalog`,
     },
     {
-      title: 'Support Ticket',
-      description: 'Log inbound customer ticket from phone, chat or email',
+      keyDigit: '3',
+      title: 'Inbound Support Ticket',
+      description: 'Log customer email, phone inquiry, or return resolution request',
       icon: Headphones,
-      href: `/${orgSlug}/support?action=new`,
+      href: `/${orgSlug}/support`,
     },
     {
-      title: 'Team Task',
-      description: 'Assign operational task with due dates and entity links',
+      keyDigit: '4',
+      title: 'Warehouse Task or Recount',
+      description: 'Assign picking priority, stock discrepancy audit, or restock task',
       icon: Kanban,
-      href: `/${orgSlug}/tasks?action=new`,
+      href: `/${orgSlug}/tasks`,
     },
   ];
+
+  // Number shortcut listener inside modal
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      const matched = items.find((i) => i.keyDigit === e.key);
+      if (matched) {
+        e.preventDefault();
+        onClose();
+        router.push(matched.href);
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose, router, items]);
+
+  if (!isOpen) return null;
 
   function handleSelect(href: string) {
     onClose();
@@ -48,18 +73,35 @@ export function QuickCreateDialog({ isOpen, onClose, orgSlug }: QuickCreateDialo
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-2xl space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <h2 className="text-sm font-semibold text-foreground">Quick Create</h2>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none animate-in fade-in-0 duration-150"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-lg rounded-2xl border border-black/10 bg-white p-5 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-black/[0.08] pb-3.5">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-black text-white">
+              <Plus className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-black">Quick Create</h2>
+              <p className="text-[11px] text-zinc-500">
+                Choose an action or press a number key <kbd className="font-mono font-bold">1–4</kbd>
+              </p>
+            </div>
+          </div>
           <button
             onClick={onClose}
-            className="rounded p-1 text-muted-foreground hover:bg-muted transition-colors"
+            className="rounded-lg p-1.5 text-zinc-400 hover:text-black hover:bg-zinc-100 transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
+        {/* Options */}
         <div className="grid grid-cols-1 gap-2.5">
           {items.map((it, idx) => {
             const IconC = it.icon;
@@ -67,14 +109,23 @@ export function QuickCreateDialog({ isOpen, onClose, orgSlug }: QuickCreateDialo
               <button
                 key={idx}
                 onClick={() => handleSelect(it.href)}
-                className="flex items-start gap-3 rounded-lg border border-border bg-background p-3 text-left hover:border-primary/50 hover:bg-muted/40 transition-all group"
+                className="flex items-center justify-between rounded-xl border border-black/[0.08] bg-zinc-50/60 p-3.5 text-left hover:border-black/30 hover:bg-white hover:shadow-sm transition-all group"
               >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                  <IconC className="h-4 w-4" />
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white border border-black/[0.08] text-black group-hover:bg-black group-hover:text-white transition-colors">
+                    <IconC className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-black">{it.title}</div>
+                    <div className="text-[11px] text-zinc-500 mt-0.5 truncate">{it.description}</div>
+                  </div>
                 </div>
-                <div>
-                  <div className="text-xs font-semibold text-foreground">{it.title}</div>
-                  <div className="text-[11px] text-muted-foreground">{it.description}</div>
+
+                <div className="flex items-center gap-2 shrink-0 ml-3">
+                  <kbd className="rounded-md border border-black/10 bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-zinc-600 shadow-2xs group-hover:border-black/30">
+                    {it.keyDigit}
+                  </kbd>
+                  <ArrowRight className="h-3.5 w-3.5 text-zinc-400 group-hover:text-black group-hover:translate-x-0.5 transition-all" />
                 </div>
               </button>
             );

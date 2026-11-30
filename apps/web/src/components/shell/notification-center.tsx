@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Bell, AlertTriangle, CheckCircle, Package, Clock } from 'lucide-react';
+import { X, Bell, AlertTriangle, CheckCircle, Package, Clock, ShoppingCart, Boxes, DollarSign } from 'lucide-react';
 
 interface NotificationCenterProps {
   isOpen: boolean;
@@ -61,29 +61,46 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
   }
 
+  function dismiss(id: string) {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+  }
+
+  const unreadCount = notifications.filter((n) => n.unread).length;
+
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs">
-      <div className="flex h-full w-full max-w-sm flex-col border-l border-border bg-card shadow-2xl animate-in slide-in-from-right duration-200">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs select-none animate-in fade-in-0 duration-150"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="flex h-full w-full max-w-sm flex-col border-l border-black/10 bg-white shadow-2xl animate-in slide-in-from-right duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-border p-4">
+        <div className="flex items-center justify-between border-b border-black/[0.08] p-4 bg-white">
           <div className="flex items-center gap-2">
-            <Bell className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-semibold text-foreground">Notifications</h2>
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-              {notifications.filter((n) => n.unread).length}
-            </span>
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-black text-white">
+              <Bell className="h-4 w-4" />
+            </div>
+            <h2 className="text-sm font-bold text-black">Notifications</h2>
+            {unreadCount > 0 && (
+              <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                {unreadCount}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={markAllRead}
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Mark all read
-            </button>
+            {unreadCount > 0 && (
+              <button
+                onClick={markAllRead}
+                className="text-xs font-semibold text-zinc-500 hover:text-black transition-colors"
+              >
+                Mark all read
+              </button>
+            )}
             <button
               onClick={onClose}
-              className="rounded p-1 text-muted-foreground hover:bg-muted transition-colors"
+              className="rounded-lg p-1.5 text-zinc-400 hover:text-black hover:bg-zinc-100 transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -91,21 +108,74 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
         </div>
 
         {/* List */}
-        <div className="flex-1 overflow-y-auto divide-y divide-border">
-          {notifications.map((n) => (
-            <div
-              key={n.id}
-              className={`p-4 transition-colors hover:bg-muted/40 ${
-                n.unread ? 'bg-primary/5' : ''
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-semibold text-foreground">{n.title}</span>
-                <span className="shrink-0 text-[10px] text-muted-foreground">{n.time}</span>
+        <div className="flex-1 overflow-y-auto divide-y divide-black/[0.05]">
+          {notifications.length === 0 ? (
+            <div className="p-8 text-center">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-400 mb-2">
+                <Bell className="h-5 w-5" />
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">{n.message}</p>
+              <p className="text-xs font-bold text-black">All caught up!</p>
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Zero unread alerts or operational exceptions.
+              </p>
             </div>
-          ))}
+          ) : (
+            notifications.map((n) => {
+              const iconMap = {
+                order: ShoppingCart,
+                inventory: Boxes,
+                payment: DollarSign,
+                task: Clock,
+              };
+              const IconComp = iconMap[n.type] || Bell;
+
+              return (
+                <div
+                  key={n.id}
+                  className={`p-4 transition-colors relative group hover:bg-zinc-50 ${
+                    n.unread ? 'bg-zinc-50/70' : 'bg-white'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
+                          n.type === 'order'
+                            ? 'bg-rose-50 text-rose-600 border border-rose-200'
+                            : n.type === 'inventory'
+                            ? 'bg-amber-50 text-amber-600 border border-amber-200'
+                            : n.type === 'payment'
+                            ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+                            : 'bg-zinc-100 text-zinc-600'
+                        }`}
+                      >
+                        <IconComp className="h-3 w-3" />
+                      </div>
+                      <span className="text-xs font-bold text-black">{n.title}</span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <span className="shrink-0 text-[10px] font-mono text-zinc-400">{n.time}</span>
+                      <button
+                        onClick={() => dismiss(n.id)}
+                        className="opacity-0 group-hover:opacity-100 text-zinc-400 hover:text-black rounded p-0.5 transition-opacity"
+                        title="Dismiss"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="mt-1.5 text-xs text-zinc-600 pl-8 leading-relaxed">{n.message}</p>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="border-t border-black/[0.08] p-3 bg-zinc-50/80 text-center text-[11px] text-zinc-500">
+          <span>Live Ingest Active • WebSocket Stream connected</span>
         </div>
       </div>
     </div>

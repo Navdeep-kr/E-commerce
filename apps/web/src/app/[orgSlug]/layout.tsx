@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/shell/sidebar';
 import { Topbar } from '@/components/shell/topbar';
 import { CommandPalette } from '@/components/shell/command-palette';
@@ -12,6 +12,7 @@ import { DEMO_USERS, type UserSession } from '@/lib/auth/session';
 
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   const params = useParams();
+  const router = useRouter();
   const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
 
   // State for modals
@@ -22,6 +23,85 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
 
   // Active session context (dynamically retrieved from authenticated cookie)
   const [currentSession, setCurrentSession] = useState<UserSession>(() => DEMO_USERS.admin);
+
+  // Global Keyboard Shortcuts Dispatcher
+  useEffect(() => {
+    let keyBuffer = '';
+    let lastKeyTime = Date.now();
+
+    function handleKeyDown(e: KeyboardEvent) {
+      // 1. Cmd+K or Ctrl+K -> Toggle Command Palette
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      // 2. Escape -> Close any open modal or drawer
+      if (e.key === 'Escape') {
+        setCommandPaletteOpen(false);
+        setShortcutsOpen(false);
+        setQuickCreateOpen(false);
+        setNotificationsOpen(false);
+        return;
+      }
+
+      // If user is focused on an input/textarea/select or contentEditable, do not trigger chord or single-key shortcuts
+      const activeEl = document.activeElement;
+      const tagName = (activeEl?.tagName || '').toLowerCase();
+      const isInput =
+        tagName === 'input' ||
+        tagName === 'textarea' ||
+        tagName === 'select' ||
+        (activeEl as HTMLElement)?.isContentEditable;
+      if (isInput) return;
+
+      // 3. '?' -> Open Shortcut Help Dialog
+      if (e.key === '?' && !commandPaletteOpen && !quickCreateOpen && !notificationsOpen) {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
+
+      // 4. 'n' -> Open Quick Create Dialog
+      if (e.key.toLowerCase() === 'n' && !commandPaletteOpen && !shortcutsOpen && !notificationsOpen) {
+        e.preventDefault();
+        setQuickCreateOpen(true);
+        return;
+      }
+
+      // 5. Chord Navigation: 'g' followed by target letter within 1000ms
+      const now = Date.now();
+      if (now - lastKeyTime > 1000) {
+        keyBuffer = '';
+      }
+      lastKeyTime = now;
+      keyBuffer += e.key.toLowerCase();
+
+      const chordRoutes: Record<string, string> = {
+        gt: `/${orgSlug}/today`,
+        go: `/${orgSlug}/orders`,
+        gi: `/${orgSlug}/inventory`,
+        gf: `/${orgSlug}/fulfillment`,
+        gc: `/${orgSlug}/customers`,
+        gs: `/${orgSlug}/support`,
+        ga: `/${orgSlug}/assistant`,
+        gp: `/${orgSlug}/purchasing`,
+        gr: `/${orgSlug}/reports`,
+        gk: `/${orgSlug}/tasks`,
+      };
+
+      if (chordRoutes[keyBuffer]) {
+        e.preventDefault();
+        const target = chordRoutes[keyBuffer];
+        keyBuffer = '';
+        router.push(target);
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [orgSlug, router, commandPaletteOpen, shortcutsOpen, quickCreateOpen, notificationsOpen]);
 
   useEffect(() => {
     let isMounted = true;
