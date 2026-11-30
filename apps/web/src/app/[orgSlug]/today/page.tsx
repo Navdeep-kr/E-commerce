@@ -147,7 +147,7 @@ export default function TodayDashboardPage() {
           ? `${waitingToPack} orders near carrier dispatch cutoff`
           : '12 batches ready for packing',
       href: `/${orgSlug}/fulfillment`,
-      badgeColor: 'text-orange-600 bg-orange-50 border-orange-200',
+      badgeColor: 'text-orange-700 bg-orange-50 border-orange-300',
       icon: Truck,
       urgent: true,
     },
@@ -160,7 +160,7 @@ export default function TodayDashboardPage() {
           ? `${onHold} orders requiring manual address verification`
           : '4 orders flagged by anti-fraud engine',
       href: `/${orgSlug}/orders`,
-      badgeColor: 'text-rose-600 bg-rose-50 border-rose-200',
+      badgeColor: 'text-rose-700 bg-rose-50 border-rose-300',
       icon: AlertOctagon,
       urgent: true,
     },
@@ -170,7 +170,7 @@ export default function TodayDashboardPage() {
       count: 5,
       subtext: '5 SKUs projected to stock out within 4 days',
       href: `/${orgSlug}/inventory`,
-      badgeColor: 'text-amber-600 bg-amber-50 border-amber-200',
+      badgeColor: 'text-amber-700 bg-amber-50 border-amber-300',
       icon: Boxes,
       urgent: false,
     },
@@ -180,7 +180,7 @@ export default function TodayDashboardPage() {
       count: 3,
       subtext: '3 tickets approaching 4-hour response deadline',
       href: `/${orgSlug}/support`,
-      badgeColor: 'text-blue-600 bg-blue-50 border-blue-200',
+      badgeColor: 'text-blue-700 bg-blue-50 border-blue-300',
       icon: Headphones,
       urgent: false,
     },
@@ -380,31 +380,33 @@ export default function TodayDashboardPage() {
               <Link
                 key={item.id}
                 href={item.href}
-                className="group rounded-2xl border border-black/[0.08] bg-white p-4.5 shadow-2xs hover:border-black/30 hover:shadow-md transition-all flex flex-col justify-between space-y-3"
+                className="group rounded-2xl border border-black/[0.08] bg-white p-5 shadow-xs hover:border-black/40 hover:shadow-md transition-all flex flex-col justify-between min-h-[175px]"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-50 border border-black/[0.06] text-black group-hover:bg-black group-hover:text-white transition-colors">
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-bold font-mono border ${item.badgeColor}`}
-                  >
-                    {item.count}
-                  </span>
-                </div>
-
                 <div>
-                  <h3 className="text-xs font-bold text-black group-hover:text-black">
-                    {item.title}
-                  </h3>
-                  <p className="text-[11px] text-zinc-500 mt-0.5 font-medium leading-relaxed">
-                    {item.subtext}
-                  </p>
+                  <div className="flex items-center justify-between mb-3.5">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-50 border border-black/[0.08] text-black group-hover:bg-black group-hover:text-white transition-colors shrink-0">
+                      <Icon className="h-4.5 w-4.5" />
+                    </div>
+                    <span
+                      className={`inline-flex items-center justify-center min-w-[26px] h-6 px-2 text-xs font-bold font-mono rounded-full border shadow-2xs ${item.badgeColor}`}
+                    >
+                      {item.count}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-bold text-black tracking-tight group-hover:text-black leading-snug">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-zinc-500 mt-1 font-medium leading-relaxed">
+                      {item.subtext}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="pt-2 border-t border-black/[0.05] flex items-center justify-between text-[11px] font-bold text-black">
+                <div className="pt-3 mt-4 border-t border-black/[0.06] flex items-center justify-between text-xs font-bold text-black group-hover:text-black">
                   <span>Take action</span>
-                  <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="h-3.5 w-3.5 text-zinc-400 group-hover:text-black group-hover:translate-x-1 transition-all" />
                 </div>
               </Link>
             );

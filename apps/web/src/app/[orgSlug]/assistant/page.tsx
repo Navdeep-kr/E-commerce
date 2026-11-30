@@ -471,7 +471,7 @@ export default function AssistantPage() {
         {/* Tab 3: Anomaly Radar */}
         {activeTab === 'anomalies' && (
           <div className="space-y-4 overflow-y-auto max-h-full bg-white select-none">
-            <div className="flex items-center justify-between bg-white p-4.5 rounded-2xl border border-black/[0.08] shadow-2xs">
+            <div className="flex items-center justify-between bg-white p-5 rounded-2xl border border-black/[0.08] shadow-2xs">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-50 text-rose-600 border border-rose-200">
                   <AlertTriangle className="h-4 w-4" />
