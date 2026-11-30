@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ArrowUpRight, ArrowDownRight, Minus } from 'lucide-react';
+import { Sparkline } from '@/components/ui/sparkline';
 
 export interface KPICardProps {
   title: string;
@@ -17,6 +18,10 @@ export interface KPICardProps {
   };
   icon?: React.ReactNode;
   alert?: boolean;
+  sparkline?: number[];
+  sparklineColor?: string;
+  badge?: string;
+  footer?: React.ReactNode;
   className?: string;
 }
 
@@ -30,6 +35,10 @@ export function KPICard({
   trend,
   icon,
   alert = false,
+  sparkline,
+  sparklineColor,
+  badge,
+  footer,
   className = '',
 }: KPICardProps) {
   // Support both changePercent and trend object
@@ -41,46 +50,95 @@ export function KPICard({
     ? !isPositive && trend.value !== 0
     : changePercent !== undefined && changePercent < 0;
 
+  // Determine line color if not explicitly provided
+  const computedSparklineColor =
+    sparklineColor || (isPositive ? '#059669' : isNegative ? '#dc2626' : '#000000');
+
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border bg-white p-5 shadow-sm transition-all hover:shadow-md ${
-        alert ? 'border-orange-500 bg-orange-50/40' : 'border-zinc-200'
+      className={`relative overflow-hidden rounded-2xl border bg-white p-5 shadow-xs transition-all hover:shadow-md hover:border-black/30 flex flex-col justify-between ${
+        alert ? 'border-orange-500 bg-orange-50/20' : 'border-black/[0.08]'
       } ${className}`}
     >
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-bold uppercase tracking-wider text-black">{title}</span>
-        {icon && <div className="text-zinc-700">{icon}</div>}
-      </div>
-
-      <div className="mt-3 flex items-baseline justify-between">
-        <div className="text-2xl font-black font-mono tracking-tight text-black">{value}</div>
-
-        {effectiveChange !== undefined && (
-          <div
-            className={`inline-flex items-center gap-0.5 rounded-full px-2.5 py-0.5 text-xs font-bold border ${
-              isPositive
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : isNegative
-                ? 'bg-rose-50 text-rose-700 border-rose-200'
-                : 'bg-orange-50 text-orange-700 border-orange-200'
-            }`}
-          >
-            {isPositive && <ArrowUpRight className="h-3.5 w-3.5 text-emerald-600" />}
-            {isNegative && <ArrowDownRight className="h-3.5 w-3.5 text-rose-600" />}
-            {!isPositive && !isNegative && <Minus className="h-3.5 w-3.5 text-orange-600" />}
-            <span>{Math.abs(effectiveChange)}%</span>
+      {/* Top Header Row */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 truncate">
+            {title}
+          </span>
+          {badge && (
+            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-black border border-black/[0.08]">
+              {badge}
+            </span>
+          )}
+        </div>
+        {icon && (
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-50 text-zinc-700 border border-black/[0.06] shrink-0">
+            {icon}
           </div>
         )}
       </div>
 
-      {description && (
-        <div className="mt-2 text-xs font-medium text-zinc-600">{description}</div>
-      )}
+      {/* Main Metric & Sparkline Row */}
+      <div className="mt-4 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-2xl font-black font-mono tracking-tight text-black truncate">
+            {value}
+          </div>
 
-      {!description && (previousValue || periodLabel) && (
-        <div className="mt-2 text-[11px] font-medium text-zinc-600">
-          {previousValue && <span className="font-mono text-black font-semibold">{previousValue} </span>}
-          <span>{periodLabel}</span>
+          {effectiveChange !== undefined && (
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <span
+                className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold border ${
+                  isPositive
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : isNegative
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-zinc-50 text-zinc-700 border-zinc-200'
+                }`}
+              >
+                {isPositive && <ArrowUpRight className="h-3 w-3 text-emerald-600" />}
+                {isNegative && <ArrowDownRight className="h-3 w-3 text-rose-600" />}
+                {!isPositive && !isNegative && <Minus className="h-3 w-3 text-zinc-500" />}
+                <span>
+                  {effectiveChange > 0 ? '+' : ''}
+                  {effectiveChange}%
+                </span>
+              </span>
+
+              {periodLabel && (
+                <span className="text-[11px] text-zinc-400 font-medium truncate">
+                  {periodLabel}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Optional SVG Sparkline */}
+        {sparkline && sparkline.length >= 2 && (
+          <div className="shrink-0 mb-1">
+            <Sparkline
+              data={sparkline}
+              width={105}
+              height={38}
+              color={computedSparklineColor}
+              strokeWidth={2}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Optional Description or Previous Value Footer */}
+      {(description || previousValue || footer) && (
+        <div className="mt-3.5 pt-3 border-t border-black/[0.05] text-[11px] text-zinc-500 flex items-center justify-between">
+          {description && <span className="font-medium truncate">{description}</span>}
+          {previousValue && (
+            <span>
+              Previous: <strong className="font-mono text-black font-bold">{previousValue}</strong>
+            </span>
+          )}
+          {footer && <div>{footer}</div>}
         </div>
       )}
     </div>
