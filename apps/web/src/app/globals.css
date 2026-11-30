@@ -94,6 +94,23 @@ main {
   min-width: 100%;
 }
 
+/* ============================================================ */
+/* SIDEBAR: NO-SCROLL LAYOUT & HIDDEN SCROLLBARS                */
+/* ============================================================ */
+aside,
+aside nav {
+  overflow: hidden !important;
+  scrollbar-width: none !important; /* Firefox */
+  -ms-overflow-style: none !important; /* IE and Edge */
+}
+
+aside::-webkit-scrollbar,
+aside nav::-webkit-scrollbar {
+  display: none !important; /* Chrome, Safari, Opera */
+  width: 0 !important;
+  height: 0 !important;
+}
+
 /* 1. Force pages, sections, tables, cards to be pure 100% white */
 section, main, aside, header, nav, footer,
 table, thead, tbody, tr, th, td,
