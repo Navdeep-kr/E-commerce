@@ -17,8 +17,12 @@ import {
   Volume2,
   Clock,
   ExternalLink,
+  Camera,
+  ScanBarcode,
 } from 'lucide-react';
 import { FulfillmentService, type PackVerificationLine } from '@storefront-ops/core';
+import { BarcodeScannerModal } from '@/components/ui/barcode-scanner-modal';
+import { toast } from '@/components/ui/toast';
 
 interface OrderPackage {
   id: string;
@@ -82,6 +86,8 @@ export default function PackStationPage() {
   const [alertError, setAlertError] = useState<string | null>(null);
   const [selectedBox, setSelectedBox] = useState<string>('box-md');
   const [packageWeightLbs, setPackageWeightLbs] = useState<number>(2.4);
+  const [scannerModalOpen, setScannerModalOpen] = useState(false);
+  const [justScannedSku, setJustScannedSku] = useState<string | null>(null);
 
   // Carrier Rates
   const [rates, setRates] = useState<CarrierRate[]>([
@@ -182,17 +188,19 @@ export default function PackStationPage() {
     }
   };
 
-  const handleBarcodeSubmit = (e?: React.FormEvent) => {
+  const handleBarcodeSubmit = (e?: React.FormEvent, overrideCode?: string) => {
     if (e) e.preventDefault();
-    if (!scanInput.trim()) return;
+    const rawCode = overrideCode || scanInput;
+    if (!rawCode.trim()) return;
 
-    const code = scanInput.trim();
+    const code = rawCode.trim();
     setScanInput('');
     setAlertError(null);
 
     // If scanning order barcode to switch orders
     if (code.toUpperCase().startsWith('ORD-')) {
       setActiveOrderNumber(code.toUpperCase());
+      toast.info('Switched Order Queue', `Active pack terminal moved to ${code.toUpperCase()}`);
       return;
     }
 
@@ -202,12 +210,21 @@ export default function PackStationPage() {
     if (result.mismatch) {
       playSound('error');
       setAlertError(result.message);
+      toast.error('Scan Mismatch', result.message);
     } else {
       setLines(result.lines);
+      const matched = lines.find((l) => l.sku === code || l.barcode === code);
+      if (matched) {
+        setJustScannedSku(matched.sku);
+        setTimeout(() => setJustScannedSku(null), 1200);
+      }
+
       if (result.isComplete) {
         playSound('complete');
+        toast.success('All Items Verified!', 'Order is packed and ready for shipping label generation.');
       } else {
         playSound('success');
+        toast.success('Item Verified', `Scanned ${matched?.variantTitle || code}`);
       }
     }
   };
@@ -242,13 +259,16 @@ export default function PackStationPage() {
           elapsedSeconds: elapsed,
         });
         playSound('complete');
+        toast.success('Shipping Label Dispatched', `Tracking #${data.shipment.trackingNumber} via ${data.shipment.carrier}`);
       } else {
         setAlertError(data.error || 'Failed to purchase shipping label.');
         playSound('error');
+        toast.error('Dispatch Failed', data.error || 'Could not purchase carrier label.');
       }
     } catch {
       setAlertError('Network error connecting to shipping service.');
       playSound('error');
+      toast.error('Network Error', 'Could not reach carrier fulfillment service.');
     } finally {
       setIsProcessing(false);
     }
@@ -433,6 +453,15 @@ export default function PackStationPage() {
                   />
                 </div>
                 <button
+                  type="button"
+                  onClick={() => setScannerModalOpen(true)}
+                  className="rounded-lg border border-zinc-300 bg-white px-3.5 py-3 text-xs font-bold text-black hover:bg-zinc-100 transition-colors shadow-2xs flex items-center gap-1.5 shrink-0"
+                  title="Open Camera Barcode Scanner"
+                >
+                  <Camera className="h-4 w-4 text-black" />
+                  <span className="hidden sm:inline">Camera</span>
+                </button>
+                <button
                   type="submit"
                   className="rounded-lg bg-black px-5 py-3 text-sm font-bold text-white hover:bg-zinc-800 transition-colors shadow-sm"
                 >
@@ -515,11 +544,16 @@ export default function PackStationPage() {
               <div className="divide-y divide-zinc-200">
                 {lines.map((item) => {
                   const isLineDone = item.quantityScanned >= item.quantityOrdered;
+                  const isJustScanned = justScannedSku === item.sku;
                   return (
                     <div
                       key={item.sku}
-                      className={`py-3.5 flex items-center justify-between transition-colors bg-white ${
-                        isLineDone ? 'opacity-80' : ''
+                      className={`py-3.5 px-3 rounded-xl transition-all duration-300 flex items-center justify-between ${
+                        isJustScanned
+                          ? 'bg-emerald-50 ring-2 ring-emerald-500 shadow-sm'
+                          : isLineDone
+                          ? 'bg-zinc-50/50 opacity-80'
+                          : 'bg-white'
                       }`}
                     >
                       <div className="flex items-center gap-3">
@@ -688,6 +722,16 @@ export default function PackStationPage() {
           </div>
         </div>
       )}
+      {/* Camera Barcode Scanner Modal */}
+      <BarcodeScannerModal
+        isOpen={scannerModalOpen}
+        onClose={() => setScannerModalOpen(false)}
+        onScan={(code) => {
+          setScannerModalOpen(false);
+          handleBarcodeSubmit(undefined, code);
+        }}
+        title={`Camera Barcode Scanner • Order ${activeOrderNumber}`}
+      />
     </div>
   );
 }

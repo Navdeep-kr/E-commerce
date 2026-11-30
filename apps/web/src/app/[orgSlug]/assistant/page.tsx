@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import {
   Sparkles,
   ShieldAlert,
@@ -16,7 +16,11 @@ import {
   ArrowRight,
   CheckCircle2,
   Lock,
+  Boxes,
+  Plus,
 } from 'lucide-react';
+import { Sparkline } from '@/components/ui/sparkline';
+import { toast } from '@/components/ui/toast';
 
 interface ChatMessage {
   id: string;
@@ -279,86 +283,184 @@ export default function AssistantPage() {
 
         {/* Tab 2: Demand Forecast */}
         {activeTab === 'forecast' && (
-          <div className="bg-white rounded-xl border border-zinc-200 shadow-sm p-6 space-y-6 overflow-y-auto max-h-full">
-            <div className="flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-black/[0.08] shadow-xs p-6 space-y-6 overflow-y-auto max-h-full">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/[0.06] pb-4">
               <div>
-                <h2 className="text-lg font-bold text-black flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5 text-black" /> Catalog Demand Forecasting &amp; Stockout Engine
+                <h2 className="text-base font-bold text-black flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5 text-black" /> Catalog Demand Forecasting &amp; Stockout Trajectory
                 </h2>
-                <p className="text-xs text-zinc-600 mt-1">
-                  Blends 7-day velocity (60%) and 30-day baseline (40%) to project stockout dates and recommend reorder POs.
+                <p className="text-xs text-zinc-500 mt-1">
+                  Blends 7-day weighted velocity (60%) and 30-day baseline (40%) to project stockout dates and recommend reorder POs.
                 </p>
               </div>
-              <span className="text-xs text-zinc-500 font-medium">Updated: Just now</span>
+              <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 font-bold bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                Live Predictive Model Active
+              </span>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-white border-b border-zinc-200 text-xs font-bold text-black uppercase">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-zinc-50/70 border-b border-black/[0.08] text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
                   <tr>
-                    <th className="py-3 px-4">SKU / Product</th>
-                    <th className="py-3 px-4">Available Stock</th>
-                    <th className="py-3 px-4">Daily Velocity (7d / 30d)</th>
-                    <th className="py-3 px-4">Days Remaining</th>
-                    <th className="py-3 px-4">Projected Stockout</th>
-                    <th className="py-3 px-4">Urgency</th>
-                    <th className="py-3 px-4 text-right">Recommended Reorder</th>
+                    <th className="py-3 px-4">SKU &amp; Product</th>
+                    <th className="py-3 px-4">Available</th>
+                    <th className="py-3 px-4">7d Velocity Trajectory</th>
+                    <th className="py-3 px-4">Runout Timeline</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Recommended Reorder PO</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-200 font-medium">
-                  <tr className="hover:bg-zinc-50">
-                    <td className="py-3 px-4 font-bold text-black">
-                      <div>Heavyweight Cotton Hoodie</div>
-                      <div className="text-xs text-zinc-500 font-mono font-normal">SKU-HOODIE-BLK-M</div>
+                <tbody className="divide-y divide-black/[0.05] font-medium">
+                  {/* SKU 1 */}
+                  <tr className="hover:bg-zinc-50/60 transition-colors">
+                    <td className="py-4 px-4 font-bold text-black">
+                      <div className="text-sm font-bold">Heavyweight Cotton Hoodie</div>
+                      <div className="text-[11px] text-zinc-500 font-mono font-normal mt-0.5">SKU-HOODIE-BLK-M</div>
                     </td>
-                    <td className="py-3 px-4 font-bold text-red-600">8 units</td>
-                    <td className="py-3 px-4 text-zinc-700">3.0 / 2.5 (avg 2.8/day)</td>
-                    <td className="py-3 px-4 font-bold text-red-600">3 days</td>
-                    <td className="py-3 px-4 text-red-600 font-bold">Nov 4, 2026</td>
-                    <td className="py-3 px-4">
-                      <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-white text-red-600 border border-red-300 shadow-xs">
-                        CRITICAL
+                    <td className="py-4 px-4 font-mono font-bold text-rose-600 text-sm">
+                      8 units
+                    </td>
+                    <td className="py-4 px-4">
+                      <div className="flex items-center gap-2">
+                        <Sparkline
+                          data={[2.1, 2.4, 2.8, 3.2, 3.0, 3.6, 4.0]}
+                          width={95}
+                          height={28}
+                          color="#dc2626"
+                          strokeWidth={2}
+                        />
+                        <span className="font-mono text-[11px] text-zinc-500 font-semibold">2.8/day</span>
+                      </div>
+                    </td>
+                    <td className="py-4 px-4">
+                      <div className="space-y-1 w-32">
+                        <div className="flex justify-between text-[11px] font-mono">
+                          <span className="font-bold text-rose-600">3 days</span>
+                          <span className="text-zinc-400">Nov 4</span>
+                        </div>
+                        <div className="h-1.5 w-full bg-zinc-100 rounded-full overflow-hidden">
+                          <div className="h-full bg-rose-600 w-[12%]" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-4 px-4">
+                      <span className="px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                        ● CRITICAL STOCKOUT
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-bold text-black">
-                      135 units ($2,970.00)
+                    <td className="py-4 px-4 text-right">
+                      <div className="font-mono font-bold text-black text-xs">
+                        135 units ($2,970.00)
+                      </div>
+                      <button
+                        onClick={() => {
+                          toast.success('PO Draft Generated', 'Drafted PO #PO-409 for 135 units of Heavyweight Cotton Hoodie ($2,970.00).');
+                        }}
+                        className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-black px-2.5 py-1 text-[11px] font-bold text-white hover:bg-zinc-800 transition-colors shadow-2xs"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>Draft PO</span>
+                      </button>
                     </td>
                   </tr>
 
-                  <tr className="hover:bg-zinc-50">
-                    <td className="py-3 px-4 font-bold text-black">
-                      <div>Structured Baseball Cap</div>
-                      <div className="text-xs text-zinc-500 font-mono font-normal">SKU-CAP-NVY-OS</div>
+                  {/* SKU 2 */}
+                  <tr className="hover:bg-zinc-50/60 transition-colors">
+                    <td className="py-4 px-4 font-bold text-black">
+                      <div className="text-sm font-bold">Structured Baseball Cap</div>
+                      <div className="text-[11px] text-zinc-500 font-mono font-normal mt-0.5">SKU-CAP-NVY-OS</div>
                     </td>
-                    <td className="py-3 px-4 font-bold text-red-600">2 units</td>
-                    <td className="py-3 px-4 text-zinc-700">2.0 / 1.5 (avg 1.8/day)</td>
-                    <td className="py-3 px-4 font-bold text-red-600">1 day</td>
-                    <td className="py-3 px-4 text-red-600 font-bold">Nov 2, 2026</td>
-                    <td className="py-3 px-4">
-                      <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-white text-red-600 border border-red-300 shadow-xs">
-                        CRITICAL
+                    <td className="py-4 px-4 font-mono font-bold text-rose-600 text-sm">
+                      2 units
+                    </td>
+                    <td className="py-4 px-4">
+                      <div className="flex items-center gap-2">
+                        <Sparkline
+                          data={[1.2, 1.4, 1.5, 1.7, 2.0, 2.2, 2.5]}
+                          width={95}
+                          height={28}
+                          color="#dc2626"
+                          strokeWidth={2}
+                        />
+                        <span className="font-mono text-[11px] text-zinc-500 font-semibold">1.8/day</span>
+                      </div>
+                    </td>
+                    <td className="py-4 px-4">
+                      <div className="space-y-1 w-32">
+                        <div className="flex justify-between text-[11px] font-mono">
+                          <span className="font-bold text-rose-600">1 day</span>
+                          <span className="text-zinc-400">Nov 2</span>
+                        </div>
+                        <div className="h-1.5 w-full bg-zinc-100 rounded-full overflow-hidden">
+                          <div className="h-full bg-rose-600 w-[5%]" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-4 px-4">
+                      <span className="px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                        ● CRITICAL STOCKOUT
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-bold text-black">
-                      80 units ($600.00)
+                    <td className="py-4 px-4 text-right">
+                      <div className="font-mono font-bold text-black text-xs">
+                        80 units ($600.00)
+                      </div>
+                      <button
+                        onClick={() => {
+                          toast.success('PO Draft Generated', 'Drafted PO #PO-410 for 80 units of Structured Baseball Cap ($600.00).');
+                        }}
+                        className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-black px-2.5 py-1 text-[11px] font-bold text-white hover:bg-zinc-800 transition-colors shadow-2xs"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>Draft PO</span>
+                      </button>
                     </td>
                   </tr>
 
-                  <tr className="hover:bg-zinc-50">
-                    <td className="py-3 px-4 font-bold text-black">
-                      <div>Organic Crewneck T-Shirt</div>
-                      <div className="text-xs text-zinc-500 font-mono font-normal">SKU-TSHIRT-WHT-L</div>
+                  {/* SKU 3 */}
+                  <tr className="hover:bg-zinc-50/60 transition-colors">
+                    <td className="py-4 px-4 font-bold text-black">
+                      <div className="text-sm font-bold">Organic Crewneck T-Shirt</div>
+                      <div className="text-[11px] text-zinc-500 font-mono font-normal mt-0.5">SKU-TSHIRT-WHT-L</div>
                     </td>
-                    <td className="py-3 px-4 font-bold text-green-700">150 units</td>
-                    <td className="py-3 px-4 text-zinc-700">5.0 / 4.0 (avg 4.6/day)</td>
-                    <td className="py-3 px-4 font-bold text-green-700">32 days</td>
-                    <td className="py-3 px-4 text-zinc-600">Dec 3, 2026</td>
-                    <td className="py-3 px-4">
-                      <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-white text-green-700 border border-green-300 shadow-xs">
-                        HEALTHY
+                    <td className="py-4 px-4 font-mono font-bold text-emerald-600 text-sm">
+                      150 units
+                    </td>
+                    <td className="py-4 px-4">
+                      <div className="flex items-center gap-2">
+                        <Sparkline
+                          data={[4.2, 4.5, 4.4, 4.6, 4.8, 4.7, 4.6]}
+                          width={95}
+                          height={28}
+                          color="#059669"
+                          strokeWidth={2}
+                        />
+                        <span className="font-mono text-[11px] text-zinc-500 font-semibold">4.6/day</span>
+                      </div>
+                    </td>
+                    <td className="py-4 px-4">
+                      <div className="space-y-1 w-32">
+                        <div className="flex justify-between text-[11px] font-mono">
+                          <span className="font-bold text-emerald-700">32 days</span>
+                          <span className="text-zinc-400">Dec 3</span>
+                        </div>
+                        <div className="h-1.5 w-full bg-zinc-100 rounded-full overflow-hidden">
+                          <div className="h-full bg-emerald-500 w-[85%]" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-4 px-4">
+                      <span className="px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        ● HEALTHY
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right font-mono text-zinc-500">0 units ($0.00)</td>
+                    <td className="py-4 px-4 text-right">
+                      <div className="font-mono text-zinc-400 text-xs">
+                        0 units ($0.00)
+                      </div>
+                      <span className="text-[10px] text-zinc-400 font-medium">Above reorder point</span>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -368,104 +470,131 @@ export default function AssistantPage() {
 
         {/* Tab 3: Anomaly Radar */}
         {activeTab === 'anomalies' && (
-          <div className="space-y-4 overflow-y-auto max-h-full bg-white">
-            <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-zinc-200 shadow-sm">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-orange-600" />
-                <h2 className="text-base font-bold text-black">
-                  Active Operations Anomalies (4 Detected)
-                </h2>
+          <div className="space-y-4 overflow-y-auto max-h-full bg-white select-none">
+            <div className="flex items-center justify-between bg-white p-4.5 rounded-2xl border border-black/[0.08] shadow-2xs">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-50 text-rose-600 border border-rose-200">
+                  <AlertTriangle className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-black">
+                    Active Operations Anomalies (4 Detected)
+                  </h2>
+                  <p className="text-[11px] text-zinc-500">
+                    Real-time operational drift detection across returns, payments, inventory, and fulfillment SLA.
+                  </p>
+                </div>
               </div>
-              <span className="text-xs px-2.5 py-1 rounded bg-white border border-orange-300 text-orange-600 font-bold shadow-xs">
+              <span className="text-xs px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-bold">
                 Action Required
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Card 1 */}
-              <div className="bg-white border-2 border-red-200 rounded-xl p-5 shadow-sm space-y-3">
+              <div className="bg-white border border-rose-200 rounded-2xl p-5 shadow-xs space-y-3 hover:border-rose-400 transition-colors">
                 <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-white text-red-600 border border-red-300">
-                    CRITICAL • RETURN_SPIKE
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                    ● CRITICAL • RETURN_SPIKE
                   </span>
-                  <span className="text-xs text-zinc-500">Detected 12m ago</span>
+                  <span className="text-[11px] text-zinc-400 font-mono">12m ago</span>
                 </div>
-                <h3 className="font-bold text-black">
+                <h3 className="font-bold text-black text-sm">
                   Elevated Return Rate on Heavyweight Cotton Hoodie (18.7%)
                 </h3>
-                <p className="text-xs text-zinc-600">
+                <p className="text-xs text-zinc-600 leading-relaxed">
                   14 units returned out of 75 shipped over 30 days. Primary customer reason cited: <em>Defective zipper seam</em>.
                 </p>
-                <div className="pt-2 border-t border-zinc-100 flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-500">Target: SKU-HOODIE-BLK-M</span>
-                  <button className="text-xs px-3 py-1.5 rounded-lg bg-red-600 text-white font-bold hover:bg-red-700 transition shadow-xs">
+                <div className="pt-3 border-t border-black/[0.05] flex items-center justify-between">
+                  <span className="text-[11px] font-mono font-medium text-zinc-500">SKU-HOODIE-BLK-M</span>
+                  <button
+                    onClick={() => {
+                      toast.warning('Stock Quarantined', 'SKU-HOODIE-BLK-M units moved to warehouse quarantine hold for QA inspection.');
+                    }}
+                    className="text-xs px-3 py-1.5 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700 transition shadow-2xs"
+                  >
                     Quarantine Stock
                   </button>
                 </div>
               </div>
 
               {/* Card 2 */}
-              <div className="bg-white border-2 border-orange-300 rounded-xl p-5 shadow-sm space-y-3">
+              <div className="bg-white border border-orange-200 rounded-2xl p-5 shadow-xs space-y-3 hover:border-orange-400 transition-colors">
                 <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-white text-orange-600 border border-orange-300">
-                    HIGH • PAYMENT_FAILURE_SURGE
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
+                    ● HIGH • PAYMENT_FAILURE_SURGE
                   </span>
-                  <span className="text-xs text-zinc-500">Detected 25m ago</span>
+                  <span className="text-[11px] text-zinc-400 font-mono">25m ago</span>
                 </div>
-                <h3 className="font-bold text-black">
+                <h3 className="font-bold text-black text-sm">
                   Elevated Payment Decline Rate (13.1%)
                 </h3>
-                <p className="text-xs text-zinc-600">
+                <p className="text-xs text-zinc-600 leading-relaxed">
                   11 of 84 payment authorizations failed in last 24h. Primary reason: <em>card_velocity_exceeded</em>.
                 </p>
-                <div className="pt-2 border-t border-zinc-100 flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-500">Gateway: Stripe</span>
-                  <button className="text-xs px-3 py-1.5 rounded-lg bg-black text-white font-bold hover:bg-zinc-800 transition shadow-xs">
+                <div className="pt-3 border-t border-black/[0.05] flex items-center justify-between">
+                  <span className="text-[11px] font-mono font-medium text-zinc-500">Gateway: Stripe</span>
+                  <button
+                    onClick={() => {
+                      toast.info('Radar Settings', 'Opening Stripe Fraud Radar rules & blocklist configuration.');
+                    }}
+                    className="text-xs px-3 py-1.5 rounded-xl bg-black text-white font-bold hover:bg-zinc-800 transition shadow-2xs"
+                  >
                     Inspect Radar Rules
                   </button>
                 </div>
               </div>
 
               {/* Card 3 */}
-              <div className="bg-white border-2 border-orange-300 rounded-xl p-5 shadow-sm space-y-3">
+              <div className="bg-white border border-orange-200 rounded-2xl p-5 shadow-xs space-y-3 hover:border-orange-400 transition-colors">
                 <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-white text-orange-600 border border-orange-300">
-                    HIGH • FULFILLMENT_SLA_BREACH_CLUSTER
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
+                    ● HIGH • FULFILLMENT_SLA_BREACH
                   </span>
-                  <span className="text-xs text-zinc-500">Detected 40m ago</span>
+                  <span className="text-[11px] text-zinc-400 font-mono">40m ago</span>
                 </div>
-                <h3 className="font-bold text-black">
-                  3 Orders Past Fulfillment Dispatch SLA
+                <h3 className="font-bold text-black text-sm">
+                  3 Orders Past Fulfillment Dispatch Cutoff
                 </h3>
-                <p className="text-xs text-zinc-600">
+                <p className="text-xs text-zinc-600 leading-relaxed">
                   Orders ORD-101, ORD-103, ORD-104 have exceeded their 24h shipping cutoff in the Main Warehouse.
                 </p>
-                <div className="pt-2 border-t border-zinc-100 flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-500">Carrier: USPS Priority</span>
-                  <button className="text-xs px-3 py-1.5 rounded-lg bg-black text-white font-bold hover:bg-zinc-800 transition shadow-xs">
+                <div className="pt-3 border-t border-black/[0.05] flex items-center justify-between">
+                  <span className="text-[11px] font-mono font-medium text-zinc-500">Carrier: USPS Priority</span>
+                  <button
+                    onClick={() => {
+                      toast.success('Wave Pick Escalated', 'Orders assigned to Pack Station Terminal #01 with high urgency flag.');
+                    }}
+                    className="text-xs px-3 py-1.5 rounded-xl bg-black text-white font-bold hover:bg-zinc-800 transition shadow-2xs"
+                  >
                     Prioritize Wave Pick
                   </button>
                 </div>
               </div>
 
               {/* Card 4 */}
-              <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-3">
+              <div className="bg-white border border-black/[0.08] rounded-2xl p-5 shadow-xs space-y-3 hover:border-black/30 transition-colors">
                 <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-white text-black border border-zinc-300">
-                    MEDIUM • UNUSUAL_VELOCITY_DRAIN
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-700 border border-black/[0.08]">
+                    ● MEDIUM • UNUSUAL_VELOCITY_DRAIN
                   </span>
-                  <span className="text-xs text-zinc-500">Detected 1h ago</span>
+                  <span className="text-[11px] text-zinc-400 font-mono">1h ago</span>
                 </div>
-                <h3 className="font-bold text-black">
+                <h3 className="font-bold text-black text-sm">
                   Sudden Demand Spike on Structured Baseball Cap (12.0x)
                 </h3>
-                <p className="text-xs text-zinc-600">
+                <p className="text-xs text-zinc-600 leading-relaxed">
                   18 units sold in 24h vs 1.5/day baseline. Only 2 units remain available in bin C-04-02.
                 </p>
-                <div className="pt-2 border-t border-zinc-100 flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-500">Target: SKU-CAP-NVY-OS</span>
-                  <button className="text-xs px-3 py-1.5 rounded-lg bg-black text-white font-bold hover:bg-zinc-800 transition shadow-xs">
-                    Create Draft PO
+                <div className="pt-3 border-t border-black/[0.05] flex items-center justify-between">
+                  <span className="text-[11px] font-mono font-medium text-zinc-500">SKU-CAP-NVY-OS</span>
+                  <button
+                    onClick={() => {
+                      toast.success('Emergency PO Dispatched', 'Dispatched expedited purchase order to supplier for 80 units.');
+                    }}
+                    className="text-xs px-3 py-1.5 rounded-xl bg-black text-white font-bold hover:bg-zinc-800 transition shadow-2xs"
+                  >
+                    Emergency Restock PO
                   </button>
                 </div>
               </div>
