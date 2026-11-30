@@ -46,11 +46,11 @@
 }
 
 /* ============================================================ */
-/* TYPOGRAPHY SCALING: 15% BIGGER ACROSS WHOLE APPLICATION     */
+/* TYPOGRAPHY SCALING: 20% SMALLER ACROSS WHOLE APPLICATION     */
 /* ============================================================ */
 
 html {
-  font-size: 19.32px; /* 15% bigger font size (16.8px * 1.15 = 19.32px) */
+  font-size: 15.45px; /* 20% smaller font size to adjust whole content text cleanly (19.32px * 0.80 = 15.45px) */
   -webkit-text-size-adjust: 100%;
   width: 100%;
   min-width: 100%;
@@ -61,15 +61,15 @@ html {
 }
 
 [class*="text-[10px]"] {
-  font-size: 0.83rem !important; /* Scaled 15% */
+  font-size: 0.66rem !important; /* Scaled 20% smaller */
 }
 
 [class*="text-[11px]"] {
-  font-size: 0.90rem !important; /* Scaled 15% */
+  font-size: 0.72rem !important; /* Scaled 20% smaller */
 }
 
 [class*="text-[9px]"] {
-  font-size: 0.75rem !important; /* Scaled 15% */
+  font-size: 0.60rem !important; /* Scaled 20% smaller */
 }
 
 html, body {
