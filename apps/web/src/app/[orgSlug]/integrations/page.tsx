@@ -194,7 +194,11 @@ function IntegrationsContent() {
   };
 
   const filteredCatalog = catalog.filter((item) => {
-    const matchesCategory = categoryFilter === 'all' || item.category === categoryFilter;
+    const matchesCategory =
+      categoryFilter === 'all' ||
+      (categoryFilter === 'shipping'
+        ? item.category === 'shipping' || item.category === 'payments'
+        : item.category === categoryFilter);
     const q = directorySearch.toLowerCase().trim();
     const matchesSearch =
       !q ||
@@ -285,7 +289,7 @@ function IntegrationsContent() {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-zinc-200 overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200">
         <button
           onClick={() => setActiveTab('directory')}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold whitespace-nowrap transition-colors ${
@@ -647,37 +651,70 @@ function IntegrationsContent() {
       {/* Dynamic Multi-Marketplace Connection Modal */}
       {connectModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl space-y-5 text-black max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
+          <div className="w-full max-w-2xl rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl space-y-3.5 text-black">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-2.5">
               <div className="flex items-center gap-2">
-                <Plug className="h-5 w-5 text-black" />
-                <h3 className="text-lg font-bold text-black">Connect {activeDefinition.shortName} Channel</h3>
+                <Plug className="h-4 w-4 text-black" />
+                <h3 className="text-base font-bold text-black">Connect {activeDefinition.shortName} Channel</h3>
               </div>
               <button
                 onClick={() => setConnectModalOpen(false)}
                 className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-black transition-colors"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Platform Selector Dropdown */}
+            {/* Direct Platform Selection Grid (No Dropdown / No Scrolling) */}
             <div>
-              <label className="block text-xs font-bold text-black mb-1">Select Marketplace or Platform</label>
-              <select
-                value={modalPlatform}
-                onChange={(e) => openModalForPlatform(e.target.value as ChannelPlatform)}
-                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-bold text-black"
-              >
-                {catalog.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.region})
-                  </option>
-                ))}
-              </select>
+              <label className="block text-xs font-bold text-black mb-1.5">Marketplace / Platform</label>
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                {catalog.map((c) => {
+                  const selected = modalPlatform === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => openModalForPlatform(c.id)}
+                      className={`rounded-lg border px-2 py-1.5 text-[11px] font-bold text-center transition-colors ${
+                        selected
+                          ? 'bg-black text-white border-black shadow-xs'
+                          : 'bg-white text-zinc-700 border-zinc-200 hover:border-black hover:text-black'
+                      }`}
+                    >
+                      {c.shortName}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <form onSubmit={handleConnectStore} className="space-y-4">
+            <form onSubmit={handleConnectStore} className="space-y-3">
+              {activeDefinition.regionOptions && activeDefinition.regionOptions.length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold text-black mb-1.5">Marketplace Region</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeDefinition.regionOptions.map((r) => {
+                      const selected = marketplaceRegion === r;
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => setMarketplaceRegion(r)}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                            selected
+                              ? 'bg-black text-white border-black'
+                              : 'bg-white text-zinc-700 border-zinc-200 hover:border-black hover:text-black'
+                          }`}
+                        >
+                          {r}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-black mb-1">Store / Seller Account Label</label>
                 <input
@@ -686,70 +723,53 @@ function IntegrationsContent() {
                   value={storeName}
                   onChange={(e) => setStoreName(e.target.value)}
                   placeholder={`e.g. Acme ${activeDefinition.shortName} Store`}
-                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs text-black placeholder-zinc-400 focus:border-black focus:outline-none"
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-xs text-black placeholder-zinc-400 focus:border-black focus:outline-none"
                 />
               </div>
 
-              {activeDefinition.regionOptions && activeDefinition.regionOptions.length > 0 && (
-                <div>
-                  <label className="block text-xs font-bold text-black mb-1">Marketplace Region</label>
-                  <select
-                    value={marketplaceRegion}
-                    onChange={(e) => setMarketplaceRegion(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-black"
-                  >
-                    {activeDefinition.regionOptions.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
               {modalPlatform === 'shopify' ? (
                 <>
-                  <div className="rounded-lg border border-zinc-200 bg-white p-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-black">1-Click Shopify App Install (OAuth)</span>
-                      <span className="text-[10px] font-bold text-green-700 bg-white px-2 py-0.5 rounded border border-green-300">
-                        Recommended
-                      </span>
+                  <div className="rounded-lg border border-zinc-200 bg-white p-2.5 flex items-center justify-between gap-3">
+                    <div>
+                      <span className="text-xs font-bold text-black block">1-Click Shopify App Install (OAuth)</span>
+                      <span className="text-[10px] font-bold text-green-700">Recommended for live stores</span>
                     </div>
                     <a
                       href={`/api/integrations/shopify/authorize?shop=${encodeURIComponent(shopDomain || 'my-store.myshopify.com')}&demo=true`}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-black px-3 py-2 text-xs font-bold text-white hover:bg-zinc-800 transition-colors shadow-sm"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-black px-3 py-1.5 text-xs font-bold text-white hover:bg-zinc-800 transition-colors shadow-sm shrink-0"
                     >
-                      <Plug className="h-4 w-4 text-white" />
-                      <span>Install &amp; Authorize App via Shopify</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-white" />
+                      <Plug className="h-3.5 w-3.5 text-white" />
+                      <span>Authorize Shopify</span>
+                      <ArrowRight className="h-3 w-3 text-white" />
                     </a>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-black mb-1">
-                      Shopify Domain (.myshopify.com)
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={shopDomain}
-                      onChange={(e) => setShopDomain(e.target.value)}
-                      placeholder="your-brand.myshopify.com"
-                      className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs font-mono text-black"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-black mb-1">
-                      Admin API Access Token (Optional for sandbox demo)
-                    </label>
-                    <input
-                      type="password"
-                      value={apiKey}
-                      onChange={(e) => setApiKey(e.target.value)}
-                      placeholder="shpat_xxxxxxxxxxxxxxxxxxxx"
-                      className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs font-mono text-black"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-black mb-1">
+                        Shopify Domain (.myshopify.com)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={shopDomain}
+                        onChange={(e) => setShopDomain(e.target.value)}
+                        placeholder="your-brand.myshopify.com"
+                        className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-mono text-black"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-black mb-1">
+                        Admin API Token (Optional demo)
+                      </label>
+                      <input
+                        type="password"
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        placeholder="shpat_xxxxxxxxxxxxxxxxxxxx"
+                        className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-mono text-black"
+                      />
+                    </div>
                   </div>
                 </>
               ) : modalPlatform === 'woocommerce' ? (
@@ -762,7 +782,7 @@ function IntegrationsContent() {
                       value={storeUrl}
                       onChange={(e) => setStoreUrl(e.target.value)}
                       placeholder="https://store.example.com"
-                      className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs font-mono text-black"
+                      className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-mono text-black"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -774,7 +794,7 @@ function IntegrationsContent() {
                         value={consumerKey}
                         onChange={(e) => setConsumerKey(e.target.value)}
                         placeholder="ck_xxxxxxxxxxxx"
-                        className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs font-mono text-black"
+                        className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-mono text-black"
                       />
                     </div>
                     <div>
@@ -785,13 +805,13 @@ function IntegrationsContent() {
                         value={consumerSecret}
                         onChange={(e) => setConsumerSecret(e.target.value)}
                         placeholder="cs_xxxxxxxxxxxx"
-                        className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs font-mono text-black"
+                        className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-mono text-black"
                       />
                     </div>
                   </div>
                 </>
               ) : (
-                <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-black mb-1">
                       {activeDefinition.sellerIdLabel}
@@ -802,7 +822,7 @@ function IntegrationsContent() {
                       value={sellerId}
                       onChange={(e) => setSellerId(e.target.value)}
                       placeholder={activeDefinition.sellerIdPlaceholder}
-                      className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs font-mono text-black"
+                      className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-mono text-black"
                     />
                   </div>
                   <div>
@@ -814,24 +834,24 @@ function IntegrationsContent() {
                       value={apiKey}
                       onChange={(e) => setApiKey(e.target.value)}
                       placeholder={activeDefinition.tokenPlaceholder}
-                      className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs font-mono text-black"
+                      className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-mono text-black"
                     />
                   </div>
-                </>
+                </div>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-200">
+              <div className="flex items-center justify-end gap-3 pt-2.5 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setConnectModalOpen(false)}
-                  className="px-4 py-2 text-xs font-bold text-zinc-600 hover:text-black transition-colors"
+                  className="px-4 py-1.5 text-xs font-bold text-zinc-600 hover:text-black transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-lg bg-black px-5 py-2 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50 transition-colors shadow-sm"
+                  className="rounded-lg bg-black px-5 py-1.5 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50 transition-colors shadow-sm"
                 >
                   {isSubmitting ? 'Connecting Channel...' : `Connect ${activeDefinition.shortName}`}
                 </button>
