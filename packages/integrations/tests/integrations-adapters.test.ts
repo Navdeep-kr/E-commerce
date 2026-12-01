@@ -6,6 +6,8 @@ import {
   ShopifyAdapter,
   WooCommerceAdapter,
   StripeAdapter,
+  MarketplaceAdapter,
+  MARKETPLACE_CATALOG,
   type WebhookEventPayload,
 } from '../src/index.ts';
 
@@ -207,6 +209,60 @@ describe('Step 14: Integrations Layer & Webhook Resiliency', () => {
       assert.ok(skusFlushed.includes('HOODIE-BLK-M'));
       assert.ok(skusFlushed.includes('TEE-WHT-L'));
       assert.ok(skusFlushed.includes('CAP-NAVY-OS'));
+    });
+  });
+
+  describe('Multi-Marketplace Adapters (Amazon, Flipkart, Meesho & Global)', () => {
+    test('includes Amazon, Flipkart, Meesho, Myntra, and global channels in catalog', () => {
+      const ids = MARKETPLACE_CATALOG.map((m) => m.id);
+      assert.ok(ids.includes('amazon'));
+      assert.ok(ids.includes('flipkart'));
+      assert.ok(ids.includes('meesho'));
+      assert.ok(ids.includes('myntra'));
+      assert.ok(ids.includes('walmart'));
+      assert.ok(ids.includes('ebay'));
+      assert.ok(ids.includes('etsy'));
+      assert.ok(ids.includes('tiktok_shop'));
+    });
+
+    test('normalizes Amazon SP-API order payload into integer minor units', () => {
+      const order = MarketplaceAdapter.normalizeOrder('amazon', {
+        AmazonOrderId: '404-9812345-6712345',
+        PurchaseDate: '2026-12-01T10:00:00Z',
+        OrderTotal: { Amount: '1899.50', CurrencyCode: 'INR' },
+        BuyerInfo: { BuyerName: 'Rohan Sharma', BuyerEmail: 'rohan@example.in' },
+        ShippingAddress: { AddressLine1: '42 MG Road', City: 'Bengaluru', StateOrRegion: 'KA', PostalCode: '560001', CountryCode: 'IN' },
+        OrderItems: [{ SellerSKU: 'KURTA-BLU-M', Title: 'Cotton Kurta', QuantityOrdered: 1, ItemPrice: { Amount: '1899.50' } }],
+      });
+
+      assert.equal(order.orderNumber, '404-9812345-6712345');
+      assert.equal(order.currency, 'INR');
+      assert.equal(order.totalAmountMinor, 189950);
+      assert.equal(order.shippingAddress.country, 'IN');
+      assert.equal(order.lines[0].sku, 'KURTA-BLU-M');
+    });
+
+    test('normalizes Flipkart Seller Hub & Meesho Supplier payloads accurately', () => {
+      const fk = MarketplaceAdapter.normalizeOrder('flipkart', {
+        orderId: 'OD429103948102',
+        customerName: 'Priya Nair',
+        shippingAddress: { addressLine1: '18 Indiranagar', city: 'Bengaluru', state: 'KA', pincode: '560038', country: 'IN' },
+        orderItems: [{ sku: 'HOODIE-BLK-M', title: 'Fleece Hoodie', quantity: 2, priceComponents: { sellingPrice: '1299.00' } }],
+      });
+
+      assert.equal(fk.orderNumber, 'OD429103948102');
+      assert.equal(fk.totalAmountMinor, 259800);
+      assert.equal(fk.currency, 'INR');
+
+      const msh = MarketplaceAdapter.normalizeOrder('meesho', {
+        subOrderNumber: 'MSH-881203',
+        customerName: 'Ananya Verma',
+        totalAmount: '499.00',
+        items: [{ sku: 'TEE-WHT-L', title: 'Classic Tee', quantity: 1, price: '499.00' }],
+      });
+
+      assert.equal(msh.orderNumber, 'MSH-881203');
+      assert.equal(msh.totalAmountMinor, 49900);
     });
   });
 });

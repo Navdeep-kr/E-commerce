@@ -1,12 +1,29 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@storefront-ops/db';
-import { cookies } from 'next/headers';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { MarketplaceAdapter } from '@storefront-ops/integrations';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const connectSchema = z.object({
-  platform: z.enum(['shopify', 'woocommerce', 'carrier', 'stripe']),
-  name: z.string().min(1, 'Store name is required'),
+  platform: z.enum([
+    'amazon',
+    'flipkart',
+    'meesho',
+    'myntra',
+    'ajio',
+    'nykaa',
+    'ebay',
+    'etsy',
+    'walmart',
+    'tiktok_shop',
+    'shopify',
+    'woocommerce',
+    'carrier',
+    'stripe',
+  ]),
+  name: z.string().min(1, 'Channel name is required'),
+  sellerId: z.string().optional(),
+  marketplaceRegion: z.string().optional(),
   shopDomain: z.string().optional(),
   storeUrl: z.string().optional(),
   apiKey: z.string().optional(),
@@ -15,31 +32,35 @@ const connectSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const auth = await requireApiSession('integrations', 'create');
+  if ('errorResponse' in auth) return auth.errorResponse;
+
   try {
-    const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const session = parseSessionToken(sessionCookie);
-
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized: Session missing' }, { status: 401 });
-    }
-
     const body = await request.json();
     const parsed = connectSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Invalid store credentials', details: parsed.error.format() },
+        { error: 'Invalid channel configuration payload', details: parsed.error.format() },
         { status: 400 }
       );
     }
 
-    const { platform, name, shopDomain, storeUrl, apiKey, consumerKey, consumerSecret } = parsed.data;
+    const {
+      platform,
+      name,
+      sellerId,
+      marketplaceRegion,
+      shopDomain,
+      storeUrl,
+      apiKey,
+      consumerKey,
+      consumerSecret,
+    } = parsed.data;
 
-    // Normalization & Validation by platform
     let cleanDomain = shopDomain?.trim();
     if (platform === 'shopify') {
       if (!cleanDomain) {
-        return NextResponse.json({ error: 'Shopify myshopify.com domain is required' }, { status: 400 });
+        return NextResponse.json({ error: 'Shopify .myshopify.com domain is required' }, { status: 400 });
       }
       cleanDomain = cleanDomain.replace(/^https?:\/\//, '').replace(/\/$/, '');
       if (!cleanDomain.includes('.')) {
@@ -57,23 +78,33 @@ export async function POST(request: Request) {
       }
     }
 
-    // Persist store to active organization
+    const isMarketplace = !['shopify', 'woocommerce', 'stripe', 'carrier'].includes(platform);
+    if (isMarketplace && !sellerId?.trim()) {
+      const def = MarketplaceAdapter.getDefinition(platform);
+      return NextResponse.json(
+        { error: `${def?.sellerIdLabel || 'Seller / Supplier ID'} is required for ${platform.toUpperCase()}.` },
+        { status: 400 }
+      );
+    }
+
     const store = db.createStore({
-      organizationId: session.organizationId,
+      organizationId: auth.session.organizationId,
       platform,
-      name,
+      name: name.trim(),
       shopDomain: cleanDomain,
       storeUrl: cleanUrl,
+      sellerId: sellerId?.trim(),
+      marketplaceRegion: marketplaceRegion?.trim(),
       apiKey: apiKey || (consumerKey ? `${consumerKey}:${consumerSecret}` : undefined),
     });
 
     return NextResponse.json({
       success: true,
-      message: `Successfully connected ${name} (${platform.toUpperCase()}) to your organization!`,
+      message: `Connected ${store.name} (${platform.toUpperCase()})! Orders and inventory sync are now active.`,
       store,
     });
   } catch (error) {
     console.error('Integrations connect error:', error);
-    return NextResponse.json({ error: 'Failed to connect store integration' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to connect sales channel' }, { status: 500 });
   }
 }

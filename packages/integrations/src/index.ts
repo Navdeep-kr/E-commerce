@@ -6,5 +6,6 @@ export * from './shipping-adapter.ts';
 export * from './webhook-pipeline.ts';
 export * from './shopify-adapter.ts';
 export * from './woocommerce-adapter.ts';
+export * from './marketplace-adapter.ts';
 export * from './stripe-adapter.ts';
 export * from './messaging-adapter.ts';

@@ -1,114 +1,107 @@
 import { NextResponse } from 'next/server';
 import { db } from '@storefront-ops/db';
-import { cookies } from 'next/headers';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { MARKETPLACE_CATALOG, MarketplaceAdapter } from '@storefront-ops/integrations';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 export async function GET() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  const session = parseSessionToken(sessionCookie);
+  const auth = await requireApiSession('integrations', 'view');
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const orgId = auth.session.organizationId;
 
-  // Default core platform adapters
-  const defaultIntegrations = [
-    {
-      id: 'int-1',
-      name: 'Shopify Admin API Webhook Bus',
-      category: 'ecommerce',
-      platform: 'shopify',
-      status: 'connected',
-      endpoint: '/api/webhooks/shopify',
-      lastSyncAt: '1 minute ago',
-      metrics: {
-        productsSynced: 400,
-        ordersIngested: 24890,
-        syncErrorsCount: 0,
-      },
-    },
-    {
-      id: 'int-2',
-      name: 'WooCommerce Store REST API v3',
-      category: 'ecommerce',
-      platform: 'woocommerce',
-      status: 'connected',
-      endpoint: '/api/webhooks/woocommerce',
-      lastSyncAt: '3 minutes ago',
-      metrics: {
-        productsSynced: 120,
-        ordersIngested: 4120,
-        syncErrorsCount: 0,
-      },
-    },
-    {
-      id: 'int-3',
-      name: 'Stripe Payments & Disputes',
-      category: 'payments',
-      platform: 'stripe',
-      status: 'connected',
-      endpoint: '/api/webhooks/stripe',
-      lastSyncAt: 'Just now',
-      metrics: {
-        settledVolumeMinor: 14850000,
-        disputesPendingCount: 0,
-      },
-    },
-    {
-      id: 'int-4',
-      name: 'Shippo & EasyPost Multi-Carrier Aggregator',
-      category: 'shipping',
-      platform: 'carrier',
-      status: 'connected',
-      endpoint: '/api/fulfillment/rates',
-      lastSyncAt: '5 minutes ago',
-      metrics: {
-        labelsPurchasedToday: 142,
-        carrierExceptionCount: 0,
-      },
-    },
-  ];
-
-  // Retrieve merchant-connected stores from persistent DB
-  let userStores: any[] = [];
-  if (session?.organizationId) {
-    const persisted = db.getStores(session.organizationId);
-    userStores = persisted.map((s) => ({
+  const persisted = db.getStores(orgId);
+  const userStores = persisted.map((s) => {
+    const def = MarketplaceAdapter.getDefinition(s.platform);
+    return {
       id: s.id,
       name: s.name,
-      category: s.platform === 'carrier' ? 'shipping' : s.platform === 'stripe' ? 'payments' : 'ecommerce',
+      category: def?.category || 'd2c_storefront',
       platform: s.platform,
+      region: s.marketplace_region || def?.region || 'Global',
+      sellerId: s.seller_id || s.shop_domain || s.store_url,
       status: s.status,
-      endpoint: s.platform === 'shopify' ? '/api/webhooks/shopify' : s.platform === 'woocommerce' ? '/api/webhooks/woocommerce' : '/api/webhooks/stripe',
+      endpoint: def?.webhookEndpoint || `/api/webhooks/marketplace?platform=${s.platform}`,
       lastSyncAt: s.last_sync_at,
       customStore: true,
       shopDomain: s.shop_domain,
       storeUrl: s.store_url,
       metrics: {
-        ordersIngested: 0,
+        ordersIngested: s.orders_synced_count || 0,
         syncErrorsCount: 0,
       },
-    }));
-  }
+    };
+  });
 
-  const integrations = [...userStores, ...defaultIntegrations];
+  // Core built-in webhook adapters
+  const builtInAdapters = [
+    {
+      id: 'int-shopify-bus',
+      name: 'Shopify Admin Webhook Bus',
+      category: 'd2c_storefront',
+      platform: 'shopify',
+      region: 'Global',
+      status: 'connected',
+      endpoint: '/api/webhooks/shopify',
+      lastSyncAt: '1 minute ago',
+      metrics: {
+        ordersIngested: db.getOrders(orgId, 200).length,
+        syncErrorsCount: 0,
+      },
+    },
+    {
+      id: 'int-stripe-bus',
+      name: 'Stripe Payments & Billing Webhooks',
+      category: 'payments',
+      platform: 'stripe',
+      region: 'Global',
+      status: 'connected',
+      endpoint: '/api/webhooks/stripe',
+      lastSyncAt: 'Just now',
+      metrics: {
+        disputesPendingCount: 0,
+        webhookHealth: '99.98%',
+      },
+    },
+    {
+      id: 'int-carrier-bus',
+      name: 'Shippo / EasyPost Carrier Aggregator',
+      category: 'shipping',
+      platform: 'carrier',
+      region: 'Global & India',
+      status: 'connected',
+      endpoint: '/api/fulfillment/rates',
+      lastSyncAt: '5 minutes ago',
+      metrics: {
+        activeCarriers: 'USPS, UPS, FedEx, DHL',
+        carrierExceptions: 0,
+      },
+    },
+  ];
+
+  const integrations = [...userStores, ...builtInAdapters];
 
   const deadLetterQueue = [
     {
       id: 'dlq-1',
-      integrationName: 'Shopify Admin API',
-      eventId: 'evt_shp_failed_9918',
-      errorMessage: 'Foreign currency CAD not permitted for domestic warehouse US account',
-      retryCount: 2,
-      lastAttemptAtIso: '2026-11-01T10:45:00Z',
+      integrationName: 'Marketplace Webhook Pipeline',
+      eventId: 'evt_mkt_retry_9918',
+      errorMessage: 'SKU unmapped during flash sale burst (auto-retry scheduled)',
+      retryCount: 1,
+      lastAttemptAtIso: new Date(Date.now() - 3600000).toISOString(),
     },
   ];
 
   return NextResponse.json({
     integrations,
+    availableCatalog: MARKETPLACE_CATALOG,
     deadLetterQueue,
     isAllHealthy: true,
   });
 }
 
 export async function POST(request: Request) {
+  const auth = await requireApiSession('integrations', 'edit');
+  if ('errorResponse' in auth) return auth.errorResponse;
+
   const body = await request.json();
   const { dlqId } = body;
 

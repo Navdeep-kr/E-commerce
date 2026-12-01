@@ -50,14 +50,33 @@ export interface StoredUser extends User {
   organization_name: string;
 }
 
+export type StorePlatform =
+  | 'amazon'
+  | 'flipkart'
+  | 'meesho'
+  | 'myntra'
+  | 'ajio'
+  | 'nykaa'
+  | 'ebay'
+  | 'etsy'
+  | 'walmart'
+  | 'tiktok_shop'
+  | 'shopify'
+  | 'woocommerce'
+  | 'stripe'
+  | 'carrier';
+
 export interface StoreIntegration {
   id: string;
   organization_id: string;
-  platform: 'shopify' | 'woocommerce' | 'stripe' | 'carrier';
+  platform: StorePlatform;
   name: string;
   store_url?: string;
   shop_domain?: string;
+  seller_id?: string;
+  marketplace_region?: string;
   api_key?: string;
+  orders_synced_count?: number;
   status: 'connected' | 'disconnected' | 'error';
   created_at: string;
   last_sync_at: string;
@@ -1406,7 +1425,10 @@ class PersistenceEngine {
     const state = this.ensureLoaded();
     const clean = domain.toLowerCase().trim();
     const store = state.stores?.find(
-      (s) => s.shop_domain?.toLowerCase() === clean || s.store_url?.toLowerCase().includes(clean)
+      (s) =>
+        s.shop_domain?.toLowerCase() === clean ||
+        s.store_url?.toLowerCase().includes(clean) ||
+        s.seller_id?.toLowerCase() === clean
     );
     if (!store) return null;
     return state.organizations.find((o) => o.id === store.organization_id) || null;
@@ -1965,10 +1987,12 @@ class PersistenceEngine {
 
   public createStore(data: {
     organizationId: string;
-    platform: 'shopify' | 'woocommerce' | 'stripe' | 'carrier';
+    platform: StorePlatform;
     name: string;
     storeUrl?: string;
     shopDomain?: string;
+    sellerId?: string;
+    marketplaceRegion?: string;
     apiKey?: string;
   }): StoreIntegration {
     const state = this.ensureLoaded();
@@ -1981,12 +2005,26 @@ class PersistenceEngine {
       name: data.name,
       store_url: data.storeUrl,
       shop_domain: data.shopDomain,
+      seller_id: data.sellerId,
+      marketplace_region: data.marketplaceRegion,
       api_key: data.apiKey,
+      orders_synced_count: 0,
       status: 'connected',
       created_at: nowIso,
       last_sync_at: 'Just now',
     };
     state.stores.push(store);
+    this.save();
+    return store;
+  }
+
+  public recordStoreSync(organizationId: string, storeId: string, newOrdersCount: number): StoreIntegration | null {
+    const state = this.ensureLoaded();
+    if (!state.stores) return null;
+    const store = state.stores.find((s) => s.id === storeId && s.organization_id === organizationId);
+    if (!store) return null;
+    store.orders_synced_count = (store.orders_synced_count || 0) + newOrdersCount;
+    store.last_sync_at = 'Just now';
     this.save();
     return store;
   }
