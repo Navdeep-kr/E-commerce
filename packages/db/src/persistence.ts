@@ -392,12 +392,31 @@ export interface StoredCampaign {
   organization_id: string;
   name: string;
   channel: string;
+  channelPlatform?: string;
   status: 'active' | 'paused' | 'completed';
   startDate: string;
   endDate: string;
   adSpendMinor: number;
   attributedRevenueMinor: number;
   newCustomersCount: number;
+}
+
+export interface StoredMarketingChannel {
+  id: string;
+  organization_id: string;
+  platform: string;
+  name: string;
+  account_id: string;
+  tracking_mode?: string;
+  api_token?: string;
+  utm_source: string;
+  utm_medium: string;
+  status: 'connected' | 'paused';
+  ad_spend_synced_minor: number;
+  attributed_revenue_minor: number;
+  campaigns_count: number;
+  last_sync_at: string;
+  created_at: string;
 }
 
 export interface StoredDiscount {
@@ -438,6 +457,7 @@ export interface DatabaseState {
   supportTickets?: StoredSupportTicket[];
   ledgerTransactions?: StoredLedgerTransaction[];
   campaigns?: StoredCampaign[];
+  marketingChannels?: StoredMarketingChannel[];
   discounts?: StoredDiscount[];
   automationStates?: Record<string, StoredAutomationState>;
   tasks: Task[];
@@ -1344,6 +1364,41 @@ class PersistenceEngine {
       },
     ];
 
+    const defaultMarketingChannels: StoredMarketingChannel[] = [
+      {
+        id: 'mch-meta-default',
+        organization_id: defaultOrgId,
+        platform: 'meta_ads',
+        name: 'Acme Meta Ads (IG/FB)',
+        account_id: 'act_10492038491',
+        tracking_mode: 'Server CAPI + Pixel',
+        utm_source: 'instagram',
+        utm_medium: 'paid_social',
+        status: 'connected',
+        ad_spend_synced_minor: 1450000,
+        attributed_revenue_minor: 6800000,
+        campaigns_count: 1,
+        last_sync_at: '2 mins ago',
+        created_at: nowIso,
+      },
+      {
+        id: 'mch-google-default',
+        organization_id: defaultOrgId,
+        platform: 'google_ads',
+        name: 'Acme Google Shopping',
+        account_id: '482-910-3341',
+        tracking_mode: 'Enhanced Conversions + Gtag',
+        utm_source: 'google',
+        utm_medium: 'cpc',
+        status: 'connected',
+        ad_spend_synced_minor: 850000,
+        attributed_revenue_minor: 4650000,
+        campaigns_count: 1,
+        last_sync_at: '5 mins ago',
+        created_at: nowIso,
+      },
+    ];
+
     return {
       organizations: [defaultOrg, secondaryOrg],
       users: demoUsers,
@@ -1362,6 +1417,7 @@ class PersistenceEngine {
       supportTickets: defaultSupportTickets,
       ledgerTransactions: defaultLedgerTransactions,
       campaigns: defaultCampaigns,
+      marketingChannels: defaultMarketingChannels,
       discounts: defaultDiscounts,
       automationStates: {},
       tasks,
@@ -3083,6 +3139,121 @@ class PersistenceEngine {
     const state = this.ensureLoaded();
     if (!state.campaigns) state.campaigns = [];
     return state.campaigns.filter((c) => c.organization_id === organizationId);
+  }
+
+  public createCampaign(
+    organizationId: string,
+    data: Omit<StoredCampaign, 'id' | 'organization_id'>
+  ): StoredCampaign {
+    const state = this.ensureLoaded();
+    if (!state.campaigns) state.campaigns = [];
+    const campaign: StoredCampaign = {
+      id: `cmp-${randomBytes(5).toString('hex')}`,
+      organization_id: organizationId,
+      ...data,
+    };
+    state.campaigns.unshift(campaign);
+    this.save();
+    return campaign;
+  }
+
+  public getMarketingChannels(organizationId: string): StoredMarketingChannel[] {
+    const state = this.ensureLoaded();
+    if (!state.marketingChannels) state.marketingChannels = [];
+    return state.marketingChannels.filter((c) => c.organization_id === organizationId);
+  }
+
+  public connectMarketingChannel(
+    organizationId: string,
+    data: {
+      platform: string;
+      name: string;
+      accountId: string;
+      trackingMode?: string;
+      apiToken?: string;
+      utmSource: string;
+      utmMedium: string;
+    }
+  ): StoredMarketingChannel {
+    const state = this.ensureLoaded();
+    if (!state.marketingChannels) state.marketingChannels = [];
+    const channel: StoredMarketingChannel = {
+      id: `mch-${randomBytes(6).toString('hex')}`,
+      organization_id: organizationId,
+      platform: data.platform,
+      name: data.name,
+      account_id: data.accountId,
+      tracking_mode: data.trackingMode,
+      api_token: data.apiToken,
+      utm_source: data.utmSource,
+      utm_medium: data.utmMedium,
+      status: 'connected',
+      ad_spend_synced_minor: 0,
+      attributed_revenue_minor: 0,
+      campaigns_count: 0,
+      last_sync_at: 'Just now',
+      created_at: new Date().toISOString(),
+    };
+    state.marketingChannels.unshift(channel);
+    this.save();
+    return channel;
+  }
+
+  public recordMarketingChannelSync(
+    organizationId: string,
+    channelId: string,
+    delta: {
+      adSpendMinor: number;
+      attributedRevenueMinor: number;
+      newCustomersCount: number;
+      campaignName: string;
+      channelLabel: string;
+    }
+  ): { channel: StoredMarketingChannel; campaign: StoredCampaign } | null {
+    const state = this.ensureLoaded();
+    if (!state.marketingChannels) return null;
+    const channel = state.marketingChannels.find(
+      (c) => c.id === channelId && c.organization_id === organizationId
+    );
+    if (!channel) return null;
+
+    const today = new Date().toISOString().split('T')[0];
+    if (!state.campaigns) state.campaigns = [];
+    const campaign: StoredCampaign = {
+      id: `cmp-${randomBytes(5).toString('hex')}`,
+      organization_id: organizationId,
+      name: delta.campaignName,
+      channel: delta.channelLabel,
+      channelPlatform: channel.platform,
+      status: 'active',
+      startDate: today,
+      endDate: today,
+      adSpendMinor: delta.adSpendMinor,
+      attributedRevenueMinor: delta.attributedRevenueMinor,
+      newCustomersCount: delta.newCustomersCount,
+    };
+    state.campaigns.unshift(campaign);
+
+    channel.ad_spend_synced_minor += delta.adSpendMinor;
+    channel.attributed_revenue_minor += delta.attributedRevenueMinor;
+    channel.campaigns_count += 1;
+    channel.last_sync_at = 'Just now';
+    this.save();
+    return { channel, campaign };
+  }
+
+  public disconnectMarketingChannel(organizationId: string, channelId: string): boolean {
+    const state = this.ensureLoaded();
+    if (!state.marketingChannels) return false;
+    const before = state.marketingChannels.length;
+    state.marketingChannels = state.marketingChannels.filter(
+      (c) => !(c.id === channelId && c.organization_id === organizationId)
+    );
+    if (state.marketingChannels.length !== before) {
+      this.save();
+      return true;
+    }
+    return false;
   }
 
   public getDiscounts(organizationId: string): StoredDiscount[] {

@@ -2,6 +2,8 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MarketingService,
+  MarketingChannelDirectory,
+  MARKETING_CHANNEL_CATALOG,
   AnalyticsService,
   METRIC_DICTIONARY,
   type DiscountRule,
@@ -198,6 +200,33 @@ describe('Step 12: Marketing & Analytics Modules', () => {
       assert.throws(() => {
         AnalyticsService.compileSafeQuery(badSortDef);
       }, /Cannot sort by unselected field/);
+    });
+  });
+
+  describe('Marketing Channels Catalog & Attribution Defaults', () => {
+    test('includes Meta, Google, Marketplace Ads, WhatsApp CRM, Klaviyo, and Affiliates', () => {
+      const catalog = MarketingChannelDirectory.getCatalog();
+      assert.equal(catalog.length, MARKETING_CHANNEL_CATALOG.length);
+      assert.ok(catalog.length >= 12);
+
+      const ids = catalog.map((c) => c.id);
+      for (const expected of [
+        'meta_ads',
+        'google_ads',
+        'amazon_ads',
+        'flipkart_ads',
+        'meesho_ads',
+        'whatsapp_business',
+        'klaviyo',
+        'ga4',
+        'affiliate_creators',
+      ] as const) {
+        assert.ok(ids.includes(expected), `Missing marketing channel: ${expected}`);
+        const def = MarketingChannelDirectory.getDefinition(expected);
+        assert.ok(def);
+        assert.ok(def.defaultUtmSource.length > 0);
+        assert.ok(def.defaultUtmMedium.length > 0);
+      }
     });
   });
 });
