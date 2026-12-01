@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { OrderStateMachine, type OrderStatus } from '@storefront-ops/core';
+import { db } from '@storefront-ops/db';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const transitionSchema = z.object({
   currentStatus: z.string(),
@@ -9,6 +11,10 @@ const transitionSchema = z.object({
 });
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await requireApiSession('orders', 'edit');
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const orgId = auth.session.organizationId;
+
   try {
     const { id } = await context.params;
     const body = await request.json();
@@ -20,22 +26,38 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
     const { currentStatus, toStatus, reason } = parsed.data;
 
-    // Validate state transition through domain state machine
     OrderStateMachine.validateTransition({
       orderId: id,
       fromStatus: currentStatus as OrderStatus,
       toStatus: toStatus as OrderStatus,
-      actorId: 'usr-admin',
-      actorRole: 'owner_admin',
+      actorId: auth.session.userId,
+      actorRole: auth.session.role,
       reason,
     });
 
+    const updated = db.saveOrderMetadata(orgId, id, (meta, order) => {
+      order.status = toStatus as OrderStatus;
+      if (toStatus === 'shipped' || toStatus === 'delivered') {
+        order.fulfillment_status = 'fulfilled';
+      }
+      meta.timeline.unshift({
+        id: `ev-${Date.now()}`,
+        event: `Status transitioned from ${currentStatus.replace(/_/g, ' ')} to ${toStatus.replace(/_/g, ' ')}`,
+        time: 'Just now',
+        user: auth.session.fullName,
+      });
+    });
+
+    if (!updated) {
+      return NextResponse.json({ error: 'Order not found in this organization' }, { status: 404 });
+    }
+
     return NextResponse.json({
       success: true,
-      orderId: id,
+      orderId: updated.order.id,
       previousStatus: currentStatus,
       newStatus: toStatus,
-      message: `Order ${id} successfully transitioned from ${currentStatus} to ${toStatus}.`,
+      message: `Order ${updated.order.order_number} successfully transitioned from ${currentStatus} to ${toStatus}.`,
     });
   } catch (error: unknown) {
     const err = error as Error;

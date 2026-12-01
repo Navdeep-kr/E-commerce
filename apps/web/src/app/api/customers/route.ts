@@ -1,21 +1,18 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { CustomerService, type CustomerProfile } from '@storefront-ops/core';
 import { db } from '@storefront-ops/db';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 export async function GET(request: Request) {
+  const auth = await requireApiSession('customers', 'view');
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const orgId = auth.session.organizationId;
+
   const { searchParams } = new URL(request.url);
   const search = (searchParams.get('q') || '').toLowerCase();
   const segmentFilter = searchParams.get('segment');
 
   const now = new Date();
-
-  // Authenticated tenant boundary isolation
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  const session = parseSessionToken(token);
-  const orgId = session?.organizationId || db.getOrganizationBySlug('acme-commerce')?.id || '00000000-0000-0000-0000-000000000001';
 
   const storedCustomers = db.getCustomers(orgId);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -23,12 +23,6 @@ interface TopbarProps {
   onOpenQuickCreate: () => void;
 }
 
-const STORES = [
-  { id: 'all', name: 'All Stores & Channels' },
-  { id: 'shopify', name: 'Shopify Storefront (US)' },
-  { id: 'woo', name: 'WooCommerce Storefront (UK)' },
-];
-
 export function Topbar({
   session,
   onOpenCommandPalette,
@@ -36,9 +30,25 @@ export function Topbar({
   onOpenQuickCreate,
 }: TopbarProps) {
   const router = useRouter();
-  const [selectedStore, setSelectedStore] = useState(STORES[0]);
+  const [stores, setStores] = useState([{ id: 'all', name: 'All Stores & Channels' }]);
+  const [selectedStore, setSelectedStore] = useState({ id: 'all', name: 'All Stores & Channels' });
   const [storeDropdownOpen, setStoreDropdownOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/organizations')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.stores) && data.stores.length > 0) {
+          const connected = data.stores.map((s: any) => ({
+            id: s.id,
+            name: s.name || s.shop_domain || s.platform,
+          }));
+          setStores([{ id: 'all', name: 'All Stores & Channels' }, ...connected]);
+        }
+      })
+      .catch(() => {});
+  }, [session.organizationId]);
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
@@ -80,7 +90,7 @@ export function Topbar({
               <span className="block px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                 Channel Filter
               </span>
-              {STORES.map((s) => (
+              {stores.map((s) => (
                 <button
                   key={s.id}
                   onClick={() => {

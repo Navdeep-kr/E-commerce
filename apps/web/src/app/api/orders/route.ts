@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { OrderEngine, IdempotencyGuard, type OrderStatus } from '@storefront-ops/core';
 import { db } from '@storefront-ops/db';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const createOrderSchema = z.object({
   idempotencyKey: z.string().min(1),
   customerEmail: z.string().email(),
   customerName: z.string().min(1),
   channel: z.string().default('Manual / Phone Order'),
+  locationName: z.string().optional().default('East Coast DC'),
+  paymentTerms: z.enum(['due_on_receipt', 'net_15', 'net_30']).optional().default('due_on_receipt'),
   lines: z
     .array(
       z.object({
@@ -45,11 +46,9 @@ export async function GET(request: Request) {
   const page = parseInt(searchParams.get('page') || '1', 10);
   const pageSize = parseInt(searchParams.get('pageSize') || '20', 10);
 
-  // Authenticated tenant boundary isolation
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  const session = parseSessionToken(token);
-  const orgId = session?.organizationId || 'org-acme-prod';
+  const auth = await requireApiSession('orders', 'view');
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const orgId = auth.session.organizationId;
 
   const dbOrders = db.getOrders(orgId, 250);
 
@@ -113,10 +112,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const session = parseSessionToken(token);
-    const orgId = session?.organizationId || 'org-acme-prod';
+    const auth = await requireApiSession('orders', 'create');
+    if ('errorResponse' in auth) return auth.errorResponse;
+    const orgId = auth.session.organizationId;
 
     const body = await request.json();
     const parsed = createOrderSchema.safeParse(body);
@@ -174,11 +172,39 @@ export async function POST(request: Request) {
       payment_status: 'paid',
       fulfillment_status: 'unfulfilled',
       risk_level: risk.riskLevel as any,
-      shipping_address: data.shippingAddress as any,
-      billing_address: data.billingAddress as any,
+      shipping_address: {
+        ...data.shippingAddress,
+        name: data.customerName,
+        email: data.customerEmail,
+        channel: data.channel,
+      } as any,
+      billing_address: {
+        ...data.billingAddress,
+        name: data.customerName,
+        email: data.customerEmail,
+      } as any,
       placed_at: new Date().toISOString(),
       tags: risk.flags.length > 0 ? ['risk-review'] : ['manual-order'],
     });
+
+    db.commitOrderInventoryAndLedger(
+      orgId,
+      newOrder,
+      data.lines.map((l, idx) => ({
+        id: `line-${Date.now()}-${idx}`,
+        sku: l.sku,
+        title: l.variantTitle || l.sku,
+        variantTitle: l.variantTitle,
+        quantity: l.quantity,
+        fulfilledQuantity: 0,
+        returnedQuantity: 0,
+        unitPriceMinor: l.unitPriceMinor,
+        totalPriceMinor: l.unitPriceMinor * l.quantity,
+      })),
+      data.channel,
+      data.locationName,
+      data.paymentTerms
+    );
 
     return NextResponse.json(
       {

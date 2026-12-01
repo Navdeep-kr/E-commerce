@@ -22,12 +22,25 @@ import {
 import { Sparkline } from '@/components/ui/sparkline';
 import { toast } from '@/components/ui/toast';
 
+interface SuggestedAction {
+  id: string;
+  label: string;
+  description: string;
+  executeAction: {
+    type: 'draft_low_stock_po' | 'create_reorder_task' | 'hold_high_risk_orders';
+    sku?: string;
+    quantity?: number;
+  };
+}
+
 interface ChatMessage {
   id: string;
   sender: 'user' | 'assistant';
   content: string;
   isSecurityViolation?: boolean;
   intent?: string;
+  suggestedActions?: SuggestedAction[];
+  executedActionIds?: string[];
   timestamp: string;
 }
 
@@ -86,6 +99,8 @@ export default function AssistantPage() {
         content: data.markdownAnswer || 'No answer generated.',
         isSecurityViolation: data.isSecurityViolation,
         intent: data.intent,
+        suggestedActions: data.suggestedActions || [],
+        executedActionIds: [],
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
 
@@ -102,6 +117,31 @@ export default function AssistantPage() {
       ]);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleApproveAction = async (msgId: string, action: SuggestedAction) => {
+    try {
+      const res = await fetch('/api/assistant/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ executeAction: action.executeAction }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? { ...m, executedActionIds: [...(m.executedActionIds || []), action.id] }
+              : m
+          )
+        );
+        toast.success('Copilot Action Executed', data.message);
+      } else {
+        toast.error('Action Failed', data.error || 'Unable to execute action.');
+      }
+    } catch {
+      toast.error('Network Error', 'Failed to execute copilot action.');
     }
   };
 
@@ -221,6 +261,44 @@ export default function AssistantPage() {
                       </div>
                     )}
                     <div className="whitespace-pre-wrap leading-relaxed">{m.content}</div>
+                    {m.suggestedActions && m.suggestedActions.length > 0 && (
+                      <div className="mt-3 pt-3 border-t border-zinc-200 space-y-2">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                          Recommended One-Click Actions
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {m.suggestedActions.map((act) => {
+                            const done = m.executedActionIds?.includes(act.id);
+                            return (
+                              <button
+                                key={act.id}
+                                type="button"
+                                disabled={done}
+                                onClick={() => handleApproveAction(m.id, act)}
+                                title={act.description}
+                                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                                  done
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                                    : 'bg-black text-white hover:bg-zinc-800'
+                                }`}
+                              >
+                                {done ? (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    <span>Executed: {act.label}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <ArrowRight className="h-3.5 w-3.5" />
+                                    <span>Approve: {act.label}</span>
+                                  </>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                     <div
                       className={`text-[10px] mt-1.5 text-right font-medium ${
                         m.sender === 'user' ? 'text-zinc-300' : 'text-zinc-500'

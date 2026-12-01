@@ -44,50 +44,18 @@ export default function ReturnsPage() {
   const params = useParams();
   const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
 
-  const [returnsList, setReturnsList] = useState<ReturnRecord[]>([
-    {
-      id: 'ret-1001',
-      rmaNumber: 'RMA-90812',
-      orderNumber: 'ORD-10842',
-      customerName: 'Marcus Vance',
-      customerEmail: 'm.vance@example.com',
-      sku: 'HOODIE-BLK-M',
-      quantity: 1,
-      reason: 'wrong_size',
-      status: 'received',
-      conditionGrade: null,
-      refundAmountMinor: 8500,
-      createdAt: '2026-10-30T14:10:00Z',
-    },
-    {
-      id: 'ret-1002',
-      rmaNumber: 'RMA-90813',
-      orderNumber: 'ORD-10839',
-      customerName: 'Sarah Jenkins',
-      customerEmail: 's.jenkins@example.com',
-      sku: 'JACKET-DWN-L',
-      quantity: 1,
-      reason: 'damaged',
-      status: 'in_transit',
-      conditionGrade: null,
-      refundAmountMinor: 19500,
-      createdAt: '2026-10-31T09:20:00Z',
-    },
-    {
-      id: 'ret-1003',
-      rmaNumber: 'RMA-90809',
-      orderNumber: 'ORD-10825',
-      customerName: 'Elena Rostova',
-      customerEmail: 'elena.r@example.com',
-      sku: 'TEE-WHT-L',
-      quantity: 2,
-      reason: 'changed_mind',
-      status: 'graded',
-      conditionGrade: 'restock',
-      refundAmountMinor: 5600,
-      createdAt: '2026-10-28T16:45:00Z',
-    },
-  ]);
+  const [returnsList, setReturnsList] = useState<ReturnRecord[]>([]);
+
+  useEffect(() => {
+    fetch('/api/returns')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.returns)) {
+          setReturnsList(data.returns);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const [activeTab, setActiveTab] = useState<'all' | 'received' | 'in_transit' | 'graded'>('all');
   const [selectedForGrading, setSelectedForGrading] = useState<ReturnRecord | null>(null);
@@ -110,9 +78,12 @@ export default function ReturnsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          conditionGrade: gradingChoice,
-          targetBinLocation: gradingChoice === 'restock' ? targetBin : undefined,
-          processedByStaffId: 'staff-warehouse-lead',
+          orderId: selectedForGrading.orderNumber,
+          sku: selectedForGrading.sku,
+          quantity: selectedForGrading.quantity || 1,
+          unitPriceMinor: Math.max(100, selectedForGrading.refundAmountMinor || 5000),
+          grade: gradingChoice,
+          targetBin: gradingChoice === 'restock' ? targetBin : 'Q-01-A',
         }),
       });
 

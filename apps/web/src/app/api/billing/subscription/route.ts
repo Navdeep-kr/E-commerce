@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { db } from '@storefront-ops/db';
 import {
   BillingService,
@@ -7,15 +6,14 @@ import {
   type TenantSubscription,
   type UsageMetrics,
 } from '@storefront-ops/core';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const billingService = new BillingService();
 
 export async function GET(_req: NextRequest) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  const session = parseSessionToken(token);
-  const orgId = session?.organizationId || 'org-acme-prod';
+  const auth = await requireApiSession('settings', 'view');
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const orgId = auth.session.organizationId;
 
   const rawSub = db.getSubscription(orgId);
   const subscription: TenantSubscription = {

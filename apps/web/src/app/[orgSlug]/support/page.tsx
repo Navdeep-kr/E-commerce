@@ -338,14 +338,28 @@ export default function SupportInboxPage() {
         },
       }));
 
+      const refundMsgContent = `Issued $${(refundCents / 100).toFixed(2)} refund via Stripe. Reason: ${refundReason}.${
+        restockOnRefund ? ' Restocked order items back to warehouse available inventory.' : ''
+      }`;
+
+      await fetch('/api/support/tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'refund',
+          ticketId: selectedTicket.id,
+          content: refundMsgContent,
+          orderNumber: activeOrder.orderNumber,
+          amountMinor: refundCents,
+        }),
+      });
+
       // Append system message to thread
       const newMessage: ThreadMessage = {
         id: `msg-${Date.now()}`,
         author: 'Stripe Payments Engine',
         role: 'system',
-        content: `Issued $${(refundCents / 100).toFixed(2)} refund via Stripe (Ref: re_${Math.random().toString(36).substring(2, 10)}). Reason: ${refundReason}.${
-          restockOnRefund ? ' Restocked order items back to warehouse available inventory.' : ''
-        }`,
+        content: refundMsgContent,
         timestamp: 'Just now',
       };
 

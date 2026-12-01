@@ -1,11 +1,24 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { SESSION_COOKIE_NAME, verifySessionToken } from './lib/auth/session';
+import { SESSION_COOKIE_NAME, isPlatformAdminEmail, verifySessionToken } from './lib/auth/session';
+
+function applySecurityHeaders(response: NextResponse): NextResponse {
+  response.headers.set('X-Frame-Options', 'DENY');
+  response.headers.set('X-Content-Type-Options', 'nosniff');
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  response.headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  response.headers.set(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; frame-ancestors 'none';"
+  );
+  return response;
+}
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. Allow public landing page, auth endpoints, webhooks, public APIs, legal pages, return portal, and static assets
+  // 1. Allow public landing page, auth endpoints, webhooks, public APIs, legal pages, return/tracking portals, and static assets
   if (
     pathname === '/' ||
     pathname === '/terms' ||
@@ -13,30 +26,23 @@ export async function middleware(request: NextRequest) {
     pathname === '/dpa' ||
     pathname === '/api/health' ||
     pathname.startsWith('/api/auth') ||
+    pathname.startsWith('/api/organizations/invitations/accept') ||
     pathname.startsWith('/api/webhooks') ||
     pathname.startsWith('/api/integrations/shopify') ||
     pathname.startsWith('/api/v1') ||
+    pathname.startsWith('/api/track') ||
     pathname.endsWith('/returns/portal') ||
+    pathname.endsWith('/track') ||
     pathname.startsWith('/login') ||
     pathname.startsWith('/signup') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password') ||
+    pathname.startsWith('/invite') ||
     pathname.startsWith('/_next') ||
     pathname === '/favicon.ico' ||
     pathname === '/favicon.svg'
   ) {
-    const response = NextResponse.next();
-
-  // Step 20: Hardened Security Response Headers
-  response.headers.set('X-Frame-Options', 'DENY');
-  response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  response.headers.set(
-    'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; frame-ancestors 'none';"
-  );
-
-  return response;
+    return applySecurityHeaders(NextResponse.next());
   }
 
   // 2. Validate session cookie using Web Crypto Edge-compatible signature verification
@@ -53,20 +59,22 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // 3. Organization Slug Context validation
+  // 3. Superadmin protection for /admin/*
+  if (pathname.startsWith('/admin')) {
+    if (!isPlatformAdminEmail(session.email)) {
+      return NextResponse.redirect(new URL(`/${session.organizationSlug}/today`, request.url));
+    }
+    return applySecurityHeaders(NextResponse.next());
+  }
+
+  // 4. Organization Slug Context validation
   const pathParts = pathname.split('/').filter(Boolean);
   if (pathParts.length > 0 && !pathname.startsWith('/api')) {
     const orgSlug = pathParts[0];
 
-    // If root '/', redirect to active user's workspace
-    if (pathname === '/') {
-      return NextResponse.redirect(new URL(`/${session.organizationSlug}/today`, request.url));
-    }
-
     // Cross-tenant boundary protection: redirect users attempting to access another organization
     if (orgSlug && session.organizationSlug && session.organizationSlug !== orgSlug) {
-      const isDemoSuperAdmin = session.email === 'admin@acmecommerce.com';
-      if (!isDemoSuperAdmin) {
+      if (!isPlatformAdminEmail(session.email)) {
         return NextResponse.redirect(new URL(`/${session.organizationSlug}/today`, request.url));
       }
     }
@@ -86,20 +94,7 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  const response = NextResponse.next();
-
-  // Step 20: Hardened Security Response Headers
-  response.headers.set('X-Frame-Options', 'DENY');
-  response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  response.headers.set(
-    'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:; object-src 'none'; frame-ancestors 'none';"
-  );
-
-  return response;
+  return applySecurityHeaders(NextResponse.next());
 }
 
 export const config = {

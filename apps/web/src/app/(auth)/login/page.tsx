@@ -16,13 +16,16 @@ const QUICK_ROLES = [
   { id: 'viewer', label: 'Read-Only Viewer', email: 'viewer@acmecommerce.com', role: 'viewer' },
 ];
 
+const SHOW_DEMO_SWITCHER =
+  process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true';
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get('callbackUrl');
-  const [email, setEmail] = useState('admin@acmecommerce.com');
-  const [password, setPassword] = useState('password123');
-  const [selectedRole, setSelectedRole] = useState('admin');
+  const [email, setEmail] = useState(SHOW_DEMO_SWITCHER ? 'admin@acmecommerce.com' : '');
+  const [password, setPassword] = useState(SHOW_DEMO_SWITCHER ? 'password123' : '');
+  const [selectedRole, setSelectedRole] = useState(SHOW_DEMO_SWITCHER ? 'admin' : '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,12 +95,18 @@ function LoginForm() {
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-black">Password</label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-black">Password</label>
+              <Link href="/forgot-password" className="text-xs font-semibold text-zinc-600 hover:text-black hover:underline">
+                Forgot password?
+              </Link>
+            </div>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              placeholder="Enter your password"
               className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs text-black placeholder-zinc-400 focus:outline-none focus:border-black font-medium"
             />
           </div>
@@ -119,35 +128,37 @@ function LoginForm() {
           </Link>
         </div>
 
-        <div className="border-t border-zinc-100 pt-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-              Instant Persona Switcher (For Evaluation &amp; QA)
-            </span>
-            <UserCheck className="h-3.5 w-3.5 text-zinc-500" />
-          </div>
+        {SHOW_DEMO_SWITCHER && (
+          <div className="border-t border-zinc-100 pt-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                Instant Persona Switcher (For Evaluation &amp; QA)
+              </span>
+              <UserCheck className="h-3.5 w-3.5 text-zinc-500" />
+            </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            {QUICK_ROLES.map((r) => {
-              const isSelected = selectedRole === r.id;
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => selectQuickRole(r)}
-                  className={`flex flex-col text-left p-2.5 rounded-lg border text-xs transition-colors ${
-                    isSelected
-                      ? 'border-black bg-zinc-50 text-black font-bold'
-                      : 'border-zinc-200 bg-white text-zinc-600 hover:border-black hover:text-black'
-                  }`}
-                >
-                  <span className="font-semibold">{r.label}</span>
-                  <span className="text-[10px] opacity-75 font-mono">{r.email}</span>
-                </button>
-              );
-            })}
+            <div className="grid grid-cols-2 gap-2">
+              {QUICK_ROLES.map((r) => {
+                const isSelected = selectedRole === r.id;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => selectQuickRole(r)}
+                    className={`flex flex-col text-left p-2.5 rounded-lg border text-xs transition-colors ${
+                      isSelected
+                        ? 'border-black bg-zinc-50 text-black font-bold'
+                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-black hover:text-black'
+                    }`}
+                  >
+                    <span className="font-semibold">{r.label}</span>
+                    <span className="text-[10px] opacity-75 font-mono">{r.email}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

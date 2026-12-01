@@ -88,7 +88,39 @@ export const DEMO_USERS: Record<string, UserSession> = {
 
 export const SESSION_COOKIE_NAME = 'storefront_session';
 
-const AUTH_SECRET = process.env.AUTH_SECRET || process.env.SESSION_SECRET || 'storefront-ops-secure-salt-key-928173618471';
+const DEV_FALLBACK_SECRET = 'storefront-ops-dev-only-salt-key-928173618471';
+let warnedMissingSecret = false;
+
+function getAuthSecret(): string {
+  const configured = process.env.AUTH_SECRET || process.env.SESSION_SECRET;
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === 'production' && !warnedMissingSecret) {
+    warnedMissingSecret = true;
+    console.error(
+      '[SECURITY WARNING] AUTH_SECRET or SESSION_SECRET is not configured in production. Set a strong 32+ char secret in your deployment environment.'
+    );
+  }
+  return DEV_FALLBACK_SECRET;
+}
+
+export function isDemoModeEnabled(): boolean {
+  return process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true';
+}
+
+export function isPlatformAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const clean = email.toLowerCase().trim();
+  const configuredAdmins = (process.env.PLATFORM_ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  if (configuredAdmins.includes(clean)) {
+    return true;
+  }
+  return process.env.NODE_ENV !== 'production' && clean === 'admin@acmecommerce.com';
+}
 
 /**
  * Sign payload using Web Crypto API (supported natively in Next.js Edge Runtime, Node.js, and modern runtimes)
@@ -119,7 +151,7 @@ export async function verifySessionToken(token: string | undefined): Promise<Use
     const parts = token.split('.');
     if (parts.length === 2) {
       const [payloadBase64, signature] = parts;
-      const expectedSignature = await computeWebCryptoHmac(payloadBase64, AUTH_SECRET);
+      const expectedSignature = await computeWebCryptoHmac(payloadBase64, getAuthSecret());
 
       if (signature !== expectedSignature) {
         return null;
@@ -147,7 +179,7 @@ export function encodeSessionToken(session: UserSession): string {
   const payloadBase64 = Buffer.from(JSON.stringify(session), 'utf8').toString('base64url');
   let signature = '';
   if (nodeCrypto && typeof nodeCrypto.createHmac === 'function') {
-    signature = nodeCrypto.createHmac('sha256', AUTH_SECRET).update(payloadBase64).digest('base64url');
+    signature = nodeCrypto.createHmac('sha256', getAuthSecret()).update(payloadBase64).digest('base64url');
   }
   return `${payloadBase64}.${signature}`;
 }
@@ -169,7 +201,7 @@ export function parseSessionToken(token: string | undefined): UserSession | null
       const [payloadBase64, signature] = parts;
       let expectedSignature = '';
       if (nodeCrypto && typeof nodeCrypto.createHmac === 'function') {
-        expectedSignature = nodeCrypto.createHmac('sha256', AUTH_SECRET).update(payloadBase64).digest('base64url');
+        expectedSignature = nodeCrypto.createHmac('sha256', getAuthSecret()).update(payloadBase64).digest('base64url');
       }
 
       if (!expectedSignature || signature !== expectedSignature) {

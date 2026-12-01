@@ -42,12 +42,17 @@ export default function CustomerReturnPortal() {
   // Selected Order
   const [foundOrder, setFoundOrder] = useState<OrderLookupResult | null>(null);
   const [selectedItems, setSelectedItems] = useState<Record<string, { selected: boolean; reason: string }>>({});
+  const [resolution, setResolution] = useState<'exchange' | 'store_credit' | 'refund'>('exchange');
+  const [exchangeSku, setExchangeSku] = useState('HOODIE-BLK-L');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Completed Return
   const [completedRma, setCompletedRma] = useState<{
     rmaNumber: string;
     refundAmountMinor: number;
+    bonusCreditMinor?: number;
+    resolution?: string;
+    instructions?: string;
     labelUrl: string;
   } | null>(null);
 
@@ -125,8 +130,12 @@ export default function CustomerReturnPortal() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          orgSlug,
           orderNumber: foundOrder.orderNumber,
+          customerName: foundOrder.customerName,
           deliveryDateIso: foundOrder.deliveryDateIso,
+          resolution,
+          exchangeSku: resolution === 'exchange' ? exchangeSku : undefined,
           items: itemsToReturn,
           deductShipping: false,
         }),
@@ -137,6 +146,9 @@ export default function CustomerReturnPortal() {
         setCompletedRma({
           rmaNumber: data.rmaNumber,
           refundAmountMinor: data.refundSummary.netRefundMinor,
+          bonusCreditMinor: data.bonusCreditMinor || 0,
+          resolution: data.resolution || resolution,
+          instructions: data.instructions,
           labelUrl: data.prepaidReturnLabelUrl,
         });
         setStep(3);
@@ -327,6 +339,75 @@ export default function CustomerReturnPortal() {
               })}
             </div>
 
+            {/* Revenue-Saving Resolution Selector */}
+            <div className="space-y-3 border-t border-zinc-200 pt-4">
+              <span className="block text-xs font-bold uppercase tracking-wider text-black">
+                Choose Resolution Method
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setResolution('exchange')}
+                  className={`rounded-xl border p-3.5 text-left transition-all ${
+                    resolution === 'exchange'
+                      ? 'border-2 border-black bg-zinc-50 shadow-xs'
+                      : 'border-zinc-200 bg-white'
+                  }`}
+                >
+                  <span className="font-bold text-black block">Instant Size / Variant Exchange</span>
+                  <span className="text-[11px] text-emerald-700 font-semibold block mt-0.5">
+                    Fastest dispatch &bull; Reserves stock immediately
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setResolution('store_credit')}
+                  className={`rounded-xl border p-3.5 text-left transition-all ${
+                    resolution === 'store_credit'
+                      ? 'border-2 border-black bg-zinc-50 shadow-xs'
+                      : 'border-zinc-200 bg-white'
+                  }`}
+                >
+                  <span className="font-bold text-black block">Store Credit (+10% Bonus)</span>
+                  <span className="text-[11px] text-orange-600 font-semibold block mt-0.5">
+                    Get 10% extra instant shopping credit
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setResolution('refund')}
+                  className={`rounded-xl border p-3.5 text-left transition-all ${
+                    resolution === 'refund'
+                      ? 'border-2 border-black bg-zinc-50 shadow-xs'
+                      : 'border-zinc-200 bg-white'
+                  }`}
+                >
+                  <span className="font-bold text-black block">Original Payment Refund</span>
+                  <span className="text-[11px] text-zinc-500 block mt-0.5">
+                    Processed back to card in 3-5 business days
+                  </span>
+                </button>
+              </div>
+
+              {resolution === 'exchange' && (
+                <div className="pt-1">
+                  <label className="block text-xs font-bold text-black mb-1">Replacement SKU / Size:</label>
+                  <select
+                    value={exchangeSku}
+                    onChange={(e) => setExchangeSku(e.target.value)}
+                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-mono text-black"
+                  >
+                    <option value="HOODIE-BLK-L">HOODIE-BLK-L (Black / Large)</option>
+                    <option value="HOODIE-BLK-M">HOODIE-BLK-M (Black / Medium)</option>
+                    <option value="TEE-WHT-M">TEE-WHT-M (White / Medium)</option>
+                    <option value="TEE-WHT-L">TEE-WHT-L (White / Large)</option>
+                  </select>
+                </div>
+              )}
+            </div>
+
             <div className="flex items-center justify-between border-t border-zinc-200 pt-4">
               <button
                 type="button"
@@ -364,19 +445,23 @@ export default function CustomerReturnPortal() {
 
             <div className="rounded-xl bg-zinc-50 p-4 border border-zinc-200 text-left space-y-2 text-xs">
               <div className="flex justify-between">
-                <span className="text-zinc-600 font-medium">Estimated Refund:</span>
-                <span className="font-mono font-bold text-emerald-600">
-                  ${(completedRma.refundAmountMinor / 100).toFixed(2)}
+                <span className="text-zinc-600 font-medium">Resolution Selected:</span>
+                <span className="font-bold text-black uppercase">
+                  {String(completedRma.resolution || 'refund').replace('_', ' ')}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-600 font-medium">Refund Method:</span>
-                <span className="text-black font-semibold">Original Payment Method (Stripe)</span>
+                <span className="text-zinc-600 font-medium">Value / Credit:</span>
+                <span className="font-mono font-bold text-emerald-600">
+                  ${(((completedRma.refundAmountMinor || 0) + (completedRma.bonusCreditMinor || 0)) / 100).toFixed(2)}
+                  {completedRma.bonusCreditMinor ? ` (incl. +$${(completedRma.bonusCreditMinor / 100).toFixed(2)} bonus)` : ''}
+                </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-600 font-medium">Return Carrier:</span>
-                <span className="text-black font-semibold">USPS Prepaid Priority</span>
-              </div>
+              {completedRma.instructions && (
+                <p className="text-[11px] text-zinc-600 pt-1 border-t border-zinc-200">
+                  {completedRma.instructions}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">

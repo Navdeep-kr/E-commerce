@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ReturnsService, type ReturnItemInput, type ReturnConditionGrade } from '@storefront-ops/core';
+import { db } from '@storefront-ops/db';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const gradeSchema = z.object({
   orderId: z.string().min(1),
@@ -15,6 +17,10 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireApiSession('returns', 'edit');
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const orgId = auth.session.organizationId;
+
   try {
     const { id: returnId } = await context.params;
     const body = await request.json();
@@ -33,7 +39,6 @@ export async function POST(
       reason: 'not_as_described',
     };
 
-    // Process intake with ReturnsService
     const intakeResult = ReturnsService.processWarehouseIntake(
       returnId,
       orderId,
@@ -42,9 +47,12 @@ export async function POST(
       targetBin
     );
 
+    const updatedRecord = db.gradeReturn(orgId, returnId, grade, targetBin);
+
     return NextResponse.json({
       success: true,
       returnId,
+      returnRecord: updatedRecord,
       status: 'graded',
       intake: intakeResult,
       message: intakeResult.shouldRestock

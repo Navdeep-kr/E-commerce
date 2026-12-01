@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -32,39 +32,26 @@ export default function ApiKeysSettingsPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // API Keys state
-  const [apiKeys, setApiKeys] = useState<ApiKeyRecord[]>([
-    {
-      id: 'key-1',
-      name: 'Production ERP Connector',
-      keyPrefix: 'sf_live_',
-      hashedKey: 'mock_hash_1',
-      preview: 'sf_live_...5678',
-      scopes: ['orders:read', 'orders:write', 'inventory:read', 'inventory:write'],
-      rateLimitPerMin: 120,
-      createdAtIso: '2026-11-01T00:00:00Z',
-    },
-    {
-      id: 'key-2',
-      name: 'Staging Integration Test Key',
-      keyPrefix: 'sf_test_',
-      hashedKey: 'mock_hash_2',
-      preview: 'sf_test_...1234',
-      scopes: ['orders:read', 'inventory:read'],
-      rateLimitPerMin: 60,
-      createdAtIso: '2026-10-25T14:30:00Z',
-    },
-  ]);
+  const [apiKeys, setApiKeys] = useState<ApiKeyRecord[]>([]);
 
   // Outbound Webhooks state
-  const [webhooks, setWebhooks] = useState<any[]>([
-    {
-      id: 'wh_sub_01',
-      targetUrl: 'https://erp.example.com/webhooks/storefront',
-      secret: 'whsec_client_secret_998124',
-      subscribedEvents: ['order.created', 'order.shipped', 'inventory.adjusted'],
-      enabled: true,
-    },
-  ]);
+  const [webhooks, setWebhooks] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetch('/api/v1/keys')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.keys) setApiKeys(data.keys);
+      })
+      .catch(() => {});
+
+    fetch('/api/v1/webhooks')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.subscriptions) setWebhooks(data.subscriptions);
+      })
+      .catch(() => {});
+  }, []);
 
   // Modal State
   const [generateModalOpen, setGenerateModalOpen] = useState(false);
@@ -78,20 +65,43 @@ export default function ApiKeysSettingsPage() {
     setTimeout(() => setToastMessage(null), 4000);
   };
 
-  const handleCreateKey = (e: React.FormEvent) => {
+  const handleCreateKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newKeyName.trim()) return;
 
-    const { rawKey, apiKeyRecord } = ApiKeyService.generateApiKey(
-      newKeyEnv,
-      newKeyName,
-      selectedScopes,
-      newKeyEnv === 'live' ? 120 : 60
-    );
+    try {
+      const res = await fetch('/api/v1/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newKeyName,
+          environment: newKeyEnv,
+          scopes: selectedScopes,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.apiKeyRecord) {
+        setApiKeys((prev) => [data.apiKeyRecord, ...prev]);
+        setRevealedRawKey(data.rawKey);
+        showToast('API key generated and persisted! Copy it now (will not be shown again).');
+      } else {
+        showToast(data.error || 'Failed to generate API key.');
+      }
+    } catch {
+      showToast('Network error creating API key.');
+    }
+  };
 
-    setApiKeys((prev) => [apiKeyRecord, ...prev]);
-    setRevealedRawKey(rawKey);
-    showToast('API key generated! Copy it now (will not be shown again).');
+  const handleRevokeKey = async (k: ApiKeyRecord) => {
+    try {
+      const res = await fetch(`/api/v1/keys?id=${encodeURIComponent(k.id)}`, { method: 'DELETE' });
+      if (res.ok) {
+        setApiKeys((prev) => prev.filter((item) => item.id !== k.id));
+        showToast(`Revoked key ${k.name}.`);
+      }
+    } catch {
+      showToast('Failed to revoke key.');
+    }
   };
 
   const handleTestWebhookPing = async (secret: string) => {
@@ -262,10 +272,7 @@ export default function ApiKeysSettingsPage() {
                     <td className="py-3.5 px-4 font-mono text-zinc-600 font-medium">{k.rateLimitPerMin} req/min</td>
                     <td className="py-3.5 px-4 text-right">
                       <button
-                        onClick={() => {
-                          setApiKeys((prev) => prev.filter((item) => item.id !== k.id));
-                          showToast(`Revoked key ${k.name}.`);
-                        }}
+                        onClick={() => handleRevokeKey(k)}
                         className="text-red-600 hover:underline font-bold"
                       >
                         Revoke

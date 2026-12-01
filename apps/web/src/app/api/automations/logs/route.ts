@@ -1,60 +1,20 @@
 import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { AutomationEngine, type AutomationRule, type TriggerEvent, type ExecutionLog } from '@storefront-ops/core';
+import { AutomationEngine, type AutomationRule, type TriggerEvent } from '@storefront-ops/core';
+import { db } from '@storefront-ops/db';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 export async function GET() {
-  const sampleLogs: ExecutionLog[] = [
-    {
-      id: 'log-101',
-      ruleId: 'recipe-1',
-      ruleName: 'Low Stock Reorder Alert & Task',
-      eventId: 'evt-stock-9901',
-      deduplicationKey: 'recipe-1:inventory.low_stock:SKU-HOODIE-BLK-XL',
-      status: 'success',
-      message: 'Successfully executed rule "Low Stock Reorder Alert & Task". Created priority task for inventory team.',
-      executedActionsCount: 1,
-      timestampIso: '2026-11-01T11:00:00Z',
-    },
-    {
-      id: 'log-102',
-      ruleId: 'recipe-2',
-      ruleName: 'Fraud Risk Auto-Hold',
-      eventId: 'evt-order-4819',
-      deduplicationKey: 'recipe-2:order.fraud_flagged:ord-10892',
-      status: 'success',
-      message: 'Fraud score 85 exceeded threshold (70). Order ORD-10892 held automatically.',
-      executedActionsCount: 1,
-      timestampIso: '2026-11-01T10:15:00Z',
-    },
-    {
-      id: 'log-103',
-      ruleId: 'recipe-1',
-      ruleName: 'Low Stock Reorder Alert & Task',
-      eventId: 'evt-stock-9901-replay',
-      deduplicationKey: 'recipe-1:inventory.low_stock:SKU-HOODIE-BLK-XL',
-      status: 'skipped_duplicate',
-      message: 'Skipped: Event evt-stock-9901-replay for SKU-HOODIE-BLK-XL was already processed (Idempotency key matched).',
-      executedActionsCount: 0,
-      timestampIso: '2026-11-01T11:05:00Z',
-    },
-    {
-      id: 'log-104',
-      ruleId: 'recipe-3',
-      ruleName: 'High-Value VIP Order Priority',
-      eventId: 'evt-order-4822',
-      deduplicationKey: 'recipe-3:order.high_value:ord-10894',
-      status: 'success',
-      message: 'Order total $215.00 did not exceed $500 threshold.',
-      executedActionsCount: 0,
-      timestampIso: '2026-11-01T09:40:00Z',
-    },
-  ];
+  const auth = await requireApiSession('automations', 'view');
+  if ('errorResponse' in auth) return auth.errorResponse;
 
-  return NextResponse.json({ logs: sampleLogs });
+  const auto = db.getAutomationState(auth.session.organizationId);
+  return NextResponse.json({ logs: auto.logs || [] });
 }
 
-// Replay test endpoint: allows tester to trigger a duplicate low-stock event and verify idempotency live in the browser!
-export async function POST(request: Request) {
+export async function POST() {
+  const auth = await requireApiSession('automations', 'edit');
+  if ('errorResponse' in auth) return auth.errorResponse;
+
   try {
     const lowStockRule: AutomationRule = {
       id: 'recipe-1',
@@ -81,14 +41,14 @@ export async function POST(request: Request) {
       type: 'inventory.low_stock',
       entityId: 'SKU-HOODIE-BLK-XL',
       occurredAtIso: new Date().toISOString(),
-      payload: {
-        sku: 'HOODIE-BLK-XL',
-        availableStock: 2,
-      },
+      payload: { sku: 'HOODIE-BLK-XL', availableStock: 2 },
     };
 
-    // Execute rule (handles idempotency automatically)
     const log = AutomationEngine.executeRule(lowStockRule, lowStockEvent);
+
+    db.saveAutomationState(auth.session.organizationId, (auto) => {
+      auto.logs.unshift(log);
+    });
 
     return NextResponse.json({
       success: true,
@@ -100,7 +60,7 @@ export async function POST(request: Request) {
           : 'First-time Event Executed: Exactly 1 reorder task created on workflow board.',
     });
   } catch (error) {
-    console.error('Replay error:', error);
-    return NextResponse.json({ error: 'Failed to simulate event replay' }, { status: 500 });
+    console.error('Automation trigger error:', error);
+    return NextResponse.json({ error: 'Failed to execute automation rule' }, { status: 500 });
   }
 }

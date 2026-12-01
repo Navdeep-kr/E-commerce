@@ -1,54 +1,15 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { SupportService, type SupportTicket } from '@storefront-ops/core';
+import { SupportService } from '@storefront-ops/core';
+import { db } from '@storefront-ops/db';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 export async function GET() {
-  const now = new Date();
+  const auth = await requireApiSession('support', 'view');
+  if ('errorResponse' in auth) return auth.errorResponse;
 
-  const tickets: SupportTicket[] = [
-    {
-      id: 'tkt-401',
-      ticketNumber: 'TICK-1049',
-      customerId: 'cust-101',
-      customerName: 'Alex Mercer',
-      customerEmail: 'alex.mercer@example.com',
-      orderNumber: 'ORD-10892',
-      subject: 'Where is my order? Need delivery confirmation for apartment gate',
-      priority: 'high',
-      status: 'open',
-      channel: 'email',
-      createdAt: new Date(now.getTime() - 90 * 60000).toISOString(),
-      firstResponseDueIso: new Date(now.getTime() + 150 * 60000).toISOString(),
-    },
-    {
-      id: 'tkt-402',
-      ticketNumber: 'TICK-1050',
-      customerId: 'cust-102',
-      customerName: 'Brianna Hayes',
-      customerEmail: 'brianna.hayes@example.com',
-      orderNumber: 'ORD-10893',
-      subject: 'Wrong size received, need to exchange for a Medium',
-      priority: 'medium',
-      status: 'open',
-      channel: 'chat',
-      createdAt: new Date(now.getTime() - 40 * 60000).toISOString(),
-      firstResponseDueIso: new Date(now.getTime() + 680 * 60000).toISOString(),
-    },
-    {
-      id: 'tkt-403',
-      ticketNumber: 'TICK-1045',
-      customerId: 'cust-103',
-      customerName: 'Carlos Rivera',
-      customerEmail: 'carlos.r@example.com',
-      orderNumber: 'ORD-10894',
-      subject: 'Urgent: Address was entered incorrectly before shipment',
-      priority: 'urgent',
-      status: 'open',
-      channel: 'sms',
-      createdAt: new Date(now.getTime() - 50 * 60000).toISOString(),
-      firstResponseDueIso: new Date(now.getTime() + 10 * 60000).toISOString(), // 10 mins remaining
-    },
-  ];
+  const now = new Date();
+  const tickets = db.getSupportTickets(auth.session.organizationId);
 
   const enriched = tickets.map((t) => {
     const urgency = SupportService.getSlaUrgency(t.firstResponseDueIso, now);
@@ -67,9 +28,58 @@ const macroSchema = z.object({
   variables: z.record(z.string(), z.union([z.string(), z.number()])),
 });
 
+const replySchema = z.object({
+  action: z.enum(['reply', 'refund', 'cancel_restock', 'resolve']),
+  ticketId: z.string().min(1),
+  content: z.string().min(1),
+  orderNumber: z.string().optional(),
+  amountMinor: z.number().int().nonnegative().optional(),
+});
+
 export async function POST(request: Request) {
+  const auth = await requireApiSession('support', 'edit');
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const orgId = auth.session.organizationId;
+
   try {
     const body = await request.json();
+
+    if (body.action) {
+      const parsedReply = replySchema.safeParse(body);
+      if (!parsedReply.success) {
+        return NextResponse.json({ error: 'Invalid ticket action payload' }, { status: 400 });
+      }
+      const { action, ticketId, content, orderNumber, amountMinor } = parsedReply.data;
+      const role = action === 'reply' ? 'agent' : 'system';
+      const newStatus = action === 'resolve' ? 'resolved' : undefined;
+      const updatedTicket = db.replySupportTicket(orgId, ticketId, content, auth.session.fullName, role, newStatus);
+
+      if (action === 'refund' && orderNumber && amountMinor) {
+        db.saveOrderMetadata(orgId, orderNumber, (meta, order) => {
+          meta.refunded_minor += amountMinor;
+          order.payment_status = meta.refunded_minor >= order.total_minor ? 'refunded' : 'partially_refunded';
+          meta.timeline.unshift({
+            id: `ev-${Date.now()}`,
+            event: `Refunded $${(amountMinor / 100).toFixed(2)} via Support Desk`,
+            time: 'Just now',
+            user: auth.session.fullName,
+          });
+        });
+        db.recordLedgerTransaction(orgId, {
+          entryNumber: `JE-SUP-REF-${Date.now().toString().slice(-4)}`,
+          occurredAtIso: new Date().toISOString(),
+          description: `Support Desk Refund (${orderNumber})`,
+          category: 'refund',
+          lines: [
+            { accountId: '403', accountName: 'Returns & Allowances', debitMinor: amountMinor, creditMinor: 0 },
+            { accountId: '101', accountName: 'Stripe Settlement Account', debitMinor: 0, creditMinor: amountMinor },
+          ],
+        });
+      }
+
+      return NextResponse.json({ success: true, ticket: updatedTicket });
+    }
+
     const parsed = macroSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid macro template payload', details: parsed.error.format() }, { status: 400 });
@@ -80,10 +90,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      interpolatedText: interpolated,
+      interpolatedMessage: interpolated,
     });
   } catch (error) {
-    console.error('Macro error:', error);
-    return NextResponse.json({ error: 'Failed to process macro' }, { status: 500 });
+    console.error('Support POST error:', error);
+    return NextResponse.json({ error: 'Failed to process support action' }, { status: 500 });
   }
 }

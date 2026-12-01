@@ -128,14 +128,106 @@ export default function PackStationPage() {
     elapsedSeconds: number;
   } | null>(null);
 
-  // Packing stopwatch
+  // Packing stopwatch & address validation
   const [startTime, setStartTime] = useState<number>(Date.now());
+  const [addressWarnings, setAddressWarnings] = useState<string[]>([]);
+  const [quickOrders, setQuickOrders] = useState<string[]>(['ORD-10892', 'ORD-10893', 'ORD-10894']);
   const scanInputRef = useRef<HTMLInputElement>(null);
 
-  // Focus scan input on load
+  // Load unfulfilled queue numbers once
+  useEffect(() => {
+    fetch('/api/orders?pageSize=10')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.items) && d.items.length > 0) {
+          const openList = d.items
+            .filter((o: any) => !['shipped', 'delivered', 'cancelled'].includes(o.status))
+            .slice(0, 4)
+            .map((o: any) => o.orderNumber);
+          if (openList.length > 0) {
+            setQuickOrders(openList);
+            if (!orderParam) setActiveOrderNumber(openList[0]);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [orderParam]);
+
+  // Hydrate active order details & live shipping rates + address validation
   useEffect(() => {
     scanInputRef.current?.focus();
     setStartTime(Date.now());
+
+    fetch(`/api/orders/${encodeURIComponent(activeOrderNumber)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data?.order) return;
+        const ord = data.order;
+        const addr = ord.shippingAddress || {};
+        const nextRecipient = {
+          name: ord.customer?.name || `${addr.firstName || ''} ${addr.lastName || ''}`.trim() || 'Customer',
+          street: addr.address1 || '742 Evergreen Terrace',
+          city: addr.city || 'Springfield',
+          state: addr.province || 'OR',
+          zip: addr.postalCode || '97477',
+          country: addr.country || 'US',
+        };
+        setRecipient(nextRecipient);
+
+        if (Array.isArray(ord.lines) && ord.lines.length > 0) {
+          setLines(
+            ord.lines.map((l: any) => ({
+              sku: l.sku,
+              barcode: l.barcode || `890${l.sku.slice(0, 6)}`,
+              variantTitle: `${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ''}`,
+              quantityOrdered: l.quantity || 1,
+              quantityScanned: 0,
+            }))
+          );
+        }
+
+        // Fetch live rates + validate address
+        fetch('/api/fulfillment/rates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            from: {
+              name: 'East Coast DC',
+              street1: '100 Warehouse Way',
+              city: 'Philadelphia',
+              state: 'PA',
+              zip: '19104',
+              country: 'US',
+            },
+            to: {
+              name: nextRecipient.name,
+              street1: nextRecipient.street,
+              city: nextRecipient.city,
+              state: nextRecipient.state,
+              zip: nextRecipient.zip,
+              country: nextRecipient.country,
+            },
+            parcel: {
+              lengthInches: 12,
+              widthInches: 9,
+              heightInches: 6,
+              weightOunces: Math.round((packageWeightLbs || 2) * 16),
+            },
+          }),
+        })
+          .then((rr) => (rr.ok ? rr.json() : null))
+          .then((rateJson) => {
+            if (Array.isArray(rateJson?.rates) && rateJson.rates.length > 0) {
+              setRates(rateJson.rates);
+              if (rateJson.cheapestRateId) setSelectedRateId(rateJson.cheapestRateId);
+            }
+            if (rateJson?.addressValidation?.warnings) {
+              setAddressWarnings(rateJson.addressValidation.warnings);
+            }
+          })
+          .catch(() => {});
+      })
+      .catch(() => {});
   }, [activeOrderNumber]);
 
   // Audio synthesizer cues (Zero-network Web Audio API)
@@ -330,7 +422,7 @@ export default function PackStationPage() {
 
           <div className="flex items-center gap-2">
             <span className="text-xs text-zinc-600 font-bold">Quick Switch:</span>
-            {['ORD-10892', 'ORD-10893', 'ORD-10894'].map((ord) => (
+            {quickOrders.map((ord) => (
               <button
                 key={ord}
                 onClick={() => {
@@ -352,6 +444,13 @@ export default function PackStationPage() {
           </div>
         </div>
       </div>
+
+      {addressWarnings.length > 0 && (
+        <div className="rounded-xl border border-orange-300 bg-white px-4 py-3 text-xs text-orange-700 font-semibold flex items-center gap-2">
+          <AlertOctagon className="h-4 w-4 text-orange-600 shrink-0" />
+          <span>Address Check: {addressWarnings.join(' ')}</span>
+        </div>
+      )}
 
       {/* Alert Banner */}
       {alertError && (

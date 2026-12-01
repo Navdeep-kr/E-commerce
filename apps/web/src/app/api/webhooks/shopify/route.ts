@@ -39,22 +39,25 @@ export async function POST(request: Request) {
       (p) => {
         const order = shopify.normalizeOrder(p);
 
-        // Multi-tenant persistence: find org by domain or fall back to default
-        const targetOrg = db.getOrganizationByStoreDomain(shopDomain) || db.getOrganizationBySlug('acme-commerce');
-        if (targetOrg) {
-          createdOrder = db.createOrder(targetOrg.id, {
-            order_number: order.orderNumber,
-            status: 'paid',
-            currency: order.currency,
-            total_minor: order.totalAmountMinor,
-            subtotal_minor: order.totalAmountMinor,
-            payment_status: 'paid',
-            fulfillment_status: 'unfulfilled',
-            risk_level: 'low',
-            shipping_address: order.shippingAddress,
-            placed_at: order.placedAt,
-          });
+        // Multi-tenant persistence: require matching store domain in production
+        const targetOrg =
+          db.getOrganizationByStoreDomain(shopDomain) ||
+          (process.env.NODE_ENV !== 'production' ? db.getOrganizationBySlug('acme-commerce') : null);
+        if (!targetOrg) {
+          throw new Error(`No workspace connected for Shopify domain "${shopDomain}"`);
         }
+        createdOrder = db.createOrder(targetOrg.id, {
+          order_number: order.orderNumber,
+          status: 'paid',
+          currency: order.currency,
+          total_minor: order.totalAmountMinor,
+          subtotal_minor: order.totalAmountMinor,
+          payment_status: 'paid',
+          fulfillment_status: 'unfulfilled',
+          risk_level: 'low',
+          shipping_address: order.shippingAddress,
+          placed_at: order.placedAt,
+        });
 
         return { order, createdOrder };
       }

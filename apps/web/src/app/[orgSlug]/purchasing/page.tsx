@@ -174,6 +174,41 @@ export default function PurchasingPage() {
 
     const recs = PurchasingService.calculateReorderRecommendations(stockItems);
     setReorderRecommendations(recs);
+
+    Promise.all([fetch('/api/purchasing/orders'), fetch('/api/purchasing/suppliers')])
+      .then(async ([poRes, supRes]) => {
+        if (poRes.ok) {
+          const poJson = await poRes.json();
+          if (Array.isArray(poJson.purchaseOrders)) {
+            setPurchaseOrders(
+              poJson.purchaseOrders.map((po: any) => ({
+                ...po,
+                orderDate: String(po.orderDate || '').split('T')[0],
+                expectedDelivery: po.expectedDeliveryDate
+                  ? new Date(po.expectedDeliveryDate).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })
+                  : 'In 14 days',
+                lines: (po.lines || []).map((l: any) => ({
+                  sku: l.sku,
+                  title: l.title,
+                  qty: l.quantityOrdered ?? l.qty ?? 0,
+                  unitCost: l.unitCostMinor ?? l.unitCost ?? 0,
+                })),
+              }))
+            );
+          }
+        }
+        if (supRes.ok) {
+          const supJson = await supRes.json();
+          if (Array.isArray(supJson.suppliers)) {
+            setSuppliers(supJson.suppliers);
+          }
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const showToast = (msg: string) => {
@@ -181,26 +216,50 @@ export default function PurchasingPage() {
     setTimeout(() => setToastMessage(null), 4000);
   };
 
-  const handleCreateDraftPoFromReorder = (rec: ReorderRecommendation) => {
-    const newPo = {
-      id: `po-${Date.now()}`,
-      poNumber: `PO-2026-${Math.floor(100 + Math.random() * 900)}`,
-      supplierName: 'Pacific Mills & Textiles',
-      supplierCode: 'PAC-MILLS',
-      status: 'draft',
-      orderDate: new Date().toISOString().split('T')[0],
-      expectedDelivery: 'In 14 days',
-      itemsCount: rec.reorderQuantity,
-      totalGoodsMinor: rec.estimatedCostMinor,
-      freightCostMinor: 15000,
-      customsDutiesMinor: 0,
-      totalLandedCostMinor: rec.estimatedCostMinor + 15000,
-      lines: [{ sku: rec.sku, qty: rec.reorderQuantity, unitCost: rec.estimatedCostMinor / rec.reorderQuantity }],
-    };
-
-    setPurchaseOrders((prev) => [newPo, ...prev]);
-    setActiveTab('pos');
-    showToast(`Draft ${newPo.poNumber} created for ${rec.reorderQuantity} units of ${rec.sku}!`);
+  const handleCreateDraftPoFromReorder = async (rec: ReorderRecommendation) => {
+    try {
+      const res = await fetch('/api/purchasing/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          supplierName: 'Pacific Mills & Textiles',
+          supplierCode: 'PAC-MILLS',
+          supplierEmail: 'orders@pacificmills.example.com',
+          freightCostMinor: 15000,
+          customsDutiesMinor: 0,
+          lines: [
+            {
+              sku: rec.sku,
+              title: rec.sku,
+              quantityOrdered: rec.reorderQuantity,
+              unitCostMinor: Math.max(100, Math.round(rec.estimatedCostMinor / Math.max(1, rec.reorderQuantity))),
+            },
+          ],
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.purchaseOrder) {
+        const po = data.purchaseOrder;
+        setPurchaseOrders((prev) => [
+          {
+            ...po,
+            orderDate: String(po.orderDate || '').split('T')[0],
+            expectedDelivery: 'In 14 days',
+            lines: (po.lines || []).map((l: any) => ({
+              sku: l.sku,
+              title: l.title,
+              qty: l.quantityOrdered,
+              unitCost: l.unitCostMinor,
+            })),
+          },
+          ...prev,
+        ]);
+        setActiveTab('pos');
+        showToast(`Purchase Order ${po.poNumber} saved & dispatched for ${rec.reorderQuantity} units of ${rec.sku}!`);
+        return;
+      }
+    } catch {}
+    showToast('Failed to create Purchase Order.');
   };
 
   const handleOpenReceivingModal = (po: any) => {
@@ -232,28 +291,27 @@ export default function PurchasingPage() {
     setIsReceivingSubmitting(true);
 
     try {
-      let totalUnits = 0;
-      for (const line of receivingLines) {
-        const qtyNum = Number(line.receivedQty) || 0;
-        if (qtyNum > 0) {
-          totalUnits += qtyNum;
-          await fetch('/api/inventory/adjust', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              sku: line.sku,
-              quantityDelta: qtyNum,
-              reason: 'po_receipt',
-              referenceType: 'purchase_order',
-              referenceId: receivingPo.poNumber,
-              notes: `PO dock receipt from ${receivingPo.supplierName} to ${line.targetBin} (${line.condition})`,
-            }),
-          });
-        }
-      }
-
-      const isShortage = receivingLines.some((l) => (Number(l.receivedQty) || 0) < l.orderedQty);
-      const newStatus = isShortage ? 'partially_received' : 'received';
+      const totalUnits = receivingLines.reduce((s, l) => s + (Number(l.receivedQty) || 0), 0);
+      const res = await fetch('/api/purchasing/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'receive',
+          poId: receivingPo.id,
+          lines: receivingLines.map((l) => ({
+            sku: l.sku,
+            receivedQty: Number(l.receivedQty) || 0,
+            targetBin: l.targetBin,
+            condition: l.condition,
+          })),
+        }),
+      });
+      const data = await res.json();
+      const newStatus =
+        data?.purchaseOrder?.status ||
+        (receivingLines.some((l) => (Number(l.receivedQty) || 0) < l.orderedQty)
+          ? 'partially_received'
+          : 'received');
 
       setPurchaseOrders((prev) =>
         prev.map((p) =>

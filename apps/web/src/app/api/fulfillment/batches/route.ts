@@ -1,21 +1,40 @@
 import { NextResponse } from 'next/server';
 import { FulfillmentService, type PickItem } from '@storefront-ops/core';
+import { db } from '@storefront-ops/db';
+import { requireApiSession } from '@/lib/auth/session-server';
 
-export async function GET(request: Request) {
-  const rawItems: PickItem[] = [
-    { sku: 'TEE-WHT-L', variantTitle: 'Tee (White / L)', binLocation: 'B-04-12', quantity: 2, orderNumber: 'ORD-10892' },
-    { sku: 'HOODIE-BLK-M', variantTitle: 'Hoodie (Black / M)', binLocation: 'A-01-05', quantity: 1, orderNumber: 'ORD-10892' },
-    { sku: 'CAP-NAVY-OS', variantTitle: 'Cap (Navy)', binLocation: 'A-01-02', quantity: 1, orderNumber: 'ORD-10893' },
-    { sku: 'HOODIE-BLK-XL', variantTitle: 'Hoodie (Black / XL)', binLocation: 'A-02-16', quantity: 2, orderNumber: 'ORD-10894' },
-    { sku: 'SOCKS-GRY', variantTitle: 'Wool Socks', binLocation: 'C-02-01', quantity: 3, orderNumber: 'ORD-10895' },
-  ];
+export async function GET() {
+  const auth = await requireApiSession('fulfillment', 'view');
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const orgId = auth.session.organizationId;
 
-  // Optimize pick path alphabetically by bin sequence
+  const orders = db
+    .getOrders(orgId, 100)
+    .filter((o) => ['paid', 'ready_to_pack', 'unfulfilled'].includes(o.status));
+  const inventory = db.getInventory(orgId);
+
+  const rawItems: PickItem[] = [];
+  for (const ord of orders.slice(0, 15)) {
+    const details = db.getOrderWithDetails(orgId, ord.id);
+    if (!details) continue;
+    for (const line of details.meta.lines) {
+      const invMatch = inventory.find((i) => i.sku === line.sku);
+      rawItems.push({
+        sku: line.sku,
+        variantTitle: line.title,
+        binLocation: invMatch?.bin_location || 'A-01-01',
+        quantity: Math.max(1, line.quantity - line.fulfilledQuantity),
+        orderNumber: ord.order_number,
+      });
+    }
+  }
+
+  // Sort items alphabetically by aisle/bin sequence to minimize warehouse walking
   const optimized = FulfillmentService.optimizePickPath(rawItems);
 
   return NextResponse.json({
-    batchId: 'BATCH-2026-1101',
-    zone: 'Zone A & B (Apparel)',
+    batchId: `BATCH-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+    zone: 'Sorted Aisle-by-Aisle Wave Path',
     totalItems: optimized.reduce((acc, it) => acc + it.quantity, 0),
     items: optimized,
   });

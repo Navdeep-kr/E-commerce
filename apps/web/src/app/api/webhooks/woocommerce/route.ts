@@ -13,7 +13,11 @@ export async function POST(request: Request) {
     const storeUrl = request.headers.get('x-wc-webhook-source') || '';
     const eventIdHeader = request.headers.get('x-wc-webhook-id') || `woo_${Date.now()}`;
 
-    if (sigHeader) {
+    // Verify WooCommerce webhook signature (strictly required in production or when header is provided)
+    if (process.env.NODE_ENV === 'production' || sigHeader) {
+      if (!sigHeader) {
+        return NextResponse.json({ error: 'Missing mandatory x-wc-webhook-signature header' }, { status: 401 });
+      }
       const isValid = woo.verifySignature(rawBody, sigHeader);
       if (!isValid) {
         return NextResponse.json({ error: 'Invalid WooCommerce signature' }, { status: 401 });
@@ -36,21 +40,24 @@ export async function POST(request: Request) {
         const order = woo.normalizeOrder(p);
 
         // Multi-tenant persistence
-        const targetOrg = db.getOrganizationByStoreDomain(storeUrl) || db.getOrganizationBySlug('acme-commerce');
-        if (targetOrg) {
-          createdOrder = db.createOrder(targetOrg.id, {
-            order_number: order.orderNumber,
-            status: 'paid',
-            currency: order.currency,
-            total_minor: order.totalAmountMinor,
-            subtotal_minor: order.totalAmountMinor,
-            payment_status: 'paid',
-            fulfillment_status: 'unfulfilled',
-            risk_level: 'low',
-            shipping_address: order.shippingAddress,
-            placed_at: order.placedAt,
-          });
+        const targetOrg =
+          db.getOrganizationByStoreDomain(storeUrl) ||
+          (process.env.NODE_ENV !== 'production' ? db.getOrganizationBySlug('acme-commerce') : null);
+        if (!targetOrg) {
+          throw new Error(`No workspace connected for WooCommerce store "${storeUrl}"`);
         }
+        createdOrder = db.createOrder(targetOrg.id, {
+          order_number: order.orderNumber,
+          status: 'paid',
+          currency: order.currency,
+          total_minor: order.totalAmountMinor,
+          subtotal_minor: order.totalAmountMinor,
+          payment_status: 'paid',
+          fulfillment_status: 'unfulfilled',
+          risk_level: 'low',
+          shipping_address: order.shippingAddress,
+          placed_at: order.placedAt,
+        });
 
         return { order, createdOrder };
       }

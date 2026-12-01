@@ -31,11 +31,13 @@ interface Step {
 }
 
 export function OnboardingBanner({ orgSlug, orgName = 'Your Store' }: OnboardingBannerProps) {
-  const [completedSteps, setCompletedSteps] = useState<string[]>(['step-1']);
+  const [completedSteps, setCompletedSteps] = useState<string[]>([]);
+  const [hasSampleOrRealData, setHasSampleOrRealData] = useState(false);
+  const [sampleLoading, setSampleLoading] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
-  // Load persistence from localStorage
+  // Sync onboarding progress from live organization state + localStorage overrides
   useEffect(() => {
     try {
       const saved = localStorage.getItem(`onboarding_${orgSlug}`);
@@ -46,10 +48,37 @@ export function OnboardingBanner({ orgSlug, orgName = 'Your Store' }: Onboarding
       if (dismissed === 'true') {
         setIsDismissed(true);
       }
-    } catch {
-      // LocalStorage fallback
-    }
+    } catch {}
+
+    fetch('/api/organizations')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data?.onboarding) return;
+        const autoDone: string[] = [];
+        if (data.onboarding.hasStores) autoDone.push('step-1');
+        if (data.onboarding.hasProducts) autoDone.push('step-2');
+        if (data.onboarding.hasLocations && data.onboarding.hasOrders) autoDone.push('step-3');
+        setHasSampleOrRealData(Boolean(data.onboarding.hasProducts || data.onboarding.hasOrders));
+        setCompletedSteps((prev) => Array.from(new Set([...prev, ...autoDone])));
+      })
+      .catch(() => {});
   }, [orgSlug]);
+
+  const handleToggleSampleData = async (action: 'load_sample_data' | 'clear_sample_data') => {
+    setSampleLoading(true);
+    try {
+      const res = await fetch('/api/organizations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      if (res.ok) {
+        window.location.reload();
+      }
+    } finally {
+      setSampleLoading(false);
+    }
+  };
 
   const toggleStep = (stepId: string) => {
     setCompletedSteps((prev) => {
@@ -131,6 +160,20 @@ export function OnboardingBanner({ orgSlug, orgName = 'Your Store' }: Onboarding
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            disabled={sampleLoading}
+            onClick={() =>
+              handleToggleSampleData(hasSampleOrRealData ? 'clear_sample_data' : 'load_sample_data')
+            }
+            className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-[11px] font-bold text-black hover:border-black transition-colors disabled:opacity-50"
+          >
+            {sampleLoading
+              ? 'Updating...'
+              : hasSampleOrRealData
+              ? 'Reset to Clean State'
+              : 'Load Sample Store Data'}
+          </button>
           <button
             type="button"
             onClick={() => setIsCollapsed(!isCollapsed)}

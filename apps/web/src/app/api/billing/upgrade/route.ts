@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { db } from '@storefront-ops/db';
 import {
@@ -8,7 +7,7 @@ import {
   type SubscriptionPlanId,
   type TenantSubscription,
 } from '@storefront-ops/core';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const upgradeSchema = z.object({
   planId: z.enum(['starter', 'growth', 'scale']),
@@ -19,10 +18,9 @@ const billingService = new BillingService();
 
 export async function POST(req: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const session = parseSessionToken(token);
-    const orgId = session?.organizationId || 'org-acme-prod';
+    const auth = await requireApiSession('settings', 'edit');
+    if ('errorResponse' in auth) return auth.errorResponse;
+    const orgId = auth.session.organizationId;
 
     const json = await req.json();
     const parsed = upgradeSchema.safeParse(json);

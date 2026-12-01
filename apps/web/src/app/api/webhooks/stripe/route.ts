@@ -28,44 +28,54 @@ export async function POST(request: Request) {
     const obj = event.data?.object || event;
 
     let updatedOrgId: string | null = null;
+    const resolveOrgId = (): string | null =>
+      obj.client_reference_id ||
+      obj.metadata?.organization_id ||
+      (process.env.NODE_ENV !== 'production' ? db.getOrganizationBySlug('acme-commerce')?.id || null : null);
 
     // Handle Stripe Subscription Lifecycle Events
     if (eventType === 'checkout.session.completed') {
-      const orgId = obj.client_reference_id || 'org-acme-prod';
-      db.updateSubscription(orgId, {
-        status: 'active',
-        stripeCustomerId: obj.customer || `cus_${orgId.slice(0, 8)}`,
-        stripeSubscriptionId: obj.subscription || `sub_${Date.now()}`,
-        isReadOnly: false,
-      });
-      updatedOrgId = orgId;
+      const orgId = resolveOrgId();
+      if (orgId) {
+        db.updateSubscription(orgId, {
+          status: 'active',
+          stripeCustomerId: obj.customer || `cus_${orgId.slice(0, 8)}`,
+          stripeSubscriptionId: obj.subscription || `sub_${Date.now()}`,
+          isReadOnly: false,
+        });
+        updatedOrgId = orgId;
+      }
     } else if (eventType === 'customer.subscription.updated') {
-      const orgId = obj.client_reference_id || 'org-acme-prod';
-      const stripeStatus = obj.status; // 'active', 'past_due', 'canceled', etc.
-      if (['active', 'past_due', 'canceled', 'unpaid', 'trialing'].includes(stripeStatus)) {
+      const orgId = resolveOrgId();
+      const stripeStatus = obj.status;
+      if (orgId && ['active', 'past_due', 'canceled', 'unpaid', 'trialing'].includes(stripeStatus)) {
         db.updateSubscription(orgId, {
           status: stripeStatus,
           isReadOnly: ['canceled', 'unpaid'].includes(stripeStatus),
         });
+        updatedOrgId = orgId;
       }
-      updatedOrgId = orgId;
     } else if (eventType === 'customer.subscription.deleted') {
-      const orgId = obj.client_reference_id || 'org-acme-prod';
-      db.updateSubscription(orgId, {
-        status: 'canceled',
-        isReadOnly: true,
-      });
-      updatedOrgId = orgId;
+      const orgId = resolveOrgId();
+      if (orgId) {
+        db.updateSubscription(orgId, {
+          status: 'canceled',
+          isReadOnly: true,
+        });
+        updatedOrgId = orgId;
+      }
     } else if (eventType === 'invoice.payment_failed') {
-      const orgId = obj.client_reference_id || 'org-acme-prod';
-      const sub = db.getSubscription(orgId);
-      const graceEnd = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      db.updateSubscription(orgId, {
-        status: 'past_due',
-        gracePeriodEnd: graceEnd,
-        isReadOnly: false,
-      });
-      updatedOrgId = orgId;
+      const orgId = resolveOrgId();
+      if (orgId) {
+        db.getSubscription(orgId);
+        const graceEnd = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+        db.updateSubscription(orgId, {
+          status: 'past_due',
+          gracePeriodEnd: graceEnd,
+          isReadOnly: false,
+        });
+        updatedOrgId = orgId;
+      }
     }
 
     const result = pipeline.ingestWebhook(

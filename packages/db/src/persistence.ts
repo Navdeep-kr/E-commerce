@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { generateSeedData } from './seed-generator.ts';
 import { PostgresClient } from './postgres-client.ts';
 import type {
@@ -139,18 +139,296 @@ export interface StoredCustomer {
   updated_at: string;
 }
 
+export interface StoredApiKey {
+  id: string;
+  organization_id: string;
+  name: string;
+  key_prefix: 'sf_live_' | 'sf_test_';
+  hashed_key: string;
+  preview: string;
+  scopes: string[];
+  rate_limit_per_min: number;
+  created_at: string;
+  last_used_at?: string;
+  revoked_at?: string | null;
+}
+
+export interface StoredInvitation {
+  id: string;
+  organization_id: string;
+  organization_name: string;
+  organization_slug: string;
+  email: string;
+  role: UserRole;
+  token_hash: string;
+  invited_by_email: string;
+  status: 'pending' | 'accepted' | 'revoked';
+  expires_at: string;
+  created_at: string;
+}
+
+export interface PasswordResetRecord {
+  id: string;
+  user_id: string;
+  email: string;
+  token_hash: string;
+  expires_at: string;
+  used_at?: string | null;
+  created_at: string;
+}
+
+export interface StoredOutboundWebhook {
+  id: string;
+  organization_id: string;
+  target_url: string;
+  secret: string;
+  subscribed_events: string[];
+  enabled: boolean;
+  created_at: string;
+}
+
+export interface StoredOrderLineItem {
+  id: string;
+  sku: string;
+  title: string;
+  variantTitle?: string;
+  quantity: number;
+  fulfilledQuantity: number;
+  returnedQuantity: number;
+  unitPriceMinor: number;
+  totalPriceMinor: number;
+  costMinor?: number;
+  barcode?: string;
+}
+
+export interface StoredOrderMetadata {
+  order_id: string;
+  organization_id: string;
+  channel: string;
+  location_name: string;
+  payment_terms?: 'due_on_receipt' | 'net_15' | 'net_30';
+  carrier?: string;
+  service_name?: string;
+  tracking_number?: string;
+  label_url?: string;
+  shipping_cost_minor: number;
+  payment_fee_minor: number;
+  cogs_minor: number;
+  refunded_minor: number;
+  lines: StoredOrderLineItem[];
+  timeline: Array<{ id: string; event: string; time: string; user: string }>;
+  internalNotes: Array<{ id: string; author: string; text: string; time: string }>;
+  shipments: Array<{
+    id: string;
+    carrier: string;
+    service: string;
+    trackingNumber: string;
+    labelUrl: string;
+    costMinor: number;
+    lines: Array<{ sku: string; quantity: number }>;
+    createdAt: string;
+  }>;
+}
+
+export interface StoredInventoryMovement {
+  id: string;
+  organization_id: string;
+  sku: string;
+  location_name: string;
+  quantity_delta: number;
+  reason: string;
+  reference_type: string;
+  reference_id?: string;
+  notes?: string;
+  created_at: string;
+}
+
+export interface StoredWarehouseLocation {
+  id: string;
+  organization_id: string;
+  name: string;
+  code: string;
+  city: string;
+  state: string;
+  country: string;
+  is_default: boolean;
+  created_at: string;
+}
+
+export interface StoredBundle {
+  id: string;
+  organization_id: string;
+  bundle_sku: string;
+  title: string;
+  price_minor: number;
+  components: Array<{ sku: string; qtyPerBundle: number }>;
+  created_at: string;
+}
+
+export interface StoredSupplier {
+  id: string;
+  organization_id: string;
+  name: string;
+  code: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  leadTimeDays: number;
+  moq: number;
+  paymentTerms: string;
+  currency: string;
+  scorecard: {
+    onTimeDeliveryRate: number;
+    qualityPassRate: number;
+    activePosCount: number;
+    totalSpendMinor: number;
+  };
+}
+
+export interface StoredPurchaseOrder {
+  id: string;
+  organization_id: string;
+  poNumber: string;
+  supplierName: string;
+  supplierCode: string;
+  supplierEmail?: string;
+  status: 'draft' | 'sent' | 'confirmed' | 'partially_received' | 'received' | 'cancelled';
+  orderDate: string;
+  expectedDeliveryDate: string;
+  itemsCount: number;
+  totalGoodsMinor: number;
+  freightCostMinor: number;
+  customsDutiesMinor: number;
+  totalLandedCostMinor: number;
+  lines: Array<{
+    id: string;
+    sku: string;
+    title: string;
+    quantityOrdered: number;
+    quantityReceived: number;
+    unitCostMinor: number;
+  }>;
+}
+
+export interface StoredReturnRecord {
+  id: string;
+  organization_id: string;
+  rmaNumber: string;
+  orderNumber: string;
+  customerName: string;
+  customerEmail: string;
+  sku: string;
+  quantity: number;
+  reason: 'wrong_size' | 'damaged' | 'not_as_described' | 'changed_mind' | 'defective';
+  resolution: 'refund' | 'exchange' | 'store_credit';
+  exchangeSku?: string;
+  bonusCreditMinor?: number;
+  status: 'requested' | 'in_transit' | 'received' | 'graded' | 'refunded';
+  conditionGrade: 'restock' | 'quarantine' | 'dispose' | null;
+  refundAmountMinor: number;
+  targetBin?: string;
+  createdAt: string;
+}
+
+export interface StoredSupportTicket {
+  id: string;
+  organization_id: string;
+  ticketNumber: string;
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  orderNumber?: string;
+  subject: string;
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  status: 'open' | 'pending' | 'resolved' | 'closed';
+  channel: 'email' | 'chat' | 'sms';
+  createdAt: string;
+  firstResponseDueIso: string;
+  messages: Array<{
+    id: string;
+    author: string;
+    role: 'customer' | 'agent' | 'system';
+    content: string;
+    timestamp: string;
+  }>;
+}
+
+export interface StoredLedgerTransaction {
+  id: string;
+  organization_id: string;
+  entryNumber: string;
+  occurredAtIso: string;
+  description: string;
+  category: 'revenue' | 'refund' | 'cogs' | 'shipping' | 'processor_fee' | 'ad_spend';
+  lines: Array<{
+    accountId: string;
+    accountName: string;
+    debitMinor: number;
+    creditMinor: number;
+  }>;
+}
+
+export interface StoredCampaign {
+  id: string;
+  organization_id: string;
+  name: string;
+  channel: string;
+  status: 'active' | 'paused' | 'completed';
+  startDate: string;
+  endDate: string;
+  adSpendMinor: number;
+  attributedRevenueMinor: number;
+  newCustomersCount: number;
+}
+
+export interface StoredDiscount {
+  id: string;
+  organization_id: string;
+  code: string;
+  type: 'percentage' | 'fixed_amount' | 'free_shipping';
+  value: number;
+  minPurchaseMinor: number;
+  usageCount: number;
+  maxUses: number;
+  status: 'active' | 'expired' | 'scheduled';
+  expiresAt: string;
+}
+
+export interface StoredAutomationState {
+  organization_id: string;
+  installedRuleIds: string[];
+  customRules: any[];
+  logs: any[];
+}
+
 export interface DatabaseState {
   organizations: Organization[];
   users: StoredUser[];
   memberships: Membership[];
   orders: Order[];
+  orderDetails?: Record<string, StoredOrderMetadata>;
   customers: StoredCustomer[];
   products: StoredProduct[];
   inventory: StoredInventoryItem[];
+  inventoryMovements?: StoredInventoryMovement[];
+  locations?: StoredWarehouseLocation[];
+  bundles?: StoredBundle[];
+  suppliers?: StoredSupplier[];
+  purchaseOrders?: StoredPurchaseOrder[];
+  returns?: StoredReturnRecord[];
+  supportTickets?: StoredSupportTicket[];
+  ledgerTransactions?: StoredLedgerTransaction[];
+  campaigns?: StoredCampaign[];
+  discounts?: StoredDiscount[];
+  automationStates?: Record<string, StoredAutomationState>;
   tasks: Task[];
   tickets: Ticket[];
   stores?: StoreIntegration[];
   subscriptions?: Record<string, TenantSubscription>;
+  apiKeys?: StoredApiKey[];
+  invitations?: StoredInvitation[];
+  passwordResetTokens?: PasswordResetRecord[];
+  outboundWebhooks?: StoredOutboundWebhook[];
 }
 
 class PersistenceEngine {
@@ -234,6 +512,9 @@ class PersistenceEngine {
       try {
         this.lastLoadedMtime = fs.statSync(this.dbFilePath).mtimeMs;
       } catch {}
+      if (this.isPostgresConfigured()) {
+        void this.syncSnapshotToPostgresAsync();
+      }
     } catch (err) {
       console.error('❌ [PersistenceEngine] Error writing to DB file:', err);
     }
@@ -587,23 +868,501 @@ class PersistenceEngine {
       },
     ];
 
+    const defaultApiKeys: StoredApiKey[] = [
+      {
+        id: 'key_demo_live',
+        organization_id: defaultOrgId,
+        name: 'Production ERP Connector',
+        key_prefix: 'sf_live_',
+        hashed_key: createHash('sha256').update('sf_live_demo1234567890abcdef12345678', 'utf8').digest('hex'),
+        preview: 'sf_live_...5678',
+        scopes: ['orders:read', 'orders:write', 'inventory:read', 'inventory:write', 'products:read', 'webhooks:manage'],
+        rate_limit_per_min: 120,
+        created_at: nowIso,
+        revoked_at: null,
+      },
+    ];
+
+    const defaultOutboundWebhooks: StoredOutboundWebhook[] = [
+      {
+        id: 'wh_sub_01',
+        organization_id: defaultOrgId,
+        target_url: 'https://erp.example.com/webhooks/storefront',
+        secret: 'whsec_client_secret_998124',
+        subscribed_events: ['order.created', 'order.shipped', 'inventory.adjusted'],
+        enabled: true,
+        created_at: nowIso,
+      },
+    ];
+
+    const defaultLocations: StoredWarehouseLocation[] = [
+      {
+        id: 'loc-east',
+        organization_id: defaultOrgId,
+        name: 'East Coast DC',
+        code: 'NYC-DC1',
+        city: 'Brooklyn',
+        state: 'NY',
+        country: 'US',
+        is_default: true,
+        created_at: nowIso,
+      },
+      {
+        id: 'loc-west',
+        organization_id: defaultOrgId,
+        name: 'West Coast Hub',
+        code: 'LAX-DC2',
+        city: 'Los Angeles',
+        state: 'CA',
+        country: 'US',
+        is_default: false,
+        created_at: nowIso,
+      },
+      {
+        id: 'loc-eu',
+        organization_id: defaultOrgId,
+        name: 'UK & EU 3PL',
+        code: 'LON-3PL',
+        city: 'London',
+        state: 'LDN',
+        country: 'GB',
+        is_default: false,
+        created_at: nowIso,
+      },
+    ];
+
+    const defaultBundles: StoredBundle[] = [
+      {
+        id: 'bnd-starter-kit',
+        organization_id: defaultOrgId,
+        bundle_sku: 'KIT-WINTER-STARTER',
+        title: 'Winter Essential Bundle (Hoodie + Tee)',
+        price_minor: 11000,
+        components: [
+          { sku: defaultProducts[0]?.sku || 'HOODIE-BLK-M', qtyPerBundle: 1 },
+          { sku: defaultProducts[1]?.sku || 'TEE-WHT-L', qtyPerBundle: 1 },
+        ],
+        created_at: nowIso,
+      },
+    ];
+
+    const defaultSuppliers: StoredSupplier[] = [
+      {
+        id: 'sup-1',
+        organization_id: defaultOrgId,
+        name: 'Pacific Mills & Textiles',
+        code: 'PAC-MILLS',
+        contactName: 'David Chen',
+        email: 'dchen@pacificmills.example.com',
+        phone: '+1 415-555-0912',
+        leadTimeDays: 14,
+        moq: 100,
+        paymentTerms: 'Net 30',
+        currency: 'USD',
+        scorecard: { onTimeDeliveryRate: 98.4, qualityPassRate: 99.2, activePosCount: 1, totalSpendMinor: 48500000 },
+      },
+      {
+        id: 'sup-2',
+        organization_id: defaultOrgId,
+        name: 'Atlas Garment Manufacturing',
+        code: 'ATLAS-GARMENT',
+        contactName: 'Elena Rostova',
+        email: 'elena@atlasgarment.example.com',
+        phone: '+1 312-555-0814',
+        leadTimeDays: 21,
+        moq: 250,
+        paymentTerms: 'Net 45',
+        currency: 'USD',
+        scorecard: { onTimeDeliveryRate: 94.1, qualityPassRate: 97.8, activePosCount: 1, totalSpendMinor: 32000000 },
+      },
+      {
+        id: 'sup-3',
+        organization_id: defaultOrgId,
+        name: 'Summit Headwear & Accessories',
+        code: 'SUMMIT-CAPS',
+        contactName: 'Marcus Wright',
+        email: 'mwright@summitaccessories.example.com',
+        phone: '+1 206-555-0199',
+        leadTimeDays: 10,
+        moq: 50,
+        paymentTerms: 'Net 15',
+        currency: 'USD',
+        scorecard: { onTimeDeliveryRate: 99.5, qualityPassRate: 99.8, activePosCount: 0, totalSpendMinor: 14500000 },
+      },
+    ];
+
+    const defaultPurchaseOrders: StoredPurchaseOrder[] = [
+      {
+        id: 'po-101',
+        organization_id: defaultOrgId,
+        poNumber: 'PO-2026-089',
+        supplierName: 'Pacific Mills & Textiles',
+        supplierCode: 'PAC-MILLS',
+        supplierEmail: 'dchen@pacificmills.example.com',
+        status: 'confirmed',
+        orderDate: '2026-10-24T00:00:00Z',
+        expectedDeliveryDate: '2026-11-07T00:00:00Z',
+        itemsCount: 200,
+        totalGoodsMinor: 480000,
+        freightCostMinor: 35000,
+        customsDutiesMinor: 12500,
+        totalLandedCostMinor: 527500,
+        lines: [
+          {
+            id: 'l-1',
+            sku: defaultProducts[0]?.sku || 'HOODIE-BLK-M',
+            title: defaultProducts[0]?.title || 'Heavyweight Fleece Hoodie (Black / M)',
+            quantityOrdered: 100,
+            quantityReceived: 0,
+            unitCostMinor: 2400,
+          },
+          {
+            id: 'l-2',
+            sku: defaultProducts[1]?.sku || 'TEE-WHT-L',
+            title: defaultProducts[1]?.title || 'Classic Cotton Tee (White / L)',
+            quantityOrdered: 100,
+            quantityReceived: 0,
+            unitCostMinor: 2400,
+          },
+        ],
+      },
+      {
+        id: 'po-102',
+        organization_id: defaultOrgId,
+        poNumber: 'PO-2026-090',
+        supplierName: 'Atlas Garment Manufacturing',
+        supplierCode: 'ATLAS-GARMENT',
+        supplierEmail: 'elena@atlasgarment.example.com',
+        status: 'sent',
+        orderDate: '2026-10-28T00:00:00Z',
+        expectedDeliveryDate: '2026-11-18T00:00:00Z',
+        itemsCount: 500,
+        totalGoodsMinor: 400000,
+        freightCostMinor: 28000,
+        customsDutiesMinor: 0,
+        totalLandedCostMinor: 428000,
+        lines: [
+          {
+            id: 'l-3',
+            sku: defaultProducts[1]?.sku || 'TEE-WHT-L',
+            title: defaultProducts[1]?.title || 'Classic Cotton Tee (White / L)',
+            quantityOrdered: 500,
+            quantityReceived: 0,
+            unitCostMinor: 800,
+          },
+        ],
+      },
+    ];
+
+    const defaultReturns: StoredReturnRecord[] = [
+      {
+        id: 'ret-1001',
+        organization_id: defaultOrgId,
+        rmaNumber: 'RMA-90812',
+        orderNumber: 'ORD-10842',
+        customerName: 'Marcus Vance',
+        customerEmail: 'm.vance@example.com',
+        sku: defaultProducts[0]?.sku || 'HOODIE-BLK-M',
+        quantity: 1,
+        reason: 'wrong_size',
+        resolution: 'exchange',
+        exchangeSku: 'HOODIE-BLK-L',
+        status: 'received',
+        conditionGrade: null,
+        refundAmountMinor: 8500,
+        createdAt: '2026-10-30T14:10:00Z',
+      },
+      {
+        id: 'ret-1002',
+        organization_id: defaultOrgId,
+        rmaNumber: 'RMA-90813',
+        orderNumber: 'ORD-10839',
+        customerName: 'Sarah Jenkins',
+        customerEmail: 's.jenkins@example.com',
+        sku: defaultProducts[2]?.sku || 'JACKET-DWN-L',
+        quantity: 1,
+        reason: 'damaged',
+        resolution: 'refund',
+        status: 'in_transit',
+        conditionGrade: null,
+        refundAmountMinor: 19500,
+        createdAt: '2026-10-31T09:20:00Z',
+      },
+      {
+        id: 'ret-1003',
+        organization_id: defaultOrgId,
+        rmaNumber: 'RMA-90809',
+        orderNumber: 'ORD-10825',
+        customerName: 'Elena Rostova',
+        customerEmail: 'elena.r@example.com',
+        sku: defaultProducts[1]?.sku || 'TEE-WHT-L',
+        quantity: 2,
+        reason: 'changed_mind',
+        resolution: 'store_credit',
+        bonusCreditMinor: 560,
+        status: 'graded',
+        conditionGrade: 'restock',
+        refundAmountMinor: 5600,
+        targetBin: 'A-01-01',
+        createdAt: '2026-10-28T16:45:00Z',
+      },
+    ];
+
+    const nowMs = Date.now();
+    const defaultSupportTickets: StoredSupportTicket[] = [
+      {
+        id: 'tkt-401',
+        organization_id: defaultOrgId,
+        ticketNumber: 'TICK-1049',
+        customerId: 'cust-101',
+        customerName: 'Alex Mercer',
+        customerEmail: 'alex.mercer@example.com',
+        orderNumber: orders[0]?.order_number || 'ORD-10892',
+        subject: 'Where is my order? Need delivery confirmation for apartment gate',
+        priority: 'high',
+        status: 'open',
+        channel: 'email',
+        createdAt: new Date(nowMs - 90 * 60000).toISOString(),
+        firstResponseDueIso: new Date(nowMs + 150 * 60000).toISOString(),
+        messages: [
+          {
+            id: 'msg-1',
+            author: 'Alex Mercer',
+            role: 'customer',
+            content: 'Hi! Could you confirm delivery instructions include gate code #4421?',
+            timestamp: new Date(nowMs - 90 * 60000).toISOString(),
+          },
+        ],
+      },
+      {
+        id: 'tkt-402',
+        organization_id: defaultOrgId,
+        ticketNumber: 'TICK-1050',
+        customerId: 'cust-102',
+        customerName: 'Brianna Hayes',
+        customerEmail: 'brianna.hayes@example.com',
+        orderNumber: orders[1]?.order_number || 'ORD-10893',
+        subject: 'Wrong size received, need to exchange for a Medium',
+        priority: 'medium',
+        status: 'open',
+        channel: 'chat',
+        createdAt: new Date(nowMs - 40 * 60000).toISOString(),
+        firstResponseDueIso: new Date(nowMs + 680 * 60000).toISOString(),
+        messages: [
+          {
+            id: 'msg-2',
+            author: 'Brianna Hayes',
+            role: 'customer',
+            content: 'Received Large instead of Medium — can we swap this quickly?',
+            timestamp: new Date(nowMs - 40 * 60000).toISOString(),
+          },
+        ],
+      },
+      {
+        id: 'tkt-403',
+        organization_id: defaultOrgId,
+        ticketNumber: 'TICK-1045',
+        customerId: 'cust-103',
+        customerName: 'Carlos Rivera',
+        customerEmail: 'carlos.r@example.com',
+        orderNumber: orders[2]?.order_number || 'ORD-10894',
+        subject: 'Urgent: Address was entered incorrectly before shipment',
+        priority: 'urgent',
+        status: 'open',
+        channel: 'sms',
+        createdAt: new Date(nowMs - 50 * 60000).toISOString(),
+        firstResponseDueIso: new Date(nowMs + 10 * 60000).toISOString(),
+        messages: [
+          {
+            id: 'msg-3',
+            author: 'Carlos Rivera',
+            role: 'customer',
+            content: 'Please update apartment to 4B before it leaves the warehouse!',
+            timestamp: new Date(nowMs - 50 * 60000).toISOString(),
+          },
+        ],
+      },
+    ];
+
+    const defaultLedgerTransactions: StoredLedgerTransaction[] = [
+      {
+        id: 'tx-rev-101',
+        organization_id: defaultOrgId,
+        entryNumber: 'JE-REV-01',
+        occurredAtIso: '2026-10-15T14:32:00Z',
+        description: 'E-Commerce Online Store Sales (Shopify/Stripe)',
+        category: 'revenue',
+        lines: [
+          { accountId: '101', accountName: 'Stripe Settlement Account', debitMinor: 14850000, creditMinor: 0 },
+          { accountId: '401', accountName: 'Product Sales Revenue', debitMinor: 0, creditMinor: 14850000 },
+        ],
+      },
+      {
+        id: 'tx-rev-102',
+        organization_id: defaultOrgId,
+        entryNumber: 'JE-REV-02',
+        occurredAtIso: '2026-10-25T11:20:00Z',
+        description: 'Wholesale B2B Order Settlement',
+        category: 'revenue',
+        lines: [
+          { accountId: '102', accountName: 'Bank Operating Account', debitMinor: 2500000, creditMinor: 0 },
+          { accountId: '402', accountName: 'Wholesale Revenue', debitMinor: 0, creditMinor: 2500000 },
+        ],
+      },
+      {
+        id: 'tx-ref-101',
+        organization_id: defaultOrgId,
+        entryNumber: 'JE-REF-01',
+        occurredAtIso: '2026-10-28T16:05:00Z',
+        description: 'Customer Returns & Order Refunds',
+        category: 'refund',
+        lines: [
+          { accountId: '403', accountName: 'Returns & Allowances', debitMinor: 680000, creditMinor: 0 },
+          { accountId: '101', accountName: 'Stripe Settlement Account', debitMinor: 0, creditMinor: 680000 },
+        ],
+      },
+      {
+        id: 'tx-cogs-101',
+        organization_id: defaultOrgId,
+        entryNumber: 'JE-COGS-01',
+        occurredAtIso: '2026-10-31T23:59:00Z',
+        description: 'Inventory Cost of Sold Items (Weighted Average)',
+        category: 'cogs',
+        lines: [
+          { accountId: '501', accountName: 'Cost of Goods Sold (COGS)', debitMinor: 6250000, creditMinor: 0 },
+          { accountId: '120', accountName: 'Inventory Asset', debitMinor: 0, creditMinor: 6250000 },
+        ],
+      },
+      {
+        id: 'tx-ship-101',
+        organization_id: defaultOrgId,
+        entryNumber: 'JE-SHIP-01',
+        occurredAtIso: '2026-10-31T23:59:00Z',
+        description: 'USPS & UPS Outbound Postage Costs',
+        category: 'shipping',
+        lines: [
+          { accountId: '601', accountName: 'Freight & Outbound Shipping Expense', debitMinor: 1420000, creditMinor: 0 },
+          { accountId: '101', accountName: 'Cash', debitMinor: 0, creditMinor: 1420000 },
+        ],
+      },
+      {
+        id: 'tx-fee-101',
+        organization_id: defaultOrgId,
+        entryNumber: 'JE-FEE-01',
+        occurredAtIso: '2026-10-31T23:59:00Z',
+        description: 'Stripe & PayPal Merchant Processing Fees (2.9% + 30c)',
+        category: 'processor_fee',
+        lines: [
+          { accountId: '602', accountName: 'Payment Processor Fees', debitMinor: 512000, creditMinor: 0 },
+          { accountId: '101', accountName: 'Stripe Settlement Account', debitMinor: 0, creditMinor: 512000 },
+        ],
+      },
+      {
+        id: 'tx-ad-101',
+        organization_id: defaultOrgId,
+        entryNumber: 'JE-AD-01',
+        occurredAtIso: '2026-10-31T23:59:00Z',
+        description: 'Meta Ads & Google Shopping Paid Customer Acquisition',
+        category: 'ad_spend',
+        lines: [
+          { accountId: '603', accountName: 'Digital Advertising Expense', debitMinor: 2850000, creditMinor: 0 },
+          { accountId: '102', accountName: 'Bank Operating Account', debitMinor: 0, creditMinor: 2850000 },
+        ],
+      },
+    ];
+
+    const defaultCampaigns: StoredCampaign[] = [
+      {
+        id: 'cmp-1',
+        organization_id: defaultOrgId,
+        name: 'Fall Outerwear Launch 2026',
+        channel: 'Meta Ads (Instagram & Facebook)',
+        status: 'active',
+        startDate: '2026-10-01',
+        endDate: '2026-10-31',
+        adSpendMinor: 1450000,
+        attributedRevenueMinor: 6800000,
+        newCustomersCount: 320,
+      },
+      {
+        id: 'cmp-2',
+        organization_id: defaultOrgId,
+        name: 'Google Shopping Brand Search',
+        channel: 'Google Ads',
+        status: 'active',
+        startDate: '2026-10-01',
+        endDate: '2026-10-31',
+        adSpendMinor: 850000,
+        attributedRevenueMinor: 4650000,
+        newCustomersCount: 195,
+      },
+    ];
+
+    const defaultDiscounts: StoredDiscount[] = [
+      {
+        id: 'disc-1',
+        organization_id: defaultOrgId,
+        code: 'WELCOME15',
+        type: 'percentage',
+        value: 15,
+        minPurchaseMinor: 5000,
+        usageCount: 142,
+        maxUses: 500,
+        status: 'active',
+        expiresAt: '2026-12-31',
+      },
+      {
+        id: 'disc-2',
+        organization_id: defaultOrgId,
+        code: 'FREESHIP75',
+        type: 'free_shipping',
+        value: 0,
+        minPurchaseMinor: 7500,
+        usageCount: 89,
+        maxUses: 300,
+        status: 'active',
+        expiresAt: '2026-12-31',
+      },
+    ];
+
     return {
       organizations: [defaultOrg, secondaryOrg],
       users: demoUsers,
       memberships,
       orders,
+      orderDetails: {},
       customers: defaultCustomers,
       products: defaultProducts,
       inventory: defaultInventory,
+      inventoryMovements: [],
+      locations: defaultLocations,
+      bundles: defaultBundles,
+      suppliers: defaultSuppliers,
+      purchaseOrders: defaultPurchaseOrders,
+      returns: defaultReturns,
+      supportTickets: defaultSupportTickets,
+      ledgerTransactions: defaultLedgerTransactions,
+      campaigns: defaultCampaigns,
+      discounts: defaultDiscounts,
+      automationStates: {},
       tasks,
       tickets: [],
       subscriptions,
+      apiKeys: defaultApiKeys,
+      invitations: [],
+      passwordResetTokens: [],
+      outboundWebhooks: defaultOutboundWebhooks,
     };
   }
 
   // -------------------------------------------------------------
   // Organization Operations
   // -------------------------------------------------------------
+  public getAllOrganizations(): Organization[] {
+    const state = this.ensureLoaded();
+    return state.organizations;
+  }
+
   public getOrganizationBySlug(slug: string): Organization | null {
     const state = this.ensureLoaded();
     const cleanSlug = slug.toLowerCase().trim();
@@ -613,6 +1372,33 @@ class PersistenceEngine {
   public getOrganizationById(id: string): Organization | null {
     const state = this.ensureLoaded();
     return state.organizations.find((o) => o.id === id) || null;
+  }
+
+  public updateOrganization(
+    id: string,
+    updates: Partial<Pick<Organization, 'name' | 'default_currency' | 'reporting_currency' | 'timezone'>>
+  ): Organization | null {
+    const state = this.ensureLoaded();
+    const org = state.organizations.find((o) => o.id === id);
+    if (!org) return null;
+
+    if (updates.name) org.name = updates.name.trim();
+    if (updates.default_currency) org.default_currency = updates.default_currency;
+    if (updates.reporting_currency) org.reporting_currency = updates.reporting_currency;
+    if (updates.timezone) org.timezone = updates.timezone;
+    org.updated_at = new Date().toISOString();
+
+    if (updates.name) {
+      for (const user of state.users) {
+        if (user.organization_id === id) {
+          user.organization_name = org.name;
+          user.updated_at = org.updated_at;
+        }
+      }
+    }
+
+    this.save();
+    return org;
   }
 
   public getOrganizationByStoreDomain(domain?: string): Organization | null {
@@ -781,18 +1567,290 @@ class PersistenceEngine {
 
   public authenticate(email: string, password: string): StoredUser | null {
     const user = this.getUserByEmail(email);
-    if (!user) return null;
+    if (!user || !user.is_active) return null;
 
     if (verifyPassword(password, user.password_hash)) {
       return user;
     }
 
-    // Backwards compatibility for demo users with plaintext password123
-    if (password === 'password123' && user.email.endsWith('@acmecommerce.com')) {
+    // Non-production fallback for pre-seeded demo accounts
+    if (process.env.NODE_ENV !== 'production' && password === 'password123' && user.email.endsWith('@acmecommerce.com')) {
       return user;
     }
 
     return null;
+  }
+
+  public updateUserPassword(userId: string, newPassword: string): boolean {
+    const state = this.ensureLoaded();
+    const user = state.users.find((u) => u.id === userId);
+    if (!user) return false;
+    user.password_hash = hashPassword(newPassword);
+    user.updated_at = new Date().toISOString();
+    this.save();
+    return true;
+  }
+
+  // -------------------------------------------------------------
+  // Password Reset & Team Invitations
+  // -------------------------------------------------------------
+  public createPasswordResetToken(email: string): { rawToken: string; user: StoredUser } | null {
+    const state = this.ensureLoaded();
+    const cleanEmail = email.toLowerCase().trim();
+    const user = state.users.find((u) => u.email.toLowerCase() === cleanEmail && u.is_active);
+    if (!user) return null;
+
+    if (!state.passwordResetTokens) state.passwordResetTokens = [];
+
+    const rawToken = randomBytes(32).toString('hex');
+    const tokenHash = createHash('sha256').update(rawToken, 'utf8').digest('hex');
+    const now = Date.now();
+
+    // Invalidate previous active tokens for this user
+    for (const t of state.passwordResetTokens) {
+      if (t.user_id === user.id && !t.used_at) {
+        t.used_at = new Date(now).toISOString();
+      }
+    }
+
+    state.passwordResetTokens.push({
+      id: `rst_${randomBytes(6).toString('hex')}`,
+      user_id: user.id,
+      email: user.email,
+      token_hash: tokenHash,
+      expires_at: new Date(now + 60 * 60 * 1000).toISOString(), // 1 hour
+      used_at: null,
+      created_at: new Date(now).toISOString(),
+    });
+
+    this.save();
+    return { rawToken, user };
+  }
+
+  public resetPasswordWithToken(rawToken: string, newPassword: string): { success: boolean; error?: string } {
+    const state = this.ensureLoaded();
+    if (!state.passwordResetTokens) return { success: false, error: 'Invalid or expired reset token.' };
+
+    const tokenHash = createHash('sha256').update(rawToken.trim(), 'utf8').digest('hex');
+    const record = state.passwordResetTokens.find((t) => t.token_hash === tokenHash);
+    if (!record || record.used_at) {
+      return { success: false, error: 'This password reset link is invalid or has already been used.' };
+    }
+    if (Date.now() > new Date(record.expires_at).getTime()) {
+      return { success: false, error: 'This password reset link has expired. Please request a new one.' };
+    }
+
+    const user = state.users.find((u) => u.id === record.user_id);
+    if (!user) {
+      return { success: false, error: 'Account not found.' };
+    }
+
+    user.password_hash = hashPassword(newPassword);
+    user.updated_at = new Date().toISOString();
+    record.used_at = new Date().toISOString();
+    this.save();
+    return { success: true };
+  }
+
+  public getInvitations(organizationId: string): StoredInvitation[] {
+    const state = this.ensureLoaded();
+    if (!state.invitations) state.invitations = [];
+    return state.invitations.filter((i) => i.organization_id === organizationId);
+  }
+
+  public createInvitation(data: {
+    organizationId: string;
+    email: string;
+    role: UserRole;
+    invitedByEmail: string;
+  }): { invitation: StoredInvitation; rawToken: string } {
+    const state = this.ensureLoaded();
+    if (!state.invitations) state.invitations = [];
+
+    const org = this.getOrganizationById(data.organizationId);
+    if (!org) throw new Error('Organization not found');
+
+    const cleanEmail = data.email.toLowerCase().trim();
+    const existingMember = state.users.find(
+      (u) => u.organization_id === data.organizationId && u.email.toLowerCase() === cleanEmail
+    );
+    if (existingMember) {
+      throw new Error(`User "${data.email}" is already a member of this workspace.`);
+    }
+
+    const rawToken = randomBytes(24).toString('hex');
+    const tokenHash = createHash('sha256').update(rawToken, 'utf8').digest('hex');
+    const nowIso = new Date().toISOString();
+
+    const invitation: StoredInvitation = {
+      id: `inv_${randomBytes(6).toString('hex')}`,
+      organization_id: org.id,
+      organization_name: org.name,
+      organization_slug: org.slug,
+      email: cleanEmail,
+      role: data.role,
+      token_hash: tokenHash,
+      invited_by_email: data.invitedByEmail,
+      status: 'pending',
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      created_at: nowIso,
+    };
+
+    state.invitations.unshift(invitation);
+    this.save();
+    return { invitation, rawToken };
+  }
+
+  public getInvitationByToken(rawToken: string): StoredInvitation | null {
+    const state = this.ensureLoaded();
+    if (!state.invitations || !rawToken) return null;
+    const tokenHash = createHash('sha256').update(rawToken.trim(), 'utf8').digest('hex');
+    const inv = state.invitations.find((i) => i.token_hash === tokenHash);
+    if (!inv || inv.status !== 'pending' || Date.now() > new Date(inv.expires_at).getTime()) {
+      return null;
+    }
+    return inv;
+  }
+
+  public acceptInvitation(
+    rawToken: string,
+    fullName: string,
+    password: string
+  ): { user: StoredUser; invitation: StoredInvitation } {
+    const state = this.ensureLoaded();
+    const inv = this.getInvitationByToken(rawToken);
+    if (!inv) {
+      throw new Error('Invitation is invalid, revoked, or expired.');
+    }
+
+    const existingUser = this.getUserByEmail(inv.email);
+    if (existingUser) {
+      throw new Error('An account with this email already exists. Sign in with your existing credentials.');
+    }
+
+    const user = this.createUser({
+      email: inv.email,
+      fullName,
+      password,
+      role: inv.role,
+      organizationId: inv.organization_id,
+      organizationSlug: inv.organization_slug,
+      organizationName: inv.organization_name,
+    });
+
+    inv.status = 'accepted';
+    this.save();
+    return { user, invitation: inv };
+  }
+
+  public revokeInvitation(organizationId: string, invitationId: string): boolean {
+    const state = this.ensureLoaded();
+    if (!state.invitations) return false;
+    const inv = state.invitations.find((i) => i.id === invitationId && i.organization_id === organizationId);
+    if (!inv) return false;
+    inv.status = 'revoked';
+    this.save();
+    return true;
+  }
+
+  // -------------------------------------------------------------
+  // API Keys & Outbound Webhooks (Tenant Scoped)
+  // -------------------------------------------------------------
+  public getApiKeys(organizationId: string): StoredApiKey[] {
+    const state = this.ensureLoaded();
+    if (!state.apiKeys) state.apiKeys = [];
+    return state.apiKeys.filter((k) => k.organization_id === organizationId && !k.revoked_at);
+  }
+
+  public createApiKey(
+    organizationId: string,
+    data: { name: string; environment: 'live' | 'test'; scopes: string[]; rateLimitPerMin?: number }
+  ): { rawKey: string; record: StoredApiKey } {
+    const state = this.ensureLoaded();
+    if (!state.apiKeys) state.apiKeys = [];
+
+    const prefix = data.environment === 'live' ? 'sf_live_' : 'sf_test_';
+    const rawKey = `${prefix}${randomBytes(24).toString('hex')}`;
+    const hashedKey = createHash('sha256').update(rawKey, 'utf8').digest('hex');
+
+    const record: StoredApiKey = {
+      id: `key_${randomBytes(6).toString('hex')}`,
+      organization_id: organizationId,
+      name: data.name.trim(),
+      key_prefix: prefix,
+      hashed_key: hashedKey,
+      preview: `${prefix}...${rawKey.slice(-4)}`,
+      scopes: data.scopes,
+      rate_limit_per_min: data.rateLimitPerMin ?? (data.environment === 'live' ? 120 : 60),
+      created_at: new Date().toISOString(),
+      revoked_at: null,
+    };
+
+    state.apiKeys.unshift(record);
+    this.save();
+    return { rawKey, record };
+  }
+
+  public revokeApiKey(organizationId: string, keyId: string): boolean {
+    const state = this.ensureLoaded();
+    if (!state.apiKeys) return false;
+    const key = state.apiKeys.find((k) => k.id === keyId && k.organization_id === organizationId);
+    if (!key) return false;
+    key.revoked_at = new Date().toISOString();
+    this.save();
+    return true;
+  }
+
+  public authenticateApiKey(rawKey: string): StoredApiKey | null {
+    const state = this.ensureLoaded();
+    if (!state.apiKeys || !rawKey) return null;
+    const hashed = createHash('sha256').update(rawKey.trim(), 'utf8').digest('hex');
+    const key = state.apiKeys.find((k) => k.hashed_key === hashed && !k.revoked_at);
+    if (!key) return null;
+    key.last_used_at = new Date().toISOString();
+    return key;
+  }
+
+  public getOutboundWebhooks(organizationId: string): StoredOutboundWebhook[] {
+    const state = this.ensureLoaded();
+    if (!state.outboundWebhooks) state.outboundWebhooks = [];
+    return state.outboundWebhooks.filter((w) => w.organization_id === organizationId);
+  }
+
+  public createOutboundWebhook(
+    organizationId: string,
+    data: { targetUrl: string; events: string[]; secret?: string }
+  ): StoredOutboundWebhook {
+    const state = this.ensureLoaded();
+    if (!state.outboundWebhooks) state.outboundWebhooks = [];
+
+    const sub: StoredOutboundWebhook = {
+      id: `wh_sub_${randomBytes(6).toString('hex')}`,
+      organization_id: organizationId,
+      target_url: data.targetUrl,
+      secret: data.secret || `whsec_${randomBytes(16).toString('hex')}`,
+      subscribed_events: data.events,
+      enabled: true,
+      created_at: new Date().toISOString(),
+    };
+
+    state.outboundWebhooks.unshift(sub);
+    this.save();
+    return sub;
+  }
+
+  public deleteOutboundWebhook(organizationId: string, webhookId: string): boolean {
+    const state = this.ensureLoaded();
+    if (!state.outboundWebhooks) return false;
+    const before = state.outboundWebhooks.length;
+    state.outboundWebhooks = state.outboundWebhooks.filter(
+      (w) => !(w.id === webhookId && w.organization_id === organizationId)
+    );
+    if (state.outboundWebhooks.length !== before) {
+      this.save();
+      return true;
+    }
+    return false;
   }
 
   // -------------------------------------------------------------
@@ -1149,7 +2207,7 @@ class PersistenceEngine {
   } {
     const state = this.ensureLoaded();
     const ordersCount = state.orders.filter((o) => o.organization_id === organizationId).length;
-    const skusCount = state.inventory.filter((i) => i.organization_id === organizationId).length || 380;
+    const skusCount = state.inventory.filter((i) => i.organization_id === organizationId).length;
     const seatsCount = state.users.filter((u) => u.organization_id === organizationId).length || 1;
     return {
       monthlyOrdersUsed: ordersCount,
@@ -1159,8 +2217,999 @@ class PersistenceEngine {
   }
 
   // -------------------------------------------------------------
-  // Live Supabase PostgreSQL Persistence Methods
+  // Rich Order Details, Transitions, Fulfillment & Closed-Loop Ops
   // -------------------------------------------------------------
+  public getOrderMetadata(organizationId: string, order: Order): StoredOrderMetadata {
+    const state = this.ensureLoaded();
+    if (!state.orderDetails) state.orderDetails = {};
+
+    const existing = state.orderDetails[order.id];
+    if (existing && existing.organization_id === organizationId) {
+      return existing;
+    }
+
+    const orgProducts = this.getProducts(organizationId);
+    const primaryProd = orgProducts[0];
+    const secondaryProd = orgProducts[1];
+    const sAddr = (order.shipping_address || {}) as Record<string, any>;
+
+    const defaultLines: StoredOrderLineItem[] = primaryProd
+      ? [
+          {
+            id: `line-${order.id}-1`,
+            sku: primaryProd.sku,
+            title: primaryProd.title,
+            variantTitle: 'Standard',
+            quantity: 1,
+            fulfilledQuantity: order.fulfillment_status === 'fulfilled' ? 1 : 0,
+            returnedQuantity: 0,
+            unitPriceMinor: order.subtotal_minor || primaryProd.price_minor,
+            totalPriceMinor: order.subtotal_minor || primaryProd.price_minor,
+            costMinor: primaryProd.cost_minor,
+            barcode: `890${primaryProd.sku.slice(0, 6)}`,
+          },
+        ]
+      : secondaryProd
+      ? [
+          {
+            id: `line-${order.id}-1`,
+            sku: secondaryProd.sku,
+            title: secondaryProd.title,
+            quantity: 1,
+            fulfilledQuantity: 0,
+            returnedQuantity: 0,
+            unitPriceMinor: order.subtotal_minor || secondaryProd.price_minor,
+            totalPriceMinor: order.subtotal_minor || secondaryProd.price_minor,
+            costMinor: secondaryProd.cost_minor,
+          },
+        ]
+      : [];
+
+    const estCogs = defaultLines.reduce(
+      (sum, l) => sum + (l.costMinor ?? Math.round(l.unitPriceMinor * 0.35)) * l.quantity,
+      0
+    );
+
+    const meta: StoredOrderMetadata = {
+      order_id: order.id,
+      organization_id: organizationId,
+      channel: sAddr.channel || 'Direct Storefront',
+      location_name: 'East Coast DC',
+      payment_terms: 'due_on_receipt',
+      shipping_cost_minor: order.shipping_minor || 750,
+      payment_fee_minor: Math.round(order.total_minor * 0.029) + 30,
+      cogs_minor: estCogs,
+      refunded_minor: 0,
+      lines: defaultLines,
+      timeline: [
+        {
+          id: `ev-${order.id}-1`,
+          event: `Order ${order.order_number} created`,
+          time: order.placed_at,
+          user: 'System',
+        },
+      ],
+      internalNotes: [],
+      shipments: [],
+    };
+
+    return meta;
+  }
+
+  public getOrderWithDetails(organizationId: string, idOrNumber: string) {
+    const state = this.ensureLoaded();
+    const order = state.orders.find(
+      (o) =>
+        o.organization_id === organizationId &&
+        (o.id === idOrNumber || o.order_number.toLowerCase() === idOrNumber.toLowerCase())
+    );
+    if (!order) return null;
+
+    const meta = this.getOrderMetadata(organizationId, order);
+    const sAddr = (order.shipping_address || {}) as Record<string, any>;
+    const bAddr = (order.billing_address || {}) as Record<string, any>;
+    const cust = state.customers.find(
+      (c) =>
+        c.organization_id === organizationId &&
+        (c.id === order.customer_id ||
+          (bAddr.email && c.email.toLowerCase() === String(bAddr.email).toLowerCase()))
+    );
+
+    const custName =
+      cust
+        ? `${cust.first_name} ${cust.last_name}`.trim()
+        : sAddr.name || `${sAddr.firstName || ''} ${sAddr.lastName || ''}`.trim() || 'Guest Customer';
+
+    return {
+      order,
+      meta,
+      customer: {
+        id: cust?.id || order.customer_id,
+        name: custName,
+        email: cust?.email || bAddr.email || sAddr.email || 'customer@example.com',
+        phone: cust?.phone || '+1 (555) 010-0000',
+        totalSpentMinor: cust?.total_spent_minor ?? order.total_minor,
+        ordersCount: cust?.orders_count ?? 1,
+      },
+    };
+  }
+
+  public saveOrderMetadata(
+    organizationId: string,
+    orderId: string,
+    updater: (meta: StoredOrderMetadata, order: Order) => void
+  ): { order: Order; meta: StoredOrderMetadata } | null {
+    const state = this.ensureLoaded();
+    const order = state.orders.find(
+      (o) =>
+        o.organization_id === organizationId &&
+        (o.id === orderId || o.order_number.toLowerCase() === orderId.toLowerCase())
+    );
+    if (!order) return null;
+
+    if (!state.orderDetails) state.orderDetails = {};
+    const meta = this.getOrderMetadata(organizationId, order);
+    updater(meta, order);
+    order.updated_at = new Date().toISOString();
+    state.orderDetails[order.id] = meta;
+    this.save();
+    return { order, meta };
+  }
+
+  public commitOrderInventoryAndLedger(
+    organizationId: string,
+    order: Order,
+    lines: StoredOrderLineItem[],
+    channel = 'Direct Storefront',
+    locationName = 'East Coast DC',
+    paymentTerms: 'due_on_receipt' | 'net_15' | 'net_30' = 'due_on_receipt'
+  ) {
+    const state = this.ensureLoaded();
+    if (!state.orderDetails) state.orderDetails = {};
+    if (!state.inventoryMovements) state.inventoryMovements = [];
+    if (!state.ledgerTransactions) state.ledgerTransactions = [];
+
+    let totalCogs = 0;
+    for (const line of lines) {
+      // Expand bundle if SKU matches a configured bundle
+      const bundle = (state.bundles || []).find(
+        (b) => b.organization_id === organizationId && b.bundle_sku === line.sku
+      );
+      const skuTargets = bundle
+        ? bundle.components.map((c) => ({ sku: c.sku, qty: c.qtyPerBundle * line.quantity }))
+        : [{ sku: line.sku, qty: line.quantity }];
+
+      for (const target of skuTargets) {
+        const inv = state.inventory.find(
+          (i) => i.organization_id === organizationId && i.sku === target.sku
+        );
+        if (inv) {
+          inv.committed += target.qty;
+          inv.available = Math.max(0, inv.on_hand - inv.committed);
+          inv.status = inv.available === 0 ? 'out' : inv.available < inv.reorder_point ? 'low' : 'ok';
+          inv.updated_at = new Date().toISOString();
+        }
+        const prod = state.products.find(
+          (p) => p.organization_id === organizationId && p.sku === target.sku
+        );
+        if (prod) {
+          prod.committed += target.qty;
+          prod.available = Math.max(0, prod.on_hand - prod.committed);
+          totalCogs += prod.cost_minor * target.qty;
+        }
+      }
+    }
+
+    const paymentFee = paymentTerms === 'due_on_receipt' ? Math.round(order.total_minor * 0.029) + 30 : 0;
+
+    state.orderDetails[order.id] = {
+      order_id: order.id,
+      organization_id: organizationId,
+      channel,
+      location_name: locationName,
+      payment_terms: paymentTerms,
+      shipping_cost_minor: order.shipping_minor,
+      payment_fee_minor: paymentFee,
+      cogs_minor: totalCogs,
+      refunded_minor: 0,
+      lines,
+      timeline: [
+        {
+          id: `ev-${Date.now()}-1`,
+          event: `Order ${order.order_number} placed via ${channel}`,
+          time: order.placed_at,
+          user: 'System',
+        },
+        {
+          id: `ev-${Date.now()}-2`,
+          event: `Inventory committed at ${locationName}`,
+          time: new Date().toISOString(),
+          user: 'Inventory Engine',
+        },
+      ],
+      internalNotes: [],
+      shipments: [],
+    };
+
+    if (order.total_minor > 0) {
+      state.ledgerTransactions.unshift({
+        id: `tx-rev-${order.id}`,
+        organization_id: organizationId,
+        entryNumber: `JE-${order.order_number}`,
+        occurredAtIso: new Date().toISOString(),
+        description: `Order Revenue (${order.order_number} · ${channel})`,
+        category: 'revenue',
+        lines: [
+          { accountId: '101', accountName: 'Stripe Settlement Account', debitMinor: order.total_minor, creditMinor: 0 },
+          { accountId: '401', accountName: 'Product Sales Revenue', debitMinor: 0, creditMinor: order.total_minor },
+        ],
+      });
+    }
+
+    this.save();
+  }
+
+  public completeOrderShipment(
+    organizationId: string,
+    idOrNumber: string,
+    shipment: {
+      id: string;
+      carrier: string;
+      service: string;
+      trackingNumber: string;
+      labelUrl: string;
+      costMinor: number;
+      actorName?: string;
+    }
+  ) {
+    const state = this.ensureLoaded();
+    const order = state.orders.find(
+      (o) =>
+        o.organization_id === organizationId &&
+        (o.id === idOrNumber || o.order_number.toLowerCase() === idOrNumber.toLowerCase())
+    );
+    if (!order) return null;
+
+    if (!state.orderDetails) state.orderDetails = {};
+    if (!state.inventoryMovements) state.inventoryMovements = [];
+    if (!state.ledgerTransactions) state.ledgerTransactions = [];
+
+    const meta = this.getOrderMetadata(organizationId, order);
+    const nowIso = new Date().toISOString();
+
+    // Mark order shipped & deduct committed + on_hand inventory
+    order.status = 'shipped';
+    order.fulfillment_status = 'fulfilled';
+    order.updated_at = nowIso;
+
+    meta.carrier = shipment.carrier;
+    meta.service_name = shipment.service;
+    meta.tracking_number = shipment.trackingNumber;
+    meta.label_url = shipment.labelUrl;
+    meta.shipping_cost_minor = shipment.costMinor;
+
+    for (const line of meta.lines) {
+      const remaining = Math.max(0, line.quantity - line.fulfilledQuantity);
+      if (remaining > 0) {
+        line.fulfilledQuantity += remaining;
+        const bundle = (state.bundles || []).find(
+          (b) => b.organization_id === organizationId && b.bundle_sku === line.sku
+        );
+        const skuTargets = bundle
+          ? bundle.components.map((c) => ({ sku: c.sku, qty: c.qtyPerBundle * remaining }))
+          : [{ sku: line.sku, qty: remaining }];
+
+        for (const target of skuTargets) {
+          const inv = state.inventory.find(
+            (i) => i.organization_id === organizationId && i.sku === target.sku
+          );
+          if (inv) {
+            inv.on_hand = Math.max(0, inv.on_hand - target.qty);
+            inv.committed = Math.max(0, inv.committed - target.qty);
+            inv.available = Math.max(0, inv.on_hand - inv.committed);
+            inv.status = inv.available === 0 ? 'out' : inv.available < inv.reorder_point ? 'low' : 'ok';
+            inv.updated_at = nowIso;
+          }
+          const prod = state.products.find(
+            (p) => p.organization_id === organizationId && p.sku === target.sku
+          );
+          if (prod) {
+            prod.on_hand = Math.max(0, prod.on_hand - target.qty);
+            prod.committed = Math.max(0, prod.committed - target.qty);
+            prod.available = Math.max(0, prod.on_hand - prod.committed);
+          }
+
+          state.inventoryMovements.unshift({
+            id: `mov_${randomBytes(6).toString('hex')}`,
+            organization_id: organizationId,
+            sku: target.sku,
+            location_name: meta.location_name || 'East Coast DC',
+            quantity_delta: -target.qty,
+            reason: 'sale',
+            reference_type: 'order',
+            reference_id: order.order_number,
+            notes: `Shipped via ${shipment.carrier} (${shipment.trackingNumber})`,
+            created_at: nowIso,
+          });
+        }
+      }
+    }
+
+    meta.shipments.unshift({
+      ...shipment,
+      lines: meta.lines.map((l) => ({ sku: l.sku, quantity: l.quantity })),
+      createdAt: nowIso,
+    });
+    meta.timeline.unshift({
+      id: `ev-${Date.now()}`,
+      event: `Shipped via ${shipment.carrier} ${shipment.service} (Tracking ${shipment.trackingNumber})`,
+      time: 'Just now',
+      user: shipment.actorName || 'Pack Station',
+    });
+    state.orderDetails[order.id] = meta;
+
+    // Auto-record shipping label cost and COGS in accounting ledger
+    state.ledgerTransactions.unshift({
+      id: `tx-ship-${order.id}-${Date.now()}`,
+      organization_id: organizationId,
+      entryNumber: `JE-SHP-${order.order_number}`,
+      occurredAtIso: nowIso,
+      description: `Carrier Postage (${shipment.carrier} · ${order.order_number})`,
+      category: 'shipping',
+      lines: [
+        { accountId: '601', accountName: 'Freight & Outbound Shipping Expense', debitMinor: shipment.costMinor, creditMinor: 0 },
+        { accountId: '101', accountName: 'Cash', debitMinor: 0, creditMinor: shipment.costMinor },
+      ],
+    });
+
+    if (meta.cogs_minor > 0) {
+      state.ledgerTransactions.unshift({
+        id: `tx-cogs-${order.id}-${Date.now()}`,
+        organization_id: organizationId,
+        entryNumber: `JE-COGS-${order.order_number}`,
+        occurredAtIso: nowIso,
+        description: `COGS Recognized (${order.order_number})`,
+        category: 'cogs',
+        lines: [
+          { accountId: '501', accountName: 'Cost of Goods Sold (COGS)', debitMinor: meta.cogs_minor, creditMinor: 0 },
+          { accountId: '120', accountName: 'Inventory Asset', debitMinor: 0, creditMinor: meta.cogs_minor },
+        ],
+      });
+    }
+
+    this.save();
+    return { order, meta };
+  }
+
+  public getPublicOrderTracking(orgSlug: string, orderNumber: string, email?: string) {
+    const org = this.getOrganizationBySlug(orgSlug);
+    if (!org) return null;
+    const state = this.ensureLoaded();
+    const order = state.orders.find(
+      (o) => o.organization_id === org.id && o.order_number.toLowerCase() === orderNumber.trim().toLowerCase()
+    );
+    if (!order) return null;
+
+    const meta = this.getOrderMetadata(org.id, order);
+    const sAddr = (order.shipping_address || {}) as Record<string, any>;
+    const bAddr = (order.billing_address || {}) as Record<string, any>;
+    const custEmail = String(bAddr.email || sAddr.email || '').toLowerCase();
+
+    if (email && custEmail && custEmail !== email.trim().toLowerCase()) {
+      return null;
+    }
+
+    return {
+      organizationName: org.name,
+      orderNumber: order.order_number,
+      status: order.status,
+      fulfillmentStatus: order.fulfillment_status,
+      placedAt: order.placed_at,
+      destinationCity: sAddr.city || 'Verified Destination',
+      destinationCountry: sAddr.country || 'US',
+      carrier: meta.carrier || null,
+      serviceName: meta.service_name || null,
+      trackingNumber: meta.tracking_number || null,
+      lines: meta.lines.map((l) => ({ sku: l.sku, title: l.title, quantity: l.quantity })),
+      timeline: meta.timeline,
+    };
+  }
+
+  // -------------------------------------------------------------
+  // Warehouse Locations, Inventory Movements & Bundles
+  // -------------------------------------------------------------
+  public getLocations(organizationId: string): StoredWarehouseLocation[] {
+    const state = this.ensureLoaded();
+    if (!state.locations) state.locations = [];
+    const existing = state.locations.filter((l) => l.organization_id === organizationId);
+    if (existing.length === 0) {
+      const def: StoredWarehouseLocation = {
+        id: `loc-${randomBytes(4).toString('hex')}`,
+        organization_id: organizationId,
+        name: 'Main Warehouse',
+        code: 'MAIN-DC1',
+        city: 'New York',
+        state: 'NY',
+        country: 'US',
+        is_default: true,
+        created_at: new Date().toISOString(),
+      };
+      state.locations.push(def);
+      this.save();
+      return [def];
+    }
+    return existing;
+  }
+
+  public createLocation(
+    organizationId: string,
+    data: { name: string; code: string; city: string; state: string; country: string }
+  ): StoredWarehouseLocation {
+    const state = this.ensureLoaded();
+    if (!state.locations) state.locations = [];
+    const loc: StoredWarehouseLocation = {
+      id: `loc-${randomBytes(4).toString('hex')}`,
+      organization_id: organizationId,
+      name: data.name.trim(),
+      code: data.code.trim().toUpperCase(),
+      city: data.city.trim(),
+      state: data.state.trim(),
+      country: data.country.trim().toUpperCase(),
+      is_default: false,
+      created_at: new Date().toISOString(),
+    };
+    state.locations.push(loc);
+    this.save();
+    return loc;
+  }
+
+  public getInventoryMovements(organizationId: string, sku?: string): StoredInventoryMovement[] {
+    const state = this.ensureLoaded();
+    if (!state.inventoryMovements) state.inventoryMovements = [];
+    return state.inventoryMovements.filter(
+      (m) => m.organization_id === organizationId && (!sku || m.sku === sku)
+    );
+  }
+
+  public recordInventoryMovement(
+    organizationId: string,
+    data: Omit<StoredInventoryMovement, 'id' | 'organization_id' | 'created_at'>
+  ): StoredInventoryMovement {
+    const state = this.ensureLoaded();
+    if (!state.inventoryMovements) state.inventoryMovements = [];
+    const mov: StoredInventoryMovement = {
+      id: `mov_${randomBytes(6).toString('hex')}`,
+      organization_id: organizationId,
+      created_at: new Date().toISOString(),
+      ...data,
+    };
+    state.inventoryMovements.unshift(mov);
+    this.save();
+    return mov;
+  }
+
+  public getBundles(organizationId: string) {
+    const state = this.ensureLoaded();
+    if (!state.bundles) state.bundles = [];
+    const orgInv = this.getInventory(organizationId);
+
+    return state.bundles
+      .filter((b) => b.organization_id === organizationId)
+      .map((bundle) => {
+        let availableBundles = Infinity;
+        for (const comp of bundle.components) {
+          const normComp = comp.sku.trim().toUpperCase();
+          const stock = orgInv.find((i) => i.sku.toUpperCase() === normComp)?.available ?? 0;
+          const cap = Math.floor(stock / Math.max(1, comp.qtyPerBundle));
+          if (cap < availableBundles) availableBundles = cap;
+        }
+        return {
+          ...bundle,
+          availableBundles: availableBundles === Infinity ? 0 : availableBundles,
+        };
+      });
+  }
+
+  public createBundle(
+    organizationId: string,
+    data: { bundleSku: string; title: string; priceMinor: number; components: Array<{ sku: string; qtyPerBundle: number }> }
+  ): StoredBundle {
+    const state = this.ensureLoaded();
+    if (!state.bundles) state.bundles = [];
+    const bundle: StoredBundle = {
+      id: `bnd-${randomBytes(5).toString('hex')}`,
+      organization_id: organizationId,
+      bundle_sku: data.bundleSku.trim().toUpperCase(),
+      title: data.title.trim(),
+      price_minor: data.priceMinor,
+      components: data.components.map((c) => ({
+        sku: c.sku.trim().toUpperCase(),
+        qtyPerBundle: c.qtyPerBundle,
+      })),
+      created_at: new Date().toISOString(),
+    };
+    state.bundles.unshift(bundle);
+    this.save();
+    return bundle;
+  }
+
+  // -------------------------------------------------------------
+  // Purchasing (Suppliers & Purchase Orders)
+  // -------------------------------------------------------------
+  public getSuppliers(organizationId: string): StoredSupplier[] {
+    const state = this.ensureLoaded();
+    if (!state.suppliers) state.suppliers = [];
+    return state.suppliers.filter((s) => s.organization_id === organizationId);
+  }
+
+  public createSupplier(
+    organizationId: string,
+    data: Omit<StoredSupplier, 'id' | 'organization_id' | 'scorecard'>
+  ): StoredSupplier {
+    const state = this.ensureLoaded();
+    if (!state.suppliers) state.suppliers = [];
+    const supplier: StoredSupplier = {
+      id: `sup-${randomBytes(4).toString('hex')}`,
+      organization_id: organizationId,
+      ...data,
+      scorecard: { onTimeDeliveryRate: 100, qualityPassRate: 100, activePosCount: 0, totalSpendMinor: 0 },
+    };
+    state.suppliers.unshift(supplier);
+    this.save();
+    return supplier;
+  }
+
+  public getPurchaseOrders(organizationId: string): StoredPurchaseOrder[] {
+    const state = this.ensureLoaded();
+    if (!state.purchaseOrders) state.purchaseOrders = [];
+    return state.purchaseOrders.filter((p) => p.organization_id === organizationId);
+  }
+
+  public createPurchaseOrder(
+    organizationId: string,
+    data: {
+      supplierName: string;
+      supplierCode: string;
+      supplierEmail?: string;
+      freightCostMinor: number;
+      customsDutiesMinor: number;
+      expectedDeliveryDate?: string;
+      lines: Array<{ sku: string; title: string; quantityOrdered: number; unitCostMinor: number }>;
+    }
+  ): StoredPurchaseOrder {
+    const state = this.ensureLoaded();
+    if (!state.purchaseOrders) state.purchaseOrders = [];
+
+    const totalGoodsMinor = data.lines.reduce((s, l) => s + l.quantityOrdered * l.unitCostMinor, 0);
+    const itemsCount = data.lines.reduce((s, l) => s + l.quantityOrdered, 0);
+    const nowIso = new Date().toISOString();
+
+    const po: StoredPurchaseOrder = {
+      id: `po-${randomBytes(5).toString('hex')}`,
+      organization_id: organizationId,
+      poNumber: `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 899)}`,
+      supplierName: data.supplierName,
+      supplierCode: data.supplierCode,
+      supplierEmail: data.supplierEmail,
+      status: 'sent',
+      orderDate: nowIso,
+      expectedDeliveryDate:
+        data.expectedDeliveryDate || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+      itemsCount,
+      totalGoodsMinor,
+      freightCostMinor: data.freightCostMinor,
+      customsDutiesMinor: data.customsDutiesMinor,
+      totalLandedCostMinor: totalGoodsMinor + data.freightCostMinor + data.customsDutiesMinor,
+      lines: data.lines.map((l, i) => ({
+        id: `pol-${Date.now()}-${i}`,
+        sku: l.sku,
+        title: l.title,
+        quantityOrdered: l.quantityOrdered,
+        quantityReceived: 0,
+        unitCostMinor: l.unitCostMinor,
+      })),
+    };
+
+    // Increment incoming inventory on matching SKUs
+    for (const line of po.lines) {
+      const inv = state.inventory.find((i) => i.organization_id === organizationId && i.sku === line.sku);
+      if (inv) {
+        inv.incoming += line.quantityOrdered;
+        inv.updated_at = nowIso;
+      }
+    }
+
+    state.purchaseOrders.unshift(po);
+    this.save();
+    return po;
+  }
+
+  public receivePurchaseOrder(
+    organizationId: string,
+    poId: string,
+    receivedLines: Array<{ sku: string; receivedQty: number; targetBin?: string; condition?: 'passed' | 'damaged' | 'quarantine' }>
+  ): StoredPurchaseOrder | null {
+    const state = this.ensureLoaded();
+    if (!state.purchaseOrders) return null;
+    const po = state.purchaseOrders.find(
+      (p) => p.organization_id === organizationId && (p.id === poId || p.poNumber === poId)
+    );
+    if (!po) return null;
+
+    if (!state.inventoryMovements) state.inventoryMovements = [];
+    const nowIso = new Date().toISOString();
+
+    for (const rLine of receivedLines) {
+      const poLine = po.lines.find((l) => l.sku === rLine.sku);
+      if (poLine) {
+        poLine.quantityReceived += rLine.receivedQty;
+      }
+      if (rLine.receivedQty > 0 && rLine.condition !== 'damaged' && rLine.condition !== 'quarantine') {
+        const inv = state.inventory.find((i) => i.organization_id === organizationId && i.sku === rLine.sku);
+        if (inv) {
+          inv.on_hand += rLine.receivedQty;
+          inv.incoming = Math.max(0, inv.incoming - rLine.receivedQty);
+          if (rLine.targetBin) inv.bin_location = rLine.targetBin;
+          inv.available = Math.max(0, inv.on_hand - inv.committed);
+          inv.status = inv.available === 0 ? 'out' : inv.available < inv.reorder_point ? 'low' : 'ok';
+          inv.updated_at = nowIso;
+        }
+        const prod = state.products.find((p) => p.organization_id === organizationId && p.sku === rLine.sku);
+        if (prod) {
+          prod.on_hand += rLine.receivedQty;
+          prod.available = Math.max(0, prod.on_hand - prod.committed);
+        }
+        state.inventoryMovements.unshift({
+          id: `mov_${randomBytes(6).toString('hex')}`,
+          organization_id: organizationId,
+          sku: rLine.sku,
+          location_name: inv?.location_name || 'East Coast DC',
+          quantity_delta: rLine.receivedQty,
+          reason: 'po_receipt',
+          reference_type: 'purchase_order',
+          reference_id: po.poNumber,
+          notes: `Received into bin ${rLine.targetBin || 'A-01-01'}`,
+          created_at: nowIso,
+        });
+      }
+    }
+
+    const allReceived = po.lines.every((l) => l.quantityReceived >= l.quantityOrdered);
+    po.status = allReceived ? 'received' : 'partially_received';
+    this.save();
+    return po;
+  }
+
+  // -------------------------------------------------------------
+  // Returns & Exchanges
+  // -------------------------------------------------------------
+  public getReturns(organizationId: string): StoredReturnRecord[] {
+    const state = this.ensureLoaded();
+    if (!state.returns) state.returns = [];
+    return state.returns.filter((r) => r.organization_id === organizationId);
+  }
+
+  public createReturn(
+    organizationId: string,
+    data: Omit<StoredReturnRecord, 'id' | 'organization_id' | 'rmaNumber' | 'status' | 'conditionGrade' | 'createdAt'>
+  ): StoredReturnRecord {
+    const state = this.ensureLoaded();
+    if (!state.returns) state.returns = [];
+
+    const record: StoredReturnRecord = {
+      id: `ret-${randomBytes(5).toString('hex')}`,
+      organization_id: organizationId,
+      rmaNumber: `RMA-${Math.floor(10000 + Math.random() * 89999)}`,
+      status: 'requested',
+      conditionGrade: null,
+      createdAt: new Date().toISOString(),
+      ...data,
+    };
+    state.returns.unshift(record);
+    this.save();
+    return record;
+  }
+
+  public gradeReturn(
+    organizationId: string,
+    returnId: string,
+    grade: 'restock' | 'quarantine' | 'dispose',
+    targetBin = 'R-01-A'
+  ): StoredReturnRecord | null {
+    const state = this.ensureLoaded();
+    if (!state.returns) return null;
+    const ret = state.returns.find(
+      (r) => r.organization_id === organizationId && (r.id === returnId || r.rmaNumber === returnId)
+    );
+    if (!ret) return null;
+
+    ret.status = 'graded';
+    ret.conditionGrade = grade;
+    ret.targetBin = targetBin;
+
+    if (grade === 'restock') {
+      this.adjustInventory(organizationId, ret.sku, ret.quantity, 'return');
+      this.recordInventoryMovement(organizationId, {
+        sku: ret.sku,
+        location_name: 'East Coast DC',
+        quantity_delta: ret.quantity,
+        reason: 'return',
+        reference_type: 'return',
+        reference_id: ret.rmaNumber,
+        notes: `Graded RESTOCK into bin ${targetBin}`,
+      });
+    }
+
+    if (!state.ledgerTransactions) state.ledgerTransactions = [];
+    state.ledgerTransactions.unshift({
+      id: `tx-ret-${ret.id}-${Date.now()}`,
+      organization_id: organizationId,
+      entryNumber: `JE-${ret.rmaNumber}`,
+      occurredAtIso: new Date().toISOString(),
+      description: `Return ${ret.rmaNumber} (${ret.resolution})`,
+      category: 'refund',
+      lines: [
+        { accountId: '403', accountName: 'Returns & Allowances', debitMinor: ret.refundAmountMinor, creditMinor: 0 },
+        { accountId: '101', accountName: 'Stripe Settlement Account', debitMinor: 0, creditMinor: ret.refundAmountMinor },
+      ],
+    });
+
+    this.save();
+    return ret;
+  }
+
+  // -------------------------------------------------------------
+  // Support Tickets
+  // -------------------------------------------------------------
+  public getSupportTickets(organizationId: string): StoredSupportTicket[] {
+    const state = this.ensureLoaded();
+    if (!state.supportTickets) state.supportTickets = [];
+    return state.supportTickets.filter((t) => t.organization_id === organizationId);
+  }
+
+  public replySupportTicket(
+    organizationId: string,
+    ticketId: string,
+    content: string,
+    authorName: string,
+    role: 'agent' | 'system' = 'agent',
+    newStatus?: StoredSupportTicket['status']
+  ): StoredSupportTicket | null {
+    const state = this.ensureLoaded();
+    if (!state.supportTickets) return null;
+    const tkt = state.supportTickets.find(
+      (t) => t.organization_id === organizationId && (t.id === ticketId || t.ticketNumber === ticketId)
+    );
+    if (!tkt) return null;
+
+    tkt.messages.push({
+      id: `msg-${Date.now()}`,
+      author: authorName,
+      role,
+      content,
+      timestamp: new Date().toISOString(),
+    });
+    if (newStatus) tkt.status = newStatus;
+    this.save();
+    return tkt;
+  }
+
+  // -------------------------------------------------------------
+  // Finance Ledger, Tasks, Marketing & Automations
+  // -------------------------------------------------------------
+  public getLedgerTransactions(organizationId: string): StoredLedgerTransaction[] {
+    const state = this.ensureLoaded();
+    if (!state.ledgerTransactions) state.ledgerTransactions = [];
+    return state.ledgerTransactions.filter((t) => t.organization_id === organizationId);
+  }
+
+  public recordLedgerTransaction(
+    organizationId: string,
+    tx: Omit<StoredLedgerTransaction, 'id' | 'organization_id'>
+  ): StoredLedgerTransaction {
+    const state = this.ensureLoaded();
+    if (!state.ledgerTransactions) state.ledgerTransactions = [];
+    const entry: StoredLedgerTransaction = {
+      id: `tx-${randomBytes(5).toString('hex')}`,
+      organization_id: organizationId,
+      ...tx,
+    };
+    state.ledgerTransactions.unshift(entry);
+    this.save();
+    return entry;
+  }
+
+  public createTask(
+    organizationId: string,
+    data: { title: string; description: string; priority: 'low' | 'medium' | 'high'; team: string; status?: Task['status'] }
+  ): Task {
+    const state = this.ensureLoaded();
+    const nowIso = new Date().toISOString();
+    const task: Task = {
+      id: `task-${randomBytes(5).toString('hex')}`,
+      organization_id: organizationId,
+      title: data.title,
+      description: data.description,
+      priority: data.priority,
+      team: data.team,
+      status: data.status || 'todo',
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    state.tasks.unshift(task);
+    this.save();
+    return task;
+  }
+
+  public getCampaigns(organizationId: string): StoredCampaign[] {
+    const state = this.ensureLoaded();
+    if (!state.campaigns) state.campaigns = [];
+    return state.campaigns.filter((c) => c.organization_id === organizationId);
+  }
+
+  public getDiscounts(organizationId: string): StoredDiscount[] {
+    const state = this.ensureLoaded();
+    if (!state.discounts) state.discounts = [];
+    return state.discounts.filter((d) => d.organization_id === organizationId);
+  }
+
+  public createDiscount(
+    organizationId: string,
+    data: Omit<StoredDiscount, 'id' | 'organization_id' | 'usageCount' | 'status'>
+  ): StoredDiscount {
+    const state = this.ensureLoaded();
+    if (!state.discounts) state.discounts = [];
+    const disc: StoredDiscount = {
+      id: `disc-${randomBytes(5).toString('hex')}`,
+      organization_id: organizationId,
+      usageCount: 0,
+      status: 'active',
+      ...data,
+    };
+    state.discounts.unshift(disc);
+    this.save();
+    return disc;
+  }
+
+  public getAutomationState(organizationId: string): StoredAutomationState {
+    const state = this.ensureLoaded();
+    if (!state.automationStates) state.automationStates = {};
+    if (!state.automationStates[organizationId]) {
+      state.automationStates[organizationId] = {
+        organization_id: organizationId,
+        installedRuleIds: ['recipe-1', 'recipe-2', 'recipe-3'],
+        customRules: [],
+        logs: [],
+      };
+    }
+    return state.automationStates[organizationId];
+  }
+
+  public saveAutomationState(organizationId: string, updater: (auto: StoredAutomationState) => void) {
+    const auto = this.getAutomationState(organizationId);
+    updater(auto);
+    this.save();
+    return auto;
+  }
+
+  // -------------------------------------------------------------
+  // Onboarding Sample Data Loader / Clearer
+  // -------------------------------------------------------------
+  public seedSampleWorkspace(organizationId: string): { seeded: boolean } {
+    const state = this.ensureLoaded();
+    const seed = this.buildInitialSeed();
+    const defaultOrgId = '00000000-0000-0000-0000-000000000001';
+
+    const existingProdSkus = new Set(this.getProducts(organizationId).map((p) => p.sku));
+    for (const p of seed.products.filter((sp) => sp.organization_id === defaultOrgId).slice(0, 6)) {
+      if (!existingProdSkus.has(p.sku)) {
+        state.products.push({ ...p, id: `prod-${randomBytes(4).toString('hex')}`, organization_id: organizationId });
+      }
+    }
+
+    const existingInvSkus = new Set(this.getInventory(organizationId).map((i) => i.sku));
+    for (const inv of seed.inventory.filter((si) => si.organization_id === defaultOrgId).slice(0, 6)) {
+      if (!existingInvSkus.has(inv.sku)) {
+        state.inventory.push({ ...inv, id: `inv-${randomBytes(4).toString('hex')}`, organization_id: organizationId });
+      }
+    }
+
+    if (this.getOrders(organizationId, 10).length === 0) {
+      for (const ord of seed.orders.filter((so) => so.organization_id === defaultOrgId).slice(0, 5)) {
+        state.orders.push({
+          ...ord,
+          id: `ord-${randomBytes(5).toString('hex')}`,
+          organization_id: organizationId,
+        });
+      }
+    }
+
+    if (this.getCustomers(organizationId).length === 0) {
+      for (const c of seed.customers.filter((sc) => sc.organization_id === defaultOrgId)) {
+        state.customers.push({ ...c, id: `cust-${randomBytes(4).toString('hex')}`, organization_id: organizationId });
+      }
+    }
+
+    if (this.getSuppliers(organizationId).length === 0 && seed.suppliers) {
+      for (const s of seed.suppliers.filter((ss) => ss.organization_id === defaultOrgId)) {
+        state.suppliers?.push({ ...s, id: `sup-${randomBytes(4).toString('hex')}`, organization_id: organizationId });
+      }
+    }
+
+    this.save();
+    return { seeded: true };
+  }
+
+  public clearWorkspaceOperationalData(organizationId: string): { cleared: boolean } {
+    const state = this.ensureLoaded();
+    state.orders = state.orders.filter((o) => o.organization_id !== organizationId);
+    state.products = state.products.filter((p) => p.organization_id !== organizationId);
+    state.inventory = state.inventory.filter((i) => i.organization_id !== organizationId);
+    state.customers = state.customers.filter((c) => c.organization_id !== organizationId);
+    if (state.suppliers) state.suppliers = state.suppliers.filter((s) => s.organization_id !== organizationId);
+    if (state.purchaseOrders) state.purchaseOrders = state.purchaseOrders.filter((p) => p.organization_id !== organizationId);
+    if (state.returns) state.returns = state.returns.filter((r) => r.organization_id !== organizationId);
+    if (state.ledgerTransactions) {
+      state.ledgerTransactions = state.ledgerTransactions.filter((t) => t.organization_id !== organizationId);
+    }
+    this.save();
+    return { cleared: true };
+  }
+
+  // -------------------------------------------------------------
+  // Live Supabase PostgreSQL Persistence & Snapshot Write-Through
+  // -------------------------------------------------------------
+  private pgSnapshotSynced = false;
+
+  public async syncSnapshotToPostgresAsync(): Promise<void> {
+    if (!this.isPostgresConfigured() || !this.state) return;
+    try {
+      await PostgresClient.query(`
+        CREATE TABLE IF NOT EXISTS storefront_state_snapshots (
+          id TEXT PRIMARY KEY,
+          state_json JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      await PostgresClient.query(
+        `INSERT INTO storefront_state_snapshots (id, state_json, updated_at)
+         VALUES ('primary', $1::jsonb, NOW())
+         ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = NOW()`,
+        [JSON.stringify(this.state)]
+      );
+      this.pgSnapshotSynced = true;
+    } catch (err) {
+      console.warn('⚠️ [PersistenceEngine] Async PostgreSQL snapshot sync skipped:', (err as Error).message);
+    }
+  }
+
+  public async hydrateFromPostgresAsync(): Promise<boolean> {
+    if (!this.isPostgresConfigured()) return false;
+    if (this.pgSnapshotSynced) return true;
+    try {
+      await PostgresClient.query(`
+        CREATE TABLE IF NOT EXISTS storefront_state_snapshots (
+          id TEXT PRIMARY KEY,
+          state_json JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      const rows = await PostgresClient.query<{ state_json: DatabaseState }>(
+        `SELECT state_json FROM storefront_state_snapshots WHERE id = 'primary' LIMIT 1`
+      );
+      if (rows?.[0]?.state_json && Array.isArray(rows[0].state_json.organizations)) {
+        this.state = rows[0].state_json;
+        this.pgSnapshotSynced = true;
+        return true;
+      }
+      this.ensureLoaded();
+      await this.syncSnapshotToPostgresAsync();
+      return true;
+    } catch (err) {
+      console.warn('⚠️ [PersistenceEngine] PostgreSQL hydration fallback to local store:', (err as Error).message);
+      return false;
+    }
+  }
   public getPostgresClient(): typeof PostgresClient {
     return PostgresClient;
   }

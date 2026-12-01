@@ -1,39 +1,30 @@
 import { NextResponse } from 'next/server';
-import { ApiKeyService, type ApiKeyRecord } from '@storefront-ops/core';
+import { z } from 'zod';
+import { db } from '@storefront-ops/db';
+import { authenticatePublicApiKey } from '@/lib/auth/api-key-auth';
+
+const adjustSchema = z.object({
+  sku: z.string().min(1),
+  delta: z.number().int(),
+  reason: z.string().default('correction'),
+});
 
 export async function GET(request: Request) {
-  const authHeader = request.headers.get('authorization') || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    return NextResponse.json({ error: 'Missing or malformed Authorization header.' }, { status: 401 });
+  const auth = authenticatePublicApiKey(request, 'inventory:read');
+  if (!auth.authenticated) {
+    return auth.response;
   }
 
-  const rawKey = authHeader.replace('Bearer ', '').trim();
-  const hashed = ApiKeyService.hashKey(rawKey);
-
-  const keyRecord: ApiKeyRecord = {
-    id: `key_${hashed.slice(0, 8)}`,
-    name: 'Dynamic Key',
-    keyPrefix: rawKey.startsWith('sf_test_') ? 'sf_test_' : 'sf_live_',
-    hashedKey: hashed,
-    preview: `${rawKey.slice(0, 8)}...`,
-    scopes: ['inventory:read', 'inventory:write'],
-    rateLimitPerMin: 120,
-    createdAtIso: new Date().toISOString(),
-  };
-
-  const verify = ApiKeyService.verifyKey(rawKey, keyRecord, 'inventory:read');
-  if (!verify.authorized) {
-    return NextResponse.json({ error: verify.error }, { status: 403 });
-  }
-
-  const rateLimit = ApiKeyService.checkRateLimit(keyRecord.id, keyRecord.rateLimitPerMin);
-
-  const inventoryStock = [
-    { sku: 'HOODIE-BLK-M', onHand: 65, committed: 15, available: 50, location: 'East Coast DC' },
-    { sku: 'HOODIE-BLK-XL', onHand: 4, committed: 2, available: 2, location: 'East Coast DC' },
-    { sku: 'TEE-WHT-L', onHand: 150, committed: 20, available: 130, location: 'West Coast DC' },
-    { sku: 'CAP-NAVY-OS', onHand: 80, committed: 5, available: 75, location: 'Central DC' },
-  ];
+  const inventoryStock = db.getInventory(auth.organizationId).map((item) => ({
+    sku: item.sku,
+    title: item.title,
+    onHand: item.on_hand,
+    committed: item.committed,
+    available: item.available,
+    incoming: item.incoming,
+    location: item.location_name,
+    binLocation: item.bin_location,
+  }));
 
   return NextResponse.json(
     {
@@ -43,46 +34,61 @@ export async function GET(request: Request) {
     },
     {
       headers: {
-        'X-RateLimit-Limit': String(rateLimit.limit),
-        'X-RateLimit-Remaining': String(rateLimit.remaining),
-        'X-RateLimit-Reset': String(rateLimit.resetUnixSeconds),
+        'X-RateLimit-Limit': String(auth.rateLimit.limit),
+        'X-RateLimit-Remaining': String(auth.rateLimit.remaining),
+        'X-RateLimit-Reset': String(auth.rateLimit.resetUnixSeconds),
       },
     }
   );
 }
 
 export async function POST(request: Request) {
-  const authHeader = request.headers.get('authorization') || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    return NextResponse.json({ error: 'Missing Authorization header.' }, { status: 401 });
+  const auth = authenticatePublicApiKey(request, 'inventory:write');
+  if (!auth.authenticated) {
+    return auth.response;
   }
 
-  const rawKey = authHeader.replace('Bearer ', '').trim();
-  const hashed = ApiKeyService.hashKey(rawKey);
+  try {
+    const body = await request.json();
+    const parsed = adjustSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid inventory adjustment payload', details: parsed.error.format() },
+        { status: 400 }
+      );
+    }
 
-  const keyRecord: ApiKeyRecord = {
-    id: `key_${hashed.slice(0, 8)}`,
-    name: 'Dynamic Key',
-    keyPrefix: rawKey.startsWith('sf_test_') ? 'sf_test_' : 'sf_live_',
-    hashedKey: hashed,
-    preview: `${rawKey.slice(0, 8)}...`,
-    scopes: ['inventory:write'],
-    rateLimitPerMin: 120,
-    createdAtIso: new Date().toISOString(),
-  };
+    const updated = db.adjustInventory(
+      auth.organizationId,
+      parsed.data.sku,
+      parsed.data.delta,
+      parsed.data.reason
+    );
 
-  const verify = ApiKeyService.verifyKey(rawKey, keyRecord, 'inventory:write');
-  if (!verify.authorized) {
-    return NextResponse.json({ error: verify.error }, { status: 403 });
+    if (!updated) {
+      return NextResponse.json({ error: `SKU "${parsed.data.sku}" not found.` }, { status: 404 });
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        sku: updated.sku,
+        delta: parsed.data.delta,
+        reason: parsed.data.reason,
+        available: updated.available,
+        onHand: updated.on_hand,
+        message: `Inventory for SKU ${updated.sku} adjusted successfully via public API v1.`,
+      },
+      {
+        headers: {
+          'X-RateLimit-Limit': String(auth.rateLimit.limit),
+          'X-RateLimit-Remaining': String(auth.rateLimit.remaining),
+          'X-RateLimit-Reset': String(auth.rateLimit.resetUnixSeconds),
+        },
+      }
+    );
+  } catch (err) {
+    console.error('Public API v1 inventory error:', err);
+    return NextResponse.json({ error: 'Failed to adjust inventory' }, { status: 500 });
   }
-
-  const body = await request.json();
-
-  return NextResponse.json({
-    success: true,
-    sku: body.sku,
-    delta: body.delta || 0,
-    reason: body.reason || 'external_sync',
-    message: `Inventory for SKU ${body.sku} adjusted successfully via public API v1.`,
-  });
 }

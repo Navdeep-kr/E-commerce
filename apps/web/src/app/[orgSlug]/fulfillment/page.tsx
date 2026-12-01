@@ -125,34 +125,41 @@ export default function FulfillmentPage() {
   ]);
 
   useEffect(() => {
-    // Generate orders with calculated SLA countdowns
     const now = new Date();
-    const rawOrders = [
-      { id: 'ord-10892', orderNumber: 'ORD-10892', customerName: 'Alex Mercer', destination: 'Brooklyn, NY', itemsCount: 3, totalMinor: 14200, placedAt: new Date(now.getTime() - 14 * 3600000).toISOString() },
-      { id: 'ord-10893', orderNumber: 'ORD-10893', customerName: 'Brianna Hayes', destination: 'Portland, OR', itemsCount: 1, totalMinor: 3800, placedAt: new Date(now.getTime() - 15 * 3600000).toISOString() },
-      { id: 'ord-10894', orderNumber: 'ORD-10894', customerName: 'Carlos Rivera', destination: 'Austin, TX', itemsCount: 4, totalMinor: 21500, placedAt: new Date(now.getTime() - 12 * 3600000).toISOString() },
-      { id: 'ord-10895', orderNumber: 'ORD-10895', customerName: 'Diana Prince', destination: 'Chicago, IL', itemsCount: 2, totalMinor: 9400, placedAt: new Date(now.getTime() - 8 * 3600000).toISOString() },
-      { id: 'ord-10896', orderNumber: 'ORD-10896', customerName: 'Evan Wright', destination: 'Seattle, WA', itemsCount: 1, totalMinor: 5500, placedAt: new Date(now.getTime() - 4 * 3600000).toISOString() },
-      { id: 'ord-10897', orderNumber: 'ORD-10897', customerName: 'Fiona Gallagher', destination: 'Boston, MA', itemsCount: 2, totalMinor: 8900, placedAt: new Date(now.getTime() - 2 * 3600000).toISOString() },
-    ];
+    Promise.all([
+      fetch('/api/orders?pageSize=50').then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/fulfillment/batches').then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([ordJson, batchJson]) => {
+        const apiOrders = Array.isArray(ordJson?.items) ? ordJson.items : [];
+        const calculated: SlaOrder[] = apiOrders
+          .filter((o: any) => ['paid', 'ready_to_pack', 'unfulfilled', 'on_hold'].includes(o.status))
+          .map((o: any) => {
+            const sla = FulfillmentService.calculateSlaStatus(o.placedAt || now.toISOString(), now, 16);
+            return {
+              id: o.id,
+              orderNumber: o.orderNumber,
+              customerName: o.customerName || 'Customer',
+              destination: o.shippingMethod || 'Verified US Address',
+              itemsCount: o.itemsCount || 1,
+              totalMinor: o.totalMinor || 0,
+              placedAt: o.placedAt || now.toISOString(),
+              slaStatus: sla.status,
+              hoursRemaining: sla.hoursRemaining,
+              deadlineIso: sla.deadlineIso,
+            };
+          });
+        setOrders(calculated);
 
-    const calculated: SlaOrder[] = rawOrders.map((o) => {
-      const sla = FulfillmentService.calculateSlaStatus(o.placedAt, now, 16);
-      return {
-        ...o,
-        slaStatus: sla.status,
-        hoursRemaining: sla.hoursRemaining,
-        deadlineIso: sla.deadlineIso,
-      };
-    });
-
-    setOrders(calculated);
-
-    // Optimize pick batch path alphabetically
-    setPickBatch((prev) => ({
-      ...prev,
-      items: FulfillmentService.optimizePickPath(prev.items) as (PickItem & { picked?: boolean })[],
-    }));
+        if (batchJson?.items && Array.isArray(batchJson.items)) {
+          setPickBatch({
+            batchId: batchJson.batchId || 'BATCH-LIVE',
+            zone: batchJson.zone || 'Sorted Aisle-by-Aisle Wave Path',
+            items: FulfillmentService.optimizePickPath(batchJson.items) as (PickItem & { picked?: boolean })[],
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const showToast = (msg: string) => {

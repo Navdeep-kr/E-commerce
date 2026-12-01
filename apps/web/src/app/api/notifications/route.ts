@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { z } from 'zod';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 interface InAppNotification {
   id: string;
@@ -72,10 +71,9 @@ const markReadSchema = z.object({
 });
 
 export async function GET(_req: NextRequest) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  const session = parseSessionToken(token);
-  const slug = session?.organizationSlug || 'acme-commerce';
+  const auth = await requireApiSession();
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const slug = auth.session.organizationSlug;
 
   const notifications: InAppNotification[] = BASE_NOTIFICATIONS.map((n) => ({
     id: n.id,
@@ -97,6 +95,10 @@ export async function GET(_req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireApiSession();
+    if ('errorResponse' in auth) return auth.errorResponse;
+    const slug = auth.session.organizationSlug;
+
     const json = await req.json();
     const parsed = markReadSchema.safeParse(json);
 
@@ -116,11 +118,6 @@ export async function POST(req: NextRequest) {
     } else if (notificationId) {
       readMap[notificationId] = true;
     }
-
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const session = parseSessionToken(token);
-    const slug = session?.organizationSlug || 'acme-commerce';
 
     const notifications: InAppNotification[] = BASE_NOTIFICATIONS.map((n) => ({
       id: n.id,

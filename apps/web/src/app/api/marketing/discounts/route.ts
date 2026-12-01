@@ -1,68 +1,40 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { MarketingService, type DiscountRule } from '@storefront-ops/core';
+import { db } from '@storefront-ops/db';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 export async function GET() {
-  const discounts: DiscountRule[] = [
-    {
-      id: 'disc-1',
-      code: 'WELCOME10',
-      type: 'percentage',
-      value: 10,
-      minSpendMinor: 5000,
-      stackingRule: 'stackable_with_shipping',
-      maxUsageTotal: 1000,
-      currentUsageCount: 412,
-      maxUsagePerCustomer: 1,
-    },
-    {
-      id: 'disc-2',
-      code: 'FREESHIP',
-      type: 'free_shipping',
-      value: 0,
-      minSpendMinor: 7500,
-      stackingRule: 'stackable_with_shipping',
-      maxUsageTotal: 5000,
-      currentUsageCount: 1840,
-    },
-    {
-      id: 'disc-3',
-      code: 'TIERED-FALL',
-      type: 'tiered',
-      value: 0,
-      tierThresholds: [
-        { spendMinor: 10000, discountMinor: 1500 },
-        { spendMinor: 20000, discountMinor: 4000 },
-      ],
-      stackingRule: 'exclusive',
-      maxUsageTotal: 500,
-      currentUsageCount: 89,
-    },
-    {
-      id: 'disc-4',
-      code: 'VIP25OFF',
-      type: 'fixed_amount',
-      value: 2500, // $25.00 off
-      minSpendMinor: 12000,
-      stackingRule: 'unrestricted',
-      maxUsageTotal: 200,
-      currentUsageCount: 64,
-    },
-  ];
+  const auth = await requireApiSession('marketing', 'view');
+  if ('errorResponse' in auth) return auth.errorResponse;
+
+  const discounts = db.getDiscounts(auth.session.organizationId).map((d) => ({
+    id: d.id,
+    code: d.code,
+    type: d.type,
+    value: d.value,
+    minSpendMinor: d.minPurchaseMinor,
+    stackingRule: 'stackable_with_shipping',
+    maxUsageTotal: d.maxUses,
+    currentUsageCount: d.usageCount,
+    status: d.status,
+    expiresAt: d.expiresAt,
+  }));
 
   return NextResponse.json({ discounts });
 }
 
 const createDiscountSchema = z.object({
   code: z.string().min(2),
-  type: z.enum(['percentage', 'fixed_amount', 'free_shipping', 'tiered', 'bogo']),
+  type: z.enum(['percentage', 'fixed_amount', 'free_shipping']),
   value: z.number().nonnegative(),
   minSpendMinor: z.number().nonnegative().optional(),
-  stackingRule: z.enum(['exclusive', 'stackable_with_shipping', 'unrestricted']),
   maxUsageTotal: z.number().int().positive().optional(),
 });
 
 export async function POST(request: Request) {
+  const auth = await requireApiSession('marketing', 'create');
+  if ('errorResponse' in auth) return auth.errorResponse;
+
   try {
     const body = await request.json();
     const parsed = createDiscountSchema.safeParse(body);
@@ -70,24 +42,34 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid discount payload', details: parsed.error.format() }, { status: 400 });
     }
 
-    const newDiscount: DiscountRule = {
-      id: `disc_${Date.now()}`,
+    const created = db.createDiscount(auth.session.organizationId, {
       code: parsed.data.code.toUpperCase().trim(),
       type: parsed.data.type,
       value: parsed.data.value,
-      minSpendMinor: parsed.data.minSpendMinor,
-      stackingRule: parsed.data.stackingRule,
-      maxUsageTotal: parsed.data.maxUsageTotal,
-      currentUsageCount: 0,
-    };
-
-    return NextResponse.json({
-      success: true,
-      discount: newDiscount,
-      message: `Discount code ${newDiscount.code} created successfully.`,
+      minPurchaseMinor: parsed.data.minSpendMinor ?? 0,
+      maxUses: parsed.data.maxUsageTotal ?? 500,
+      expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     });
+
+    return NextResponse.json(
+      {
+        success: true,
+        discount: {
+          id: created.id,
+          code: created.code,
+          type: created.type,
+          value: created.value,
+          minSpendMinor: created.minPurchaseMinor,
+          stackingRule: 'stackable_with_shipping',
+          maxUsageTotal: created.maxUses,
+          currentUsageCount: created.usageCount,
+        },
+        message: `Discount code "${created.code}" created successfully.`,
+      },
+      { status: 201 }
+    );
   } catch (error) {
-    console.error('Create discount error:', error);
+    console.error('Discount create error:', error);
     return NextResponse.json({ error: 'Failed to create discount' }, { status: 500 });
   }
 }

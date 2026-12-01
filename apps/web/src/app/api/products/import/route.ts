@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { InventoryService } from '@storefront-ops/core';
 import { db } from '@storefront-ops/db';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireApiSession('catalog', 'create');
+    if ('errorResponse' in auth) return auth.errorResponse;
+    const orgId = auth.session.organizationId;
+
     const { csvContent, dryRun = true } = await request.json();
 
     if (!csvContent || typeof csvContent !== 'string') {
@@ -25,11 +28,6 @@ export async function POST(request: Request) {
     }
 
     if (!dryRun) {
-      const cookieStore = await cookies();
-      const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-      const session = parseSessionToken(token);
-      const orgId = session?.organizationId || db.getOrganizationBySlug('acme-commerce')?.id || '00000000-0000-0000-0000-000000000001';
-
       for (const p of validation.parsedProducts) {
         db.createProduct(orgId, {
           title: p.title,

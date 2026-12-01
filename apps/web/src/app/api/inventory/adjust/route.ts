@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { db } from '@storefront-ops/db';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const adjustSchema = z.object({
   sku: z.string().min(1),
@@ -22,10 +21,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Validation failed', details: parsed.error.format() }, { status: 400 });
     }
 
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const session = parseSessionToken(token);
-    const orgId = session?.organizationId || db.getOrganizationBySlug('acme-commerce')?.id || '00000000-0000-0000-0000-000000000001';
+    const auth = await requireApiSession('inventory', 'edit');
+    if ('errorResponse' in auth) return auth.errorResponse;
+    const orgId = auth.session.organizationId;
 
     const { sku, quantityDelta, reason, referenceType, referenceId, notes } = parsed.data;
 

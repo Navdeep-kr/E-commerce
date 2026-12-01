@@ -1,55 +1,29 @@
 import { NextResponse } from 'next/server';
 import { MarketingService } from '@storefront-ops/core';
+import { db } from '@storefront-ops/db';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 export async function GET() {
-  const campaignsRaw = [
-    {
-      id: 'cmp-1',
-      name: 'Fall Outerwear Launch 2026',
-      channel: 'Meta Ads (Instagram & Facebook)',
-      status: 'active',
-      startDate: '2026-10-01',
-      endDate: '2026-10-31',
-      adSpendMinor: 1450000, // $14,500.00
-      attributedRevenueMinor: 6800000, // $68,000.00
-      newCustomersCount: 320,
-    },
-    {
-      id: 'cmp-2',
-      name: 'Google Shopping Brand Search',
-      channel: 'Google Ads',
-      status: 'active',
-      startDate: '2026-10-01',
-      endDate: '2026-10-31',
-      adSpendMinor: 850000, // $8,500.00
-      attributedRevenueMinor: 4650000, // $46,500.00
-      newCustomersCount: 195,
-    },
-    {
-      id: 'cmp-3',
-      name: 'TikTok Creator Apparel Collab',
-      channel: 'TikTok Ads',
-      status: 'completed',
-      startDate: '2026-10-10',
-      endDate: '2026-10-24',
-      adSpendMinor: 550000, // $5,500.00
-      attributedRevenueMinor: 1950000, // $19,500.00
-      newCustomersCount: 140,
-    },
-  ];
+  const auth = await requireApiSession('marketing', 'view');
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const orgId = auth.session.organizationId;
 
-  const totalStoreGrossSalesMinor = 17350000; // $173,500.00
-  const totalAdSpendMinor = campaignsRaw.reduce((acc, c) => acc + c.adSpendMinor, 0); // $28,500.00
-  const blendedMer = Math.round((totalStoreGrossSalesMinor / totalAdSpendMinor) * 100) / 100;
+  const campaignsRaw = db.getCampaigns(orgId);
+  const orgOrders = db.getOrders(orgId, 500);
+  const totalStoreGrossSalesMinor =
+    orgOrders.reduce((s, o) => s + o.total_minor, 0) ||
+    campaignsRaw.reduce((s, c) => s + c.attributedRevenueMinor, 0);
+  const totalAdSpendMinor = campaignsRaw.reduce((acc, c) => acc + c.adSpendMinor, 0);
+  const blendedMer =
+    totalAdSpendMinor > 0 ? Math.round((totalStoreGrossSalesMinor / totalAdSpendMinor) * 100) / 100 : 0;
 
   const enrichedCampaigns = campaignsRaw.map((c) => {
     const metrics = MarketingService.calculateCampaignMetrics({
       adSpendMinor: c.adSpendMinor,
       attributedRevenueMinor: c.attributedRevenueMinor,
-      totalGrossSalesMinor: totalStoreGrossSalesMinor,
+      totalGrossSalesMinor: totalStoreGrossSalesMinor || 1,
       newCustomersCount: c.newCustomersCount,
     });
-
     return {
       ...c,
       roas: metrics.roas,
@@ -59,8 +33,15 @@ export async function GET() {
 
   return NextResponse.json({
     campaigns: enrichedCampaigns,
-    blendedMer,
-    totalAdSpendMinor,
-    totalAttributedRevenueMinor: campaignsRaw.reduce((acc, c) => acc + c.attributedRevenueMinor, 0),
+    summary: {
+      totalAdSpendMinor,
+      totalAttributedRevenueMinor: campaignsRaw.reduce((s, c) => s + c.attributedRevenueMinor, 0),
+      totalStoreGrossSalesMinor,
+      blendedMer,
+      avgRoas:
+        enrichedCampaigns.length > 0
+          ? Math.round((enrichedCampaigns.reduce((s, c) => s + c.roas, 0) / enrichedCampaigns.length) * 100) / 100
+          : 0,
+    },
   });
 }

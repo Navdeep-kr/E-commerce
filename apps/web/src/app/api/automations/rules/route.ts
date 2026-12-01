@@ -1,12 +1,19 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AutomationEngine, type AutomationRule } from '@storefront-ops/core';
+import { db } from '@storefront-ops/db';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 export async function GET() {
-  const recipes = AutomationEngine.getPrebuiltRecipes();
+  const auth = await requireApiSession('automations', 'view');
+  if ('errorResponse' in auth) return auth.errorResponse;
 
-  // Standard active rules (e.g. 5 active rules installed)
-  const activeRules: AutomationRule[] = recipes.slice(0, 5);
+  const recipes = AutomationEngine.getPrebuiltRecipes();
+  const autoState = db.getAutomationState(auth.session.organizationId);
+  const activeRules: AutomationRule[] = [
+    ...recipes.filter((r) => autoState.installedRuleIds.includes(r.id)),
+    ...(autoState.customRules || []),
+  ];
 
   return NextResponse.json({
     activeRules,
@@ -20,6 +27,9 @@ const installRecipeSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const auth = await requireApiSession('automations', 'create');
+  if ('errorResponse' in auth) return auth.errorResponse;
+
   try {
     const body = await request.json();
     const parsed = installRecipeSchema.safeParse(body);
@@ -29,14 +39,30 @@ export async function POST(request: Request) {
 
     const recipes = AutomationEngine.getPrebuiltRecipes();
     const target = recipes.find((r) => r.id === parsed.data.recipeId);
-
     if (!target) {
       return NextResponse.json({ error: 'Recipe not found' }, { status: 404 });
     }
 
+    db.saveAutomationState(auth.session.organizationId, (auto) => {
+      if (!auto.installedRuleIds.includes(target.id)) {
+        auto.installedRuleIds.push(target.id);
+      }
+      auto.logs.unshift({
+        id: `log-${Date.now()}`,
+        ruleId: target.id,
+        ruleName: target.name,
+        eventId: `evt-install-${Date.now()}`,
+        deduplicationKey: `${target.id}:installed`,
+        status: 'success',
+        message: `Installed and activated automation rule "${target.name}".`,
+        executedActionsCount: 1,
+        timestampIso: new Date().toISOString(),
+      });
+    });
+
     return NextResponse.json({
       success: true,
-      rule: { ...target, id: `rule_${Date.now()}` },
+      rule: target,
       message: `Recipe "${target.name}" installed and activated successfully.`,
     });
   } catch (error) {

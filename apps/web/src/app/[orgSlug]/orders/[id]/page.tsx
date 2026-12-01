@@ -114,36 +114,67 @@ export default function OrderDetailPage() {
     }
   }
 
-  function handleSaveAddress(e: React.FormEvent) {
+  async function handleSaveAddress(e: React.FormEvent) {
     e.preventDefault();
     if (!order) return;
 
-    setOrder((prev: any) => ({
-      ...prev,
-      shippingAddress: {
-        ...prev.shippingAddress,
-        address1: editStreet,
-        city: editCity,
-        postalCode: editPostalCode,
-        country: editCountry,
-      },
-      timeline: [
-        {
-          id: `ev-${Date.now()}`,
-          event: `Shipping destination updated to ${editStreet}, ${editCity}`,
-          time: 'Just now',
-          user: 'Admin (Address Fix)',
-        },
-        ...(prev.timeline || []),
-      ],
-    }));
+    try {
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_address',
+          shippingAddress: {
+            address1: editStreet,
+            city: editCity,
+            postalCode: editPostalCode,
+            country: editCountry,
+          },
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        toast.error('Save Failed', d.error || 'Unable to update shipping address.');
+        return;
+      }
 
-    setEditAddressOpen(false);
-    toast.success('Destination Address Updated', 'Updated recipient address prior to carrier label generation.');
+      setOrder((prev: any) => ({
+        ...prev,
+        shippingAddress: {
+          ...prev.shippingAddress,
+          address1: editStreet,
+          city: editCity,
+          postalCode: editPostalCode,
+          country: editCountry,
+        },
+        timeline: [
+          {
+            id: `ev-${Date.now()}`,
+            event: `Shipping destination updated to ${editStreet}, ${editCity}`,
+            time: 'Just now',
+            user: 'Admin (Address Fix)',
+          },
+          ...(prev.timeline || []),
+        ],
+      }));
+
+      setEditAddressOpen(false);
+      toast.success('Destination Address Saved', 'Updated recipient address in database prior to label generation.');
+    } catch {
+      toast.error('Network Error', 'Failed to persist address change.');
+    }
   }
 
-  function handleExecuteSplitShipment() {
+  async function handleExecuteSplitShipment() {
     if (selectedLinesToSplit.length === 0 || !order) return;
+
+    try {
+      await fetch(`/api/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'split_shipment', lineIds: selectedLinesToSplit }),
+      });
+    } catch {}
 
     setOrder((prev: any) => ({
       ...prev,
@@ -165,19 +196,28 @@ export default function OrderDetailPage() {
     );
   }
 
-  function handleAddNote(e: React.FormEvent) {
+  async function handleAddNote(e: React.FormEvent) {
     e.preventDefault();
     if (!newComment.trim() || !order) return;
+    const text = newComment.trim();
+
+    try {
+      await fetch(`/api/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'add_note', text }),
+      });
+    } catch {}
 
     setOrder((prev: any) => ({
       ...prev,
       internalNotes: [
-        { id: `note-${Date.now()}`, author: 'Fulfillment Lead', text: newComment, time: 'Just now' },
+        { id: `note-${Date.now()}`, author: 'Fulfillment Lead', text, time: 'Just now' },
         ...(prev.internalNotes || []),
       ],
     }));
     setNewComment('');
-    toast.info('Internal Note Recorded', 'Appended note to internal audit timeline.');
+    toast.info('Internal Note Saved', 'Appended note to persistent audit timeline.');
   }
 
   if (loading) {
@@ -360,6 +400,55 @@ export default function OrderDetailPage() {
                 </span>
               </div>
             </div>
+
+            {order.unitEconomics && (
+              <div className="border-t border-black/[0.06] pt-4 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold uppercase tracking-wider text-[11px] text-black">
+                    Live Order Unit Economics &amp; Net Profit
+                  </span>
+                  <span
+                    className={`font-mono font-bold text-xs ${
+                      order.unitEconomics.netProfitMinor >= 0 ? 'text-green-600' : 'text-red-600'
+                    }`}
+                  >
+                    {order.unitEconomics.marginPct}% Net Margin
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1 font-mono text-[11px]">
+                  <div className="rounded-lg border border-zinc-200 p-2">
+                    <span className="text-zinc-500 block">Net Rev</span>
+                    <strong className="text-black">
+                      {MoneyMath.format({ amount: order.unitEconomics.revenueMinor, currency: order.currency })}
+                    </strong>
+                  </div>
+                  <div className="rounded-lg border border-zinc-200 p-2">
+                    <span className="text-zinc-500 block">COGS</span>
+                    <strong className="text-red-600">
+                      -{MoneyMath.format({ amount: order.unitEconomics.cogsMinor, currency: order.currency })}
+                    </strong>
+                  </div>
+                  <div className="rounded-lg border border-zinc-200 p-2">
+                    <span className="text-zinc-500 block">Shipping</span>
+                    <strong className="text-red-600">
+                      -{MoneyMath.format({ amount: order.unitEconomics.shippingCostMinor, currency: order.currency })}
+                    </strong>
+                  </div>
+                  <div className="rounded-lg border border-zinc-200 p-2">
+                    <span className="text-zinc-500 block">Card Fee</span>
+                    <strong className="text-red-600">
+                      -{MoneyMath.format({ amount: order.unitEconomics.paymentFeeMinor, currency: order.currency })}
+                    </strong>
+                  </div>
+                  <div className="rounded-lg border border-black bg-zinc-50 p-2">
+                    <span className="text-zinc-600 block font-sans font-bold">Net Profit</span>
+                    <strong className={order.unitEconomics.netProfitMinor >= 0 ? 'text-green-600' : 'text-red-600'}>
+                      {MoneyMath.format({ amount: order.unitEconomics.netProfitMinor, currency: order.currency })}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

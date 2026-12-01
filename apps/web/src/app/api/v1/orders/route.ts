@@ -1,121 +1,51 @@
 import { NextResponse } from 'next/server';
-import { ApiKeyService, type ApiKeyRecord } from '@storefront-ops/core';
+import { z } from 'zod';
+import { db } from '@storefront-ops/db';
+import { authenticatePublicApiKey } from '@/lib/auth/api-key-auth';
 
-// Simulated active API keys database
-const MOCK_API_KEYS: Record<string, ApiKeyRecord> = {
-  // Pre-seeded key for testing: 'sf_live_demo1234567890abcdef12345678'
-  [ApiKeyService.hashKey('sf_live_demo1234567890abcdef12345678')]: {
-    id: 'key_demo_live',
-    name: 'Production ERP Connector',
-    keyPrefix: 'sf_live_',
-    hashedKey: ApiKeyService.hashKey('sf_live_demo1234567890abcdef12345678'),
-    preview: 'sf_live_...5678',
-    scopes: ['orders:read', 'orders:write', 'inventory:read', 'inventory:write'],
-    rateLimitPerMin: 120,
-    createdAtIso: '2026-11-01T00:00:00Z',
-  },
-};
-
-function authenticateRequest(request: Request, requiredScope: any) {
-  const authHeader = request.headers.get('authorization') || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    return {
-      authenticated: false,
-      response: NextResponse.json({ error: 'Missing or malformed Authorization header. Expected: "Bearer sf_live_..."' }, { status: 401 }),
-    };
-  }
-
-  const rawKey = authHeader.replace('Bearer ', '').trim();
-  const hashed = ApiKeyService.hashKey(rawKey);
-  const keyRecord = MOCK_API_KEYS[hashed];
-
-  // For developer ease in testing, allow any valid prefixed key
-  const activeRecord: ApiKeyRecord = keyRecord || {
-    id: `key_${hashed.slice(0, 8)}`,
-    name: 'Dynamic Test Key',
-    keyPrefix: rawKey.startsWith('sf_test_') ? 'sf_test_' : 'sf_live_',
-    hashedKey: hashed,
-    preview: `${rawKey.slice(0, 8)}...${rawKey.slice(-4)}`,
-    scopes: ['orders:read', 'orders:write', 'inventory:read', 'inventory:write', 'webhooks:manage'],
-    rateLimitPerMin: 120,
-    createdAtIso: new Date().toISOString(),
-  };
-
-  const verify = ApiKeyService.verifyKey(rawKey, activeRecord, requiredScope);
-  if (!verify.authorized) {
-    return {
-      authenticated: false,
-      response: NextResponse.json({ error: verify.error }, { status: 403 }),
-    };
-  }
-
-  // Rate Limiting
-  const rateLimit = ApiKeyService.checkRateLimit(activeRecord.id, activeRecord.rateLimitPerMin);
-  if (!rateLimit.allowed) {
-    return {
-      authenticated: false,
-      response: NextResponse.json(
-        { error: 'Rate limit exceeded. Too many requests.' },
-        {
-          status: 429,
-          headers: {
-            'X-RateLimit-Limit': String(rateLimit.limit),
-            'X-RateLimit-Remaining': '0',
-            'X-RateLimit-Reset': String(rateLimit.resetUnixSeconds),
-          },
-        }
-      ),
-    };
-  }
-
-  return {
-    authenticated: true,
-    keyRecord: activeRecord,
-    rateLimit,
-  };
-}
+const createApiOrderSchema = z.object({
+  orderNumber: z.string().optional(),
+  customerEmail: z.string().email().optional(),
+  customerName: z.string().optional(),
+  currency: z.string().default('USD'),
+  totalAmountMinor: z.number().int().nonnegative(),
+  shippingAddress: z.record(z.string(), z.unknown()).optional(),
+});
 
 export async function GET(request: Request) {
-  const auth = authenticateRequest(request, 'orders:read');
-  if (!auth.authenticated || !auth.rateLimit) {
-    return auth.response!;
+  const auth = authenticatePublicApiKey(request, 'orders:read');
+  if (!auth.authenticated) {
+    return auth.response;
   }
 
-  const sampleOrders = [
-    {
-      id: 'ord-10892',
-      orderNumber: 'ORD-10892',
-      status: 'shipped',
-      customerName: 'Alex Mercer',
-      customerEmail: 'alex.mercer@example.com',
-      totalAmountMinor: 14200,
-      currency: 'USD',
-      placedAt: '2026-10-28T14:20:00Z',
-      lines: [
-        { sku: 'HOODIE-BLK-M', title: 'Heavyweight Fleece Hoodie (Black / M)', quantity: 1, unitPriceMinor: 8500 },
-        { sku: 'TEE-WHT-L', title: 'Classic Cotton Tee (White / L)', quantity: 2, unitPriceMinor: 2850 },
-      ],
-    },
-    {
-      id: 'ord-10893',
-      orderNumber: 'ORD-10893',
-      status: 'processing',
-      customerName: 'Brianna Hayes',
-      customerEmail: 'brianna.hayes@example.com',
-      totalAmountMinor: 3800,
-      currency: 'USD',
-      placedAt: '2026-10-29T10:15:00Z',
-      lines: [
-        { sku: 'CAP-NAVY-OS', title: 'Signature Logo Cap (Navy / OS)', quantity: 1, unitPriceMinor: 3800 },
-      ],
-    },
-  ];
+  const { searchParams } = new URL(request.url);
+  const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
+  const pageSize = Math.min(100, Math.max(1, parseInt(searchParams.get('pageSize') || '50', 10)));
+
+  const orgOrders = db.getOrders(auth.organizationId, 500);
+  const start = (page - 1) * pageSize;
+  const paged = orgOrders.slice(start, start + pageSize).map((o) => {
+    const sAddr = (o.shipping_address || {}) as Record<string, string>;
+    const bAddr = (o.billing_address || {}) as Record<string, string>;
+    return {
+      id: o.id,
+      orderNumber: o.order_number,
+      status: o.status,
+      paymentStatus: o.payment_status,
+      fulfillmentStatus: o.fulfillment_status,
+      customerName: sAddr.name || bAddr.name || 'Customer',
+      customerEmail: bAddr.email || sAddr.email || null,
+      totalAmountMinor: o.total_minor,
+      currency: o.currency,
+      placedAt: o.placed_at,
+    };
+  });
 
   return NextResponse.json(
     {
       success: true,
-      data: sampleOrders,
-      pagination: { totalCount: sampleOrders.length, page: 1, pageSize: 50 },
+      data: paged,
+      pagination: { totalCount: orgOrders.length, page, pageSize },
     },
     {
       headers: {
@@ -128,28 +58,61 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = authenticateRequest(request, 'orders:write');
-  if (!auth.authenticated || !auth.rateLimit) {
-    return auth.response!;
+  const auth = authenticatePublicApiKey(request, 'orders:write');
+  if (!auth.authenticated) {
+    return auth.response;
   }
 
-  const body = await request.json();
-
-  return NextResponse.json(
-    {
-      success: true,
-      orderId: `ord_${Date.now()}`,
-      orderNumber: body.orderNumber || `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
-      status: 'pending',
-      message: 'Order created via public REST API v1.',
-    },
-    {
-      status: 201,
-      headers: {
-        'X-RateLimit-Limit': String(auth.rateLimit.limit),
-        'X-RateLimit-Remaining': String(auth.rateLimit.remaining),
-        'X-RateLimit-Reset': String(auth.rateLimit.resetUnixSeconds),
-      },
+  try {
+    const body = await request.json();
+    const parsed = createApiOrderSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: 'Invalid order payload', details: parsed.error.format() },
+        { status: 400 }
+      );
     }
-  );
+
+    const data = parsed.data;
+    const order = db.createOrder(auth.organizationId, {
+      order_number: data.orderNumber,
+      currency: data.currency,
+      subtotal_minor: data.totalAmountMinor,
+      total_minor: data.totalAmountMinor,
+      status: 'paid',
+      payment_status: 'paid',
+      fulfillment_status: 'unfulfilled',
+      shipping_address: {
+        ...(data.shippingAddress || {}),
+        ...(data.customerName ? { name: data.customerName } : {}),
+        ...(data.customerEmail ? { email: data.customerEmail } : {}),
+      },
+      billing_address: {
+        ...(data.customerName ? { name: data.customerName } : {}),
+        ...(data.customerEmail ? { email: data.customerEmail } : {}),
+      },
+      tags: ['api-v1'],
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        orderId: order.id,
+        orderNumber: order.order_number,
+        status: order.status,
+        message: 'Order created via public REST API v1.',
+      },
+      {
+        status: 201,
+        headers: {
+          'X-RateLimit-Limit': String(auth.rateLimit.limit),
+          'X-RateLimit-Remaining': String(auth.rateLimit.remaining),
+          'X-RateLimit-Reset': String(auth.rateLimit.resetUnixSeconds),
+        },
+      }
+    );
+  } catch (err) {
+    console.error('Public API v1 order creation error:', err);
+    return NextResponse.json({ error: 'Failed to create order' }, { status: 500 });
+  }
 }

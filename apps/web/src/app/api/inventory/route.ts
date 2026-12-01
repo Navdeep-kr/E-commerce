@@ -1,19 +1,16 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { db } from '@storefront-ops/db';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 export async function GET(request: Request) {
   try {
+    const auth = await requireApiSession('inventory', 'view');
+    if ('errorResponse' in auth) return auth.errorResponse;
+    const orgId = auth.session.organizationId;
+
     const { searchParams } = new URL(request.url);
     const q = searchParams.get('q')?.toLowerCase() || '';
     const status = searchParams.get('status');
-
-    // Authenticated tenant boundary isolation
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const session = parseSessionToken(token);
-    const orgId = session?.organizationId || db.getOrganizationBySlug('acme-commerce')?.id || '00000000-0000-0000-0000-000000000001';
 
     const inventory = db.getInventory(orgId);
 

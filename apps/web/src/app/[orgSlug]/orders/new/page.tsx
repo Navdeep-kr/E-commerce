@@ -104,30 +104,51 @@ export default function CreateOrderPage() {
     },
   ]);
 
-  // Pricing adjustments
+  // Pricing & B2B/Routing adjustments
   const [discountMinor, setDiscountMinor] = useState(1000); // $10.00 discount
   const [shippingMinor, setShippingMinor] = useState(750); // $7.50 shipping
   const [taxBasisPoints, setTaxBasisPoints] = useState(825); // 8.25% default
+  const [locationName, setLocationName] = useState('East Coast DC');
+  const [paymentTerms, setPaymentTerms] = useState<'due_on_receipt' | 'net_15' | 'net_30'>('due_on_receipt');
+  const [warehouses, setWarehouses] = useState<string[]>(['East Coast DC', 'West Coast Hub']);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch catalog & customer data on mount
+  // Fetch catalog, bundles, warehouses & customer data on mount
   useEffect(() => {
-    // 1. Fetch catalog
-    fetch('/api/products?pageSize=50')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.items) {
-          setCatalog(
-            data.items.map((it: any) => ({
+    Promise.all([
+      fetch('/api/products?pageSize=50').then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/inventory/locations-bundles').then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([prodData, lbData]) => {
+        const merged: CatalogProduct[] = [];
+        if (prodData?.items) {
+          for (const it of prodData.items) {
+            merged.push({
               id: it.id,
               title: it.title,
               sku: it.sku,
               priceMinor: it.priceMinor || 3500,
               available: it.available ?? 25,
-            }))
-          );
+            });
+          }
+        }
+        if (Array.isArray(lbData?.bundles)) {
+          for (const b of lbData.bundles) {
+            merged.push({
+              id: b.id,
+              title: `[BUNDLE] ${b.title}`,
+              sku: b.bundle_sku,
+              priceMinor: b.price_minor || 9900,
+              available: b.availableBundles ?? 0,
+            });
+          }
+        }
+        if (merged.length > 0) setCatalog(merged);
+        if (Array.isArray(lbData?.locations) && lbData.locations.length > 0) {
+          setWarehouses(lbData.locations.map((l: any) => l.name));
+          setLocationName(lbData.locations[0].name);
         }
       })
       .catch(() => {});
@@ -237,7 +258,9 @@ export default function CreateOrderPage() {
           idempotencyKey,
           customerName,
           customerEmail,
-          channel: 'Phone / Manual Sales Order',
+          channel: paymentTerms === 'due_on_receipt' ? 'Phone / Manual Sales Order' : `B2B Wholesale (${paymentTerms.toUpperCase()})`,
+          locationName,
+          paymentTerms,
           lines,
           discountMinor,
           shippingMinor,
@@ -589,6 +612,40 @@ export default function CreateOrderPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Fulfillment Warehouse & B2B Payment Terms */}
+              <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-black/[0.06]">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">
+                    Route to Warehouse
+                  </label>
+                  <select
+                    value={locationName}
+                    onChange={(e) => setLocationName(e.target.value)}
+                    className="w-full rounded-xl border border-black/[0.08] bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold text-black focus:outline-none"
+                  >
+                    {warehouses.map((w) => (
+                      <option key={w} value={w}>
+                        {w}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">
+                    Payment Terms (D2C / B2B Wholesale)
+                  </label>
+                  <select
+                    value={paymentTerms}
+                    onChange={(e) => setPaymentTerms(e.target.value as any)}
+                    className="w-full rounded-xl border border-black/[0.08] bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold text-black focus:outline-none"
+                  >
+                    <option value="due_on_receipt">Due on Receipt (D2C Immediate)</option>
+                    <option value="net_15">B2B Wholesale — Net 15 Terms</option>
+                    <option value="net_30">B2B Wholesale — Net 30 Terms</option>
+                  </select>
+                </div>
               </div>
 
               {/* Grand Total */}
