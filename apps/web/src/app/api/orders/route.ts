@@ -205,6 +205,7 @@ export async function POST(request: Request) {
       data.locationName,
       data.paymentTerms
     );
+    await db.flushAsync();
 
     return NextResponse.json(
       {

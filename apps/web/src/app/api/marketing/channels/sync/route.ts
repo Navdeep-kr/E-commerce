@@ -44,6 +44,7 @@ export async function POST(request: Request) {
     if (!result) {
       return NextResponse.json({ error: 'Failed to sync marketing channel' }, { status: 500 });
     }
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

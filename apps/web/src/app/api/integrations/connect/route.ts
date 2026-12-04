@@ -97,6 +97,7 @@ export async function POST(request: Request) {
       marketplaceRegion: marketplaceRegion?.trim(),
       apiKey: apiKey || (consumerKey ? `${consumerKey}:${consumerSecret}` : undefined),
     });
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

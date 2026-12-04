@@ -90,6 +90,7 @@ export async function POST(request: Request) {
       available: data.initialStock,
       tags: data.tags,
     });
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

@@ -74,6 +74,7 @@ export async function POST(request: Request) {
 
     if ('title' in parsed.data) {
       const created = db.createTask(orgId, parsed.data);
+      await db.flushAsync();
       return NextResponse.json({ success: true, task: created }, { status: 201 });
     }
 
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
     if (!updated) {
       return NextResponse.json({ error: 'Task not found' }, { status: 404 });
     }
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

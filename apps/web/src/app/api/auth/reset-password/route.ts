@@ -18,10 +18,12 @@ export async function POST(request: Request) {
       );
     }
 
+    await db.hydrateFromPostgresAsync();
     const outcome = db.resetPasswordWithToken(parsed.data.token, parsed.data.newPassword);
     if (!outcome.success) {
       return NextResponse.json({ error: outcome.error }, { status: 400 });
     }
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

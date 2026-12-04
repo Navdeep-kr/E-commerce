@@ -29,6 +29,7 @@ export async function POST(request: Request) {
 
     // Persist real stock change in DB
     const updatedItem = db.adjustInventory(orgId, sku, quantityDelta, reason);
+    await db.flushAsync();
 
     // Record movement in append-only ledger structure
     const movement = {

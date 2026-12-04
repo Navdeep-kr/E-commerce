@@ -13,6 +13,7 @@ const createApiOrderSchema = z.object({
 });
 
 export async function GET(request: Request) {
+  await db.hydrateFromPostgresAsync();
   const auth = authenticatePublicApiKey(request, 'orders:read');
   if (!auth.authenticated) {
     return auth.response;
@@ -58,6 +59,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  await db.hydrateFromPostgresAsync();
   const auth = authenticatePublicApiKey(request, 'orders:write');
   if (!auth.authenticated) {
     return auth.response;
@@ -93,6 +95,7 @@ export async function POST(request: Request) {
       },
       tags: ['api-v1'],
     });
+    await db.flushAsync();
 
     return NextResponse.json(
       {

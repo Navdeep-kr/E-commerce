@@ -93,6 +93,7 @@ export async function POST(request: Request) {
     );
 
     db.recordStoreSync(orgId, store.id, 1);
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

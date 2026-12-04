@@ -96,6 +96,7 @@ export async function POST(request: Request) {
     if (resolution === 'exchange' && exchangeSku) {
       db.adjustInventory(targetOrg.id, exchangeSku, -primaryItem.quantity, 'exchange_reservation');
     }
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

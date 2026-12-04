@@ -62,6 +62,7 @@ export async function POST(request: Request) {
       role: parsed.data.role,
       invitedByEmail: auth.session.email,
     });
+    await db.flushAsync();
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
     const inviteUrl = `${appUrl}/invite?token=${rawToken}`;

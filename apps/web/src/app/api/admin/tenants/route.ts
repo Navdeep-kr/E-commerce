@@ -105,6 +105,7 @@ export async function POST(req: NextRequest) {
     } else {
       return NextResponse.json({ error: 'Missing required action parameters' }, { status: 400 });
     }
+    await db.flushAsync();
 
     const tenants = buildTenantSummaries();
     const metrics = superadminService.calculatePlatformMetrics(tenants);

@@ -59,6 +59,7 @@ export async function POST(request: Request) {
         timestampIso: new Date().toISOString(),
       });
     });
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

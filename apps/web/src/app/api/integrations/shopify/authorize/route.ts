@@ -1,21 +1,21 @@
 import { NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
-import { cookies } from 'next/headers';
 import { ShopifyAdapter } from '@storefront-ops/integrations';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const shopify = new ShopifyAdapter();
 
 export async function GET(request: Request) {
+  const auth = await requireApiSession('integrations', 'create');
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const session = auth.session;
+
   try {
     const { searchParams } = new URL(request.url);
     let shop = searchParams.get('shop')?.trim() || '';
     const demo = searchParams.get('demo') === 'true';
 
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const session = parseSessionToken(token);
-    const orgSlug = session?.organizationSlug || 'acme-commerce';
+    const orgSlug = session.organizationSlug;
 
     if (!shop) {
       return NextResponse.json({ error: 'Missing required "shop" parameter (e.g. your-store.myshopify.com)' }, { status: 400 });
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     const state = Buffer.from(
       JSON.stringify({
         orgSlug,
-        orgId: session?.organizationId || 'org-acme-prod',
+        orgId: session.organizationId,
         nonce: randomBytes(16).toString('hex'),
       })
     ).toString('base64url');

@@ -475,6 +475,30 @@ class PersistenceEngine {
   private dbFilePath: string;
   private lastLoadedMtime = 0;
 
+  private applySchemaEvolution(target: DatabaseState): DatabaseState {
+    if (
+      !target.products?.length ||
+      !target.inventory?.length ||
+      !target.customers?.length ||
+      target.marketingChannels === undefined
+    ) {
+      const seedDefaults = this.buildInitialSeed();
+      if (!target.products || target.products.length === 0) {
+        target.products = seedDefaults.products;
+      }
+      if (!target.inventory || target.inventory.length === 0) {
+        target.inventory = seedDefaults.inventory;
+      }
+      if (!target.customers || target.customers.length === 0) {
+        target.customers = seedDefaults.customers;
+      }
+      if (target.marketingChannels === undefined) {
+        target.marketingChannels = seedDefaults.marketingChannels;
+      }
+    }
+    return target;
+  }
+
   constructor() {
     // In serverless environments (Vercel Lambda / AWS Lambda), the deployment filesystem root is read-only (EROFS).
     // Use os.tmpdir() to guarantee a writable persistent store for the serverless container.
@@ -511,18 +535,7 @@ class PersistenceEngine {
         this.lastLoadedMtime = stat.mtimeMs;
 
         if (this.state && Array.isArray(this.state.organizations) && Array.isArray(this.state.users)) {
-          // Graceful schema evolution: populate seed items if products/inventory/customers are empty
-          const seedDefaults = this.buildInitialSeed();
-          if (!this.state.products || this.state.products.length === 0) {
-            this.state.products = seedDefaults.products;
-          }
-          if (!this.state.inventory || this.state.inventory.length === 0) {
-            this.state.inventory = seedDefaults.inventory;
-          }
-          if (!this.state.customers || this.state.customers.length === 0) {
-            this.state.customers = seedDefaults.customers;
-          }
-          return this.state;
+          return this.applySchemaEvolution(this.state);
         }
       } catch (err) {
         console.warn('⚠️ [PersistenceEngine] Failed to parse existing DB file, re-initializing seed:', err);
@@ -539,19 +552,25 @@ class PersistenceEngine {
     return this.state;
   }
 
+  private writeLocalFileSnapshot(): void {
+    if (!this.state) return;
+    const dataDir = path.dirname(this.dbFilePath);
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    const serialized = JSON.stringify(this.state, null, 2);
+    fs.writeFileSync(this.dbFilePath, serialized, 'utf8');
+    try {
+      this.lastLoadedMtime = fs.statSync(this.dbFilePath).mtimeMs;
+    } catch {}
+  }
+
   private save(): void {
     if (!this.state) return;
     try {
-      const dataDir = path.dirname(this.dbFilePath);
-      if (!fs.existsSync(dataDir)) {
-        fs.mkdirSync(dataDir, { recursive: true });
-      }
-      const serialized = JSON.stringify(this.state, null, 2);
-      fs.writeFileSync(this.dbFilePath, serialized, 'utf8');
-      try {
-        this.lastLoadedMtime = fs.statSync(this.dbFilePath).mtimeMs;
-      } catch {}
+      this.writeLocalFileSnapshot();
       if (this.isPostgresConfigured()) {
+        this.hasUnflushedPgChanges = true;
         void this.syncSnapshotToPostgresAsync();
       }
     } catch (err) {
@@ -3369,48 +3388,100 @@ class PersistenceEngine {
   // Live Supabase PostgreSQL Persistence & Snapshot Write-Through
   // -------------------------------------------------------------
   private pgSnapshotSynced = false;
+  private pgSnapshotUpdatedMs = 0;
+  private pendingPgSync: Promise<void> = Promise.resolve();
+  private hasUnflushedPgChanges = false;
+  private snapshotTableReady = false;
+
+  private async ensureSnapshotTableAsync(): Promise<void> {
+    if (this.snapshotTableReady) return;
+    await PostgresClient.query(`
+      CREATE TABLE IF NOT EXISTS storefront_state_snapshots (
+        id TEXT PRIMARY KEY,
+        state_json JSONB NOT NULL,
+        version BIGINT NOT NULL DEFAULT 1,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await PostgresClient.query(`
+      ALTER TABLE storefront_state_snapshots
+      ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 1
+    `).catch(() => {});
+    this.snapshotTableReady = true;
+  }
 
   public async syncSnapshotToPostgresAsync(): Promise<void> {
     if (!this.isPostgresConfigured() || !this.state) return;
-    try {
-      await PostgresClient.query(`
-        CREATE TABLE IF NOT EXISTS storefront_state_snapshots (
-          id TEXT PRIMARY KEY,
-          state_json JSONB NOT NULL,
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-      `);
-      await PostgresClient.query(
-        `INSERT INTO storefront_state_snapshots (id, state_json, updated_at)
-         VALUES ('primary', $1::jsonb, NOW())
-         ON CONFLICT (id) DO UPDATE SET state_json = EXCLUDED.state_json, updated_at = NOW()`,
-        [JSON.stringify(this.state)]
-      );
-      this.pgSnapshotSynced = true;
-    } catch (err) {
-      console.warn('⚠️ [PersistenceEngine] Async PostgreSQL snapshot sync skipped:', (err as Error).message);
+    const payloadJson = JSON.stringify(this.state);
+    this.pendingPgSync = this.pendingPgSync.then(async () => {
+      try {
+        await this.ensureSnapshotTableAsync();
+        const rows = await PostgresClient.query<{ ts_ms: number }>(
+          `INSERT INTO storefront_state_snapshots (id, state_json, version, updated_at)
+           VALUES ('primary', $1::jsonb, 1, NOW())
+           ON CONFLICT (id) DO UPDATE SET
+             state_json = EXCLUDED.state_json,
+             version = COALESCE(storefront_state_snapshots.version, 1) + 1,
+             updated_at = NOW()
+           RETURNING (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms`,
+          [payloadJson]
+        );
+        if (rows?.[0]?.ts_ms) {
+          this.pgSnapshotUpdatedMs = rows[0].ts_ms;
+        }
+        this.pgSnapshotSynced = true;
+        this.hasUnflushedPgChanges = false;
+      } catch (err) {
+        console.warn('⚠️ [PersistenceEngine] Async PostgreSQL snapshot sync skipped:', (err as Error).message);
+      }
+    });
+    return this.pendingPgSync;
+  }
+
+  public async flushAsync(): Promise<void> {
+    if (!this.isPostgresConfigured()) return;
+    if (this.hasUnflushedPgChanges) {
+      await this.syncSnapshotToPostgresAsync();
+    } else {
+      await this.pendingPgSync;
     }
   }
 
-  public async hydrateFromPostgresAsync(): Promise<boolean> {
+  public async hydrateFromPostgresAsync(forceRefresh = false): Promise<boolean> {
     if (!this.isPostgresConfigured()) return false;
-    if (this.pgSnapshotSynced) return true;
     try {
-      await PostgresClient.query(`
-        CREATE TABLE IF NOT EXISTS storefront_state_snapshots (
-          id TEXT PRIMARY KEY,
-          state_json JSONB NOT NULL,
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-      `);
-      const rows = await PostgresClient.query<{ state_json: DatabaseState }>(
-        `SELECT state_json FROM storefront_state_snapshots WHERE id = 'primary' LIMIT 1`
+      await this.pendingPgSync;
+      await this.ensureSnapshotTableAsync();
+
+      if (!forceRefresh && this.pgSnapshotSynced) {
+        const meta = await PostgresClient.query<{ ts_ms: number }>(
+          `SELECT (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms
+           FROM storefront_state_snapshots
+           WHERE id = 'primary'
+           LIMIT 1`
+        );
+        if (meta?.[0]?.ts_ms && meta[0].ts_ms <= this.pgSnapshotUpdatedMs) {
+          return true;
+        }
+      }
+
+      const rows = await PostgresClient.query<{ state_json: DatabaseState; ts_ms: number }>(
+        `SELECT state_json, (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms
+         FROM storefront_state_snapshots
+         WHERE id = 'primary'
+         LIMIT 1`
       );
       if (rows?.[0]?.state_json && Array.isArray(rows[0].state_json.organizations)) {
-        this.state = rows[0].state_json;
+        this.state = this.applySchemaEvolution(rows[0].state_json);
+        this.pgSnapshotUpdatedMs = rows[0].ts_ms || Date.now();
         this.pgSnapshotSynced = true;
+        this.hasUnflushedPgChanges = false;
+        try {
+          this.writeLocalFileSnapshot();
+        } catch {}
         return true;
       }
+
       this.ensureLoaded();
       await this.syncSnapshotToPostgresAsync();
       return true;

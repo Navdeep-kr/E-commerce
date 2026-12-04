@@ -71,6 +71,7 @@ export async function POST(request: Request) {
       if (!po) {
         return NextResponse.json({ error: 'Purchase order not found' }, { status: 404 });
       }
+      await db.flushAsync();
       return NextResponse.json({
         success: true,
         purchaseOrder: po,
@@ -113,6 +114,7 @@ export async function POST(request: Request) {
         unitCostMinor: l.unitCostMinor,
       })),
     });
+    await db.flushAsync();
 
     return NextResponse.json(
       {

@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     }
 
     const payload = JSON.parse(rawBody);
+    await db.hydrateFromPostgresAsync();
     const def = MarketplaceAdapter.getDefinition(platform);
     let createdOrder: any = null;
 
@@ -95,6 +96,8 @@ export async function POST(request: Request) {
         return { order, createdOrder };
       }
     );
+
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

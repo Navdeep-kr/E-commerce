@@ -37,6 +37,7 @@ export async function POST(request: Request) {
       costMinor: label.costMinor,
       actorName: auth.session.fullName,
     });
+    await db.flushAsync();
 
     // 3. Dispatch customer shipping confirmation email
     const customerEmail = updated?.order?.billing_address

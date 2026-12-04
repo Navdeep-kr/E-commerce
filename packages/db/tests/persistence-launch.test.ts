@@ -179,4 +179,44 @@ describe('Launch Hardening & Closed-Loop Persistence (Step 8)', () => {
     assert.ok(publicTrack);
     assert.equal(publicTrack.trackingNumber, '940011189956000001');
   });
+
+  it('persists multi-marketplace stores, marketing channels, attribution sync, and async flush cleanly', async () => {
+    const org = db.createOrganization({ name: `Channels DB Org ${uniqueSuffix}` });
+
+    const store = db.createStore({
+      organizationId: org.id,
+      platform: 'amazon',
+      name: 'Acme Amazon IN',
+      sellerId: `AMZ-${uniqueSuffix}`,
+      marketplaceRegion: 'Amazon.in (India)',
+    });
+    const syncedStore = db.recordStoreSync(org.id, store.id, 3);
+    assert.equal(syncedStore?.orders_synced_count, 3);
+
+    const ch = db.connectMarketingChannel(org.id, {
+      platform: 'whatsapp_business',
+      name: 'Acme WhatsApp CRM',
+      accountId: `WABA-${uniqueSuffix}`,
+      trackingMode: 'Meta Cloud API',
+      utmSource: 'whatsapp',
+      utmMedium: 'crm_broadcast',
+    });
+    assert.equal(db.getMarketingChannels(org.id).length, 1);
+
+    const syncRes = db.recordMarketingChannelSync(org.id, ch.id, {
+      adSpendMinor: 50000,
+      attributedRevenueMinor: 250000,
+      newCustomersCount: 18,
+      campaignName: 'WhatsApp Cart Recovery',
+      channelLabel: 'WhatsApp Business API (CRM)',
+    });
+    assert.ok(syncRes);
+    assert.equal(syncRes.channel.ad_spend_synced_minor, 50000);
+    assert.equal(db.getCampaigns(org.id).length, 1);
+
+    await db.flushAsync();
+
+    assert.equal(db.disconnectMarketingChannel(org.id, ch.id), true);
+    assert.equal(db.getMarketingChannels(org.id).length, 0);
+  });
 });

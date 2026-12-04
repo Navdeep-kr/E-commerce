@@ -71,6 +71,7 @@ export async function POST(request: Request) {
     }
 
     const created = db.createOutboundWebhook(auth.session.organizationId, parsed.data);
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

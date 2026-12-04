@@ -23,6 +23,8 @@ export async function POST(request: Request) {
 
     const { fullName, email, password, organizationName } = parsed.data;
 
+    await db.hydrateFromPostgresAsync();
+
     // Check if user already exists
     const existingUser = db.getUserByEmail(email);
     if (existingUser) {
@@ -60,6 +62,7 @@ export async function POST(request: Request) {
     };
 
     const token = encodeSessionToken(session);
+    await db.flushAsync();
 
     const response = NextResponse.json({
       success: true,

@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
       gracePeriodEnd: null,
       isReadOnly: false,
     });
+    await db.flushAsync();
 
     const updatedSub: TenantSubscription = {
       organizationId: rawUpdated.organizationId,

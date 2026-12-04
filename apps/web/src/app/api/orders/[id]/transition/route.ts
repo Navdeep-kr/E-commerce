@@ -51,6 +51,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (!updated) {
       return NextResponse.json({ error: 'Order not found in this organization' }, { status: 404 });
     }
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

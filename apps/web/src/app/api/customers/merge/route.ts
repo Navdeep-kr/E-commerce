@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { CustomerService, type CustomerProfile } from '@storefront-ops/core';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const mergeSchema = z.object({
   primaryId: z.string().min(1),
@@ -32,6 +33,9 @@ const mergeSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const auth = await requireApiSession('customers', 'edit');
+  if ('errorResponse' in auth) return auth.errorResponse;
+
   try {
     const body = await request.json();
     const parsed = mergeSchema.safeParse(body);

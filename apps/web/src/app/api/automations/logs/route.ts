@@ -49,6 +49,7 @@ export async function POST() {
     db.saveAutomationState(auth.session.organizationId, (auto) => {
       auto.logs.unshift(log);
     });
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

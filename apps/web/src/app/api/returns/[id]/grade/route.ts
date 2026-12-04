@@ -48,6 +48,7 @@ export async function POST(
     );
 
     const updatedRecord = db.gradeReturn(orgId, returnId, grade, targetBin);
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

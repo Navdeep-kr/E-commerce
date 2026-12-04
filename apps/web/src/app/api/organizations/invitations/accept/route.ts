@@ -11,6 +11,7 @@ const acceptSchema = z.object({
 });
 
 export async function GET(request: Request) {
+  await db.hydrateFromPostgresAsync();
   const { searchParams } = new URL(request.url);
   const token = searchParams.get('token') || '';
   const inv = db.getInvitationByToken(token);
@@ -40,11 +41,13 @@ export async function POST(request: Request) {
       );
     }
 
+    await db.hydrateFromPostgresAsync();
     const { user, invitation } = db.acceptInvitation(
       parsed.data.token,
       parsed.data.fullName,
       parsed.data.password
     );
+    await db.flushAsync();
 
     const session: UserSession = {
       userId: user.id,

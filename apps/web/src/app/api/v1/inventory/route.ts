@@ -10,6 +10,7 @@ const adjustSchema = z.object({
 });
 
 export async function GET(request: Request) {
+  await db.hydrateFromPostgresAsync();
   const auth = authenticatePublicApiKey(request, 'inventory:read');
   if (!auth.authenticated) {
     return auth.response;
@@ -43,6 +44,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  await db.hydrateFromPostgresAsync();
   const auth = authenticatePublicApiKey(request, 'inventory:write');
   if (!auth.authenticated) {
     return auth.response;
@@ -68,6 +70,7 @@ export async function POST(request: Request) {
     if (!updated) {
       return NextResponse.json({ error: `SKU "${parsed.data.sku}" not found.` }, { status: 404 });
     }
+    await db.flushAsync();
 
     return NextResponse.json(
       {

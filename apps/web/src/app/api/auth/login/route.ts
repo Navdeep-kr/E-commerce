@@ -21,6 +21,8 @@ export async function POST(request: Request) {
 
     const { email, password, role } = parsed.data;
 
+    await db.hydrateFromPostgresAsync();
+
     // Rate limiter check
     const lockCheck = RateLimiter.isLocked(email);
     if (lockCheck.locked) {

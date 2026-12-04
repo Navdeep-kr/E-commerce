@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { z } from 'zod';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const checkoutSchema = z.object({
   planId: z.enum(['starter', 'growth', 'scale']),
@@ -15,14 +14,11 @@ const PLAN_PRICES = {
 };
 
 export async function POST(request: Request) {
-  try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const session = parseSessionToken(token);
+  const auth = await requireApiSession('settings', 'edit');
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const session = auth.session;
 
-    if (!session) {
-      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-    }
+  try {
 
     const body = await request.json();
     const parsed = checkoutSchema.safeParse(body);

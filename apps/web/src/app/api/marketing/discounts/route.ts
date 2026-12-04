@@ -50,6 +50,7 @@ export async function POST(request: Request) {
       maxUses: parsed.data.maxUsageTotal ?? 500,
       expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     });
+    await db.flushAsync();
 
     return NextResponse.json(
       {

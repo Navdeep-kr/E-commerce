@@ -66,6 +66,7 @@ export async function POST(req: NextRequest) {
           customsDutiesMinor: 0,
           lines: targetLines,
         });
+        await db.flushAsync();
 
         return NextResponse.json({
           success: true,
@@ -84,6 +85,7 @@ export async function POST(req: NextRequest) {
           priority: 'high',
           team: 'Purchasing',
         });
+        await db.flushAsync();
         return NextResponse.json({
           success: true,
           message: `Created high-priority Purchasing task "${task.title}" on the Kanban board.`,
@@ -106,6 +108,9 @@ export async function POST(req: NextRequest) {
             });
             heldCount++;
           }
+        }
+        if (heldCount > 0) {
+          await db.flushAsync();
         }
         return NextResponse.json({
           success: true,

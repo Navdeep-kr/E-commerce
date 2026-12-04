@@ -15,11 +15,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Please enter a valid work email.' }, { status: 400 });
     }
 
+    await db.hydrateFromPostgresAsync();
     const result = db.createPasswordResetToken(parsed.data.email);
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
     let devResetUrl: string | undefined;
 
     if (result) {
+      await db.flushAsync();
       const resetUrl = `${appUrl}/reset-password?token=${result.rawToken}`;
       if (process.env.NODE_ENV !== 'production') {
         devResetUrl = resetUrl;

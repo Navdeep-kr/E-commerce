@@ -56,6 +56,7 @@ export async function PATCH(request: Request) {
     if (!updated) {
       return NextResponse.json({ error: 'Organization not found' }, { status: 404 });
     }
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,
@@ -76,10 +77,12 @@ export async function POST(request: Request) {
     const body = await request.json();
     if (body.action === 'load_sample_data') {
       db.seedSampleWorkspace(auth.session.organizationId);
+      await db.flushAsync();
       return NextResponse.json({ success: true, message: 'Sample store catalog, inventory, and orders loaded.' });
     }
     if (body.action === 'clear_sample_data') {
       db.clearWorkspaceOperationalData(auth.session.organizationId);
+      await db.flushAsync();
       return NextResponse.json({ success: true, message: 'Workspace reset to clean empty state.' });
     }
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 });

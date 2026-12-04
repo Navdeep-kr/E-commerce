@@ -43,6 +43,7 @@ export async function POST(request: Request) {
           reorder_point: 15,
         });
       }
+      await db.flushAsync();
     }
 
     return NextResponse.json({

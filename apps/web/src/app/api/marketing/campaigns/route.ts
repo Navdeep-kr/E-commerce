@@ -89,6 +89,7 @@ export async function POST(request: Request) {
       attributedRevenueMinor: parsed.data.attributedRevenueMinor,
       newCustomersCount: parsed.data.newCustomersCount,
     });
+    await db.flushAsync();
 
     return NextResponse.json(
       {

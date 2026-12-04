@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { PrivacyComplianceService, type MutablePrivacyDatasets } from '@storefront-ops/core';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const privacyService = new PrivacyComplianceService();
 
@@ -53,6 +54,9 @@ const sampleDataset: MutablePrivacyDatasets = {
 };
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiSession('settings', 'export');
+  if ('errorResponse' in auth) return auth.errorResponse;
+
   try {
     const json = await req.json();
     const parsed = exportSchema.safeParse(json);
@@ -64,7 +68,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { customerId, organizationId } = parsed.data;
+    const { customerId } = parsed.data;
+    const organizationId = auth.session.organizationId;
 
     const exportPackage = privacyService.generateCustomerDataExport(
       organizationId,

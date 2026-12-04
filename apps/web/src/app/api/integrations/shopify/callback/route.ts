@@ -71,14 +71,18 @@ export async function GET(request: Request) {
     }
 
     // Persist store integration in database
+    await db.hydrateFromPostgresAsync();
+    const resolvedOrg = db.getOrganizationById(orgId) || db.getOrganizationBySlug(orgSlug);
+    const targetOrgId = resolvedOrg?.id || orgId;
     const storeName = shop.replace('.myshopify.com', '').replace(/[-_]/g, ' ').toUpperCase();
     db.createStore({
-      organizationId: orgId,
+      organizationId: targetOrgId,
       platform: 'shopify',
       name: `${storeName} (Live Store)`,
       shopDomain: shop,
       apiKey: accessToken,
     });
+    await db.flushAsync();
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
     const redirectUrl = new URL(`/${orgSlug}/integrations`, appUrl);

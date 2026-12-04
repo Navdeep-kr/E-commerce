@@ -1,23 +1,17 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@storefront-ops/db';
-import { cookies } from 'next/headers';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const disconnectSchema = z.object({
   storeId: z.string().min(1, 'Store ID is required'),
 });
 
 export async function POST(request: Request) {
+  const auth = await requireApiSession('integrations', 'delete');
+  if ('errorResponse' in auth) return auth.errorResponse;
+
   try {
-    const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-    const session = parseSessionToken(sessionCookie);
-
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized: Session missing' }, { status: 401 });
-    }
-
     const body = await request.json();
     const parsed = disconnectSchema.safeParse(body);
     if (!parsed.success) {
@@ -25,11 +19,12 @@ export async function POST(request: Request) {
     }
 
     const { storeId } = parsed.data;
-    const removed = db.deleteStore(storeId, session.organizationId);
+    const removed = db.deleteStore(storeId, auth.session.organizationId);
 
     if (!removed) {
       return NextResponse.json({ error: 'Store not found or unauthorized' }, { status: 404 });
     }
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

@@ -53,6 +53,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Invalid location payload' }, { status: 400 });
       }
       const location = db.createLocation(orgId, parsed.data);
+      await db.flushAsync();
       return NextResponse.json({ success: true, location }, { status: 201 });
     }
 
@@ -62,6 +63,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Invalid bundle payload' }, { status: 400 });
       }
       const bundle = db.createBundle(orgId, parsed.data);
+      await db.flushAsync();
       return NextResponse.json({ success: true, bundle }, { status: 201 });
     }
 

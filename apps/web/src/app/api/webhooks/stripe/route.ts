@@ -24,6 +24,7 @@ export async function POST(request: Request) {
     }
 
     const event = JSON.parse(rawBody);
+    await db.hydrateFromPostgresAsync();
     const eventType = event.type || 'payment.succeeded';
     const obj = event.data?.object || event;
 
@@ -88,6 +89,8 @@ export async function POST(request: Request) {
       },
       (p) => ({})
     );
+
+    await db.flushAsync();
 
     return NextResponse.json({
       success: true,

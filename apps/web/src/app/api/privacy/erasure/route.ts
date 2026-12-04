@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { PrivacyComplianceService, type MutablePrivacyDatasets } from '@storefront-ops/core';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const privacyService = new PrivacyComplianceService();
 
@@ -63,6 +64,9 @@ let livePrivacyDataset: MutablePrivacyDatasets = {
 };
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiSession('settings', 'edit');
+  if ('errorResponse' in auth) return auth.errorResponse;
+
   try {
     const json = await req.json();
     const parsed = erasureSchema.safeParse(json);
@@ -74,7 +78,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { customerId, organizationId, reason } = parsed.data;
+    const { customerId, reason } = parsed.data;
+    const organizationId = auth.session.organizationId;
 
     const result = privacyService.executeErasureRequest(
       organizationId,

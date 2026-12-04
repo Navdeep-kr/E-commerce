@@ -10,7 +10,8 @@
     "./seed": "./src/seed-generator.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "migrate": "node ./scripts/migrate.js"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",

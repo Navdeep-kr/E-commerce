@@ -76,6 +76,7 @@ export async function POST(request: Request) {
           ],
         });
       }
+      await db.flushAsync();
 
       return NextResponse.json({ success: true, ticket: updatedTicket });
     }

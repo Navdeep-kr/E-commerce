@@ -34,6 +34,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid supplier payload', details: parsed.error.format() }, { status: 400 });
     }
     const supplier = db.createSupplier(auth.session.organizationId, parsed.data);
+    await db.flushAsync();
     return NextResponse.json({ success: true, supplier }, { status: 201 });
   } catch (error) {
     console.error('Create supplier error:', error);

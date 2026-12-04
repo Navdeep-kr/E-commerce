@@ -46,6 +46,7 @@ export async function POST(request: Request) {
       environment: parsed.data.environment,
       scopes: parsed.data.scopes,
     });
+    await db.flushAsync();
 
     return NextResponse.json(
       {
@@ -83,6 +84,7 @@ export async function DELETE(request: Request) {
   if (!revoked) {
     return NextResponse.json({ error: 'API key not found' }, { status: 404 });
   }
+  await db.flushAsync();
 
   return NextResponse.json({ success: true });
 }

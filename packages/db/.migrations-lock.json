@@ -3,5 +3,7 @@
   "00002_catalog_and_inventory",
   "00003_orders_and_fulfillment",
   "00004_returns_purchasing_support_tasks",
-  "00005_rls_policies_and_functions"
+  "00005_rls_policies_and_functions",
+  "00006_performance_indexes",
+  "00007_launch_and_channels"
 ]

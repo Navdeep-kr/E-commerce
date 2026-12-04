@@ -1,27 +1,20 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { SESSION_COOKIE_NAME, parseSessionToken, encodeSessionToken } from '@/lib/auth/session';
+import { db } from '@storefront-ops/db';
+import { SESSION_COOKIE_NAME, encodeSessionToken, isPlatformAdminEmail } from '@/lib/auth/session';
+import { requireApiSession } from '@/lib/auth/session-server';
 
 const switchSchema = z.object({
-  targetOrgSlug: z.string(),
+  targetOrgSlug: z.string().min(1),
   targetOrgName: z.string().optional(),
 });
 
 export async function POST(request: Request) {
+  const auth = await requireApiSession();
+  if ('errorResponse' in auth) return auth.errorResponse;
+  const session = auth.session;
+
   try {
-    const cookieHeader = request.headers.get('cookie') || '';
-    const cookies = Object.fromEntries(
-      cookieHeader.split('; ').map((c) => {
-        const [k, ...v] = c.split('=');
-        return [k, v.join('=')];
-      })
-    );
-    const session = parseSessionToken(cookies[SESSION_COOKIE_NAME]);
-
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const body = await request.json();
     const parsed = switchSchema.safeParse(body);
     if (!parsed.success) {
@@ -29,17 +22,34 @@ export async function POST(request: Request) {
     }
 
     const { targetOrgSlug, targetOrgName } = parsed.data;
+    const targetOrg = db.getOrganizationBySlug(targetOrgSlug);
+
+    if (process.env.NODE_ENV === 'production') {
+      if (!targetOrg) {
+        return NextResponse.json({ error: 'Target workspace not found' }, { status: 404 });
+      }
+      const isMember = db
+        .getUsersByOrganization(targetOrg.id)
+        .some((u) => u.email.toLowerCase() === session.email.toLowerCase());
+      if (!isMember && !isPlatformAdminEmail(session.email)) {
+        return NextResponse.json(
+          { error: 'Forbidden: You do not belong to the target organization' },
+          { status: 403 }
+        );
+      }
+    }
 
     const updatedSession = {
       ...session,
-      organizationSlug: targetOrgSlug,
-      organizationName: targetOrgName || targetOrgSlug,
+      organizationId: targetOrg?.id || session.organizationId,
+      organizationSlug: targetOrg?.slug || targetOrgSlug,
+      organizationName: targetOrg?.name || targetOrgName || targetOrgSlug,
     };
 
     const token = encodeSessionToken(updatedSession);
     const response = NextResponse.json({
       success: true,
-      redirectUrl: `/${targetOrgSlug}/today`,
+      redirectUrl: `/${updatedSession.organizationSlug}/today`,
     });
 
     response.cookies.set(SESSION_COOKIE_NAME, token, {
