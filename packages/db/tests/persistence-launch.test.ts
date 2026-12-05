@@ -219,4 +219,69 @@ describe('Launch Hardening & Closed-Loop Persistence (Step 8)', () => {
     assert.equal(db.disconnectMarketingChannel(org.id, ch.id), true);
     assert.equal(db.getMarketingChannels(org.id).length, 0);
   });
+
+  it('broadcasts buffered stock updates across channels on orders, adjustments, and outage recovery', () => {
+    const org = db.createOrganization({ name: `StockSync Org ${uniqueSuffix}` });
+    const sku = `KURTA-${uniqueSuffix}`.toUpperCase();
+
+    db.createProduct(org.id, {
+      title: 'Cotton Kurta',
+      sku,
+      price_minor: 149900,
+      cost_minor: 50000,
+      on_hand: 20,
+      committed: 0,
+      available: 20,
+    });
+
+    const amz = db.createStore({
+      organizationId: org.id,
+      platform: 'amazon',
+      name: 'Amazon IN Store',
+      sellerId: `AMZ-${uniqueSuffix}`,
+    });
+    const fk = db.createStore({
+      organizationId: org.id,
+      platform: 'flipkart',
+      name: 'Flipkart Hub',
+      sellerId: `FK-${uniqueSuffix}`,
+    });
+    db.updateStoreSyncSettings(org.id, fk.id, { stockSyncEnabled: true, safetyBuffer: 2 });
+
+    // Order placed on Amazon -> commits 3 units (avail 20 -> 17), broadcasts 17 to Amazon and 15 (17 - 2) to Flipkart
+    const order = db.createOrder(org.id, {
+      order_number: `AMZ-${uniqueSuffix}`,
+      total_minor: 449700,
+      subtotal_minor: 449700,
+      status: 'paid',
+      payment_status: 'paid',
+      fulfillment_status: 'unfulfilled',
+    });
+    db.commitOrderInventoryAndLedger(
+      org.id,
+      order,
+      [{ id: 'l1', sku, title: 'Cotton Kurta', quantity: 3, fulfilledQuantity: 0, returnedQuantity: 0, unitPriceMinor: 149900, totalPriceMinor: 449700 }],
+      'Amazon IN'
+    );
+
+    const afterOrderEvents = db.getStockSyncEvents(org.id, 10);
+    assert.equal(afterOrderEvents.length, 2);
+    assert.equal(afterOrderEvents.find((e) => e.store_id === amz.id)?.pushed_quantity, 17);
+    assert.equal(afterOrderEvents.find((e) => e.store_id === fk.id)?.pushed_quantity, 15);
+    assert.ok(afterOrderEvents.every((e) => e.status === 'synced'));
+
+    // Simulate outage -> warehouse adjustment queues retry instead of immediate sync
+    db.setChannelStockOutage(org.id, true);
+    db.adjustInventory(org.id, sku, 5, 'found'); // avail 17 -> 22
+    const duringOutage = db.getStockSyncEvents(org.id, 2);
+    assert.equal(duringOutage.filter((e) => e.status === 'queued_retry').length, 2);
+
+    // Restore outage -> automatically flushes queued pushes
+    const restored = db.setChannelStockOutage(org.id, false);
+    assert.equal(restored.flushedCount, 2);
+    assert.equal(
+      db.getStockSyncEvents(org.id, 10).filter((e) => e.status === 'queued_retry').length,
+      0
+    );
+  });
 });

@@ -5,5 +5,6 @@
   "00004_returns_purchasing_support_tasks",
   "00005_rls_policies_and_functions",
   "00006_performance_indexes",
-  "00007_launch_and_channels"
+  "00007_launch_and_channels",
+  "00008_stock_sync_outbox"
 ]

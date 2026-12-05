@@ -24,6 +24,8 @@ export async function GET() {
       customStore: true,
       shopDomain: s.shop_domain,
       storeUrl: s.store_url,
+      stockSyncEnabled: s.stock_sync_enabled !== false,
+      safetyBuffer: s.safety_buffer || 0,
       metrics: {
         ordersIngested: s.orders_synced_count || 0,
         syncErrorsCount: 0,

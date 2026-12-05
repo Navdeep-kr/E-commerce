@@ -77,9 +77,29 @@ export interface StoreIntegration {
   marketplace_region?: string;
   api_key?: string;
   orders_synced_count?: number;
+  stock_sync_enabled?: boolean;
+  safety_buffer?: number;
   status: 'connected' | 'disconnected' | 'error';
   created_at: string;
   last_sync_at: string;
+}
+
+export interface StoredStockSyncEvent {
+  id: string;
+  organization_id: string;
+  store_id: string;
+  store_name: string;
+  platform: StorePlatform;
+  protocol: string;
+  sku: string;
+  warehouse_available: number;
+  safety_buffer: number;
+  pushed_quantity: number;
+  trigger_source: string;
+  status: 'synced' | 'queued_retry';
+  attempt_count: number;
+  created_at: string;
+  synced_at?: string;
 }
 
 export type SubscriptionPlanId = 'starter' | 'growth' | 'scale';
@@ -463,6 +483,8 @@ export interface DatabaseState {
   tasks: Task[];
   tickets: Ticket[];
   stores?: StoreIntegration[];
+  stockSyncEvents?: StoredStockSyncEvent[];
+  stockSyncOutageOrgs?: Record<string, boolean>;
   subscriptions?: Record<string, TenantSubscription>;
   apiKeys?: StoredApiKey[];
   invitations?: StoredInvitation[];
@@ -2084,6 +2106,8 @@ class PersistenceEngine {
       marketplace_region: data.marketplaceRegion,
       api_key: data.apiKey,
       orders_synced_count: 0,
+      stock_sync_enabled: !['stripe', 'carrier'].includes(data.platform),
+      safety_buffer: 0,
       status: 'connected',
       created_at: nowIso,
       last_sync_at: 'Just now',
@@ -2114,6 +2138,193 @@ class PersistenceEngine {
       return true;
     }
     return false;
+  }
+
+  private getStockProtocolLabel(platform: StorePlatform): string {
+    const map: Record<StorePlatform, string> = {
+      amazon: 'SP-API Feeds Inventory v2',
+      flipkart: 'Flipkart Seller Hub Listings v3',
+      meesho: 'Meesho Supplier Stock Sync',
+      myntra: 'Myntra PPMP Inventory API',
+      ajio: 'AJIO Seller Inventory API',
+      nykaa: 'Nykaa Merchant Stock Feed',
+      ebay: 'eBay Inventory API (bulkUpdate)',
+      etsy: 'Etsy Open API v3 Listings',
+      walmart: 'Walmart Marketplace Inventory v3',
+      tiktok_shop: 'TikTok Shop Stock Sync API',
+      shopify: 'Shopify InventoryLevel GraphQL',
+      woocommerce: 'WooCommerce REST Products Batch',
+      stripe: 'Payment Gateway',
+      carrier: 'Shipping Aggregator',
+    };
+    return map[platform] || 'Channel Inventory Push';
+  }
+
+  private enqueueStockBroadcast(
+    state: DatabaseState,
+    organizationId: string,
+    updates: Array<{ sku: string; available: number }>,
+    triggerSource: string,
+    onlyStoreId?: string
+  ): StoredStockSyncEvent[] {
+    if (!updates.length || !state.stores?.length) return [];
+
+    const targets = state.stores.filter(
+      (s) =>
+        s.organization_id === organizationId &&
+        s.status === 'connected' &&
+        s.stock_sync_enabled !== false &&
+        !['stripe', 'carrier'].includes(s.platform) &&
+        (!onlyStoreId || s.id === onlyStoreId)
+    );
+    if (targets.length === 0) return [];
+
+    if (!state.stockSyncEvents) state.stockSyncEvents = [];
+    const outageActive = Boolean(state.stockSyncOutageOrgs?.[organizationId]);
+    const nowIso = new Date().toISOString();
+
+    const deduped = new Map<string, number>();
+    for (const u of updates) {
+      deduped.set(u.sku, Math.max(0, Math.floor(u.available)));
+    }
+
+    const created: StoredStockSyncEvent[] = [];
+    for (const [sku, avail] of deduped.entries()) {
+      for (const store of targets) {
+        const buffer = Math.max(0, Math.floor(store.safety_buffer || 0));
+        const pushed = Math.max(0, avail - buffer);
+        const ev: StoredStockSyncEvent = {
+          id: `stk-${randomBytes(5).toString('hex')}`,
+          organization_id: organizationId,
+          store_id: store.id,
+          store_name: store.name,
+          platform: store.platform,
+          protocol: this.getStockProtocolLabel(store.platform),
+          sku,
+          warehouse_available: avail,
+          safety_buffer: buffer,
+          pushed_quantity: pushed,
+          trigger_source: triggerSource,
+          status: outageActive ? 'queued_retry' : 'synced',
+          attempt_count: 1,
+          created_at: nowIso,
+          ...(outageActive ? {} : { synced_at: nowIso }),
+        };
+        created.push(ev);
+        if (!outageActive) {
+          store.last_sync_at = 'Just now';
+        }
+      }
+    }
+
+    if (created.length > 0) {
+      state.stockSyncEvents = [...created, ...state.stockSyncEvents].slice(0, 600);
+    }
+    return created;
+  }
+
+  public getStockSyncEvents(organizationId: string, limit = 100): StoredStockSyncEvent[] {
+    const state = this.ensureLoaded();
+    if (!state.stockSyncEvents) state.stockSyncEvents = [];
+    return state.stockSyncEvents
+      .filter((e) => e.organization_id === organizationId)
+      .slice(0, limit);
+  }
+
+  public updateStoreSyncSettings(
+    organizationId: string,
+    storeId: string,
+    settings: { stockSyncEnabled?: boolean; safetyBuffer?: number }
+  ): StoreIntegration | null {
+    const state = this.ensureLoaded();
+    if (!state.stores) return null;
+    const store = state.stores.find((s) => s.id === storeId && s.organization_id === organizationId);
+    if (!store) return null;
+    if (settings.stockSyncEnabled !== undefined) {
+      store.stock_sync_enabled = settings.stockSyncEnabled;
+    }
+    if (settings.safetyBuffer !== undefined) {
+      store.safety_buffer = Math.max(0, Math.floor(settings.safetyBuffer));
+    }
+    this.save();
+    return store;
+  }
+
+  public broadcastAllSkusToChannels(
+    organizationId: string,
+    storeId?: string
+  ): StoredStockSyncEvent[] {
+    const state = this.ensureLoaded();
+    const orgInventory = state.inventory.filter((i) => i.organization_id === organizationId);
+    const created = this.enqueueStockBroadcast(
+      state,
+      organizationId,
+      orgInventory.map((i) => ({ sku: i.sku, available: i.available })),
+      'Manual Full Catalog Sync',
+      storeId
+    );
+    if (created.length > 0) {
+      this.save();
+    }
+    return created;
+  }
+
+  public retryStockSyncEvents(
+    organizationId: string,
+    eventId?: string
+  ): { flushedCount: number; remainingQueued: number } {
+    const state = this.ensureLoaded();
+    if (!state.stockSyncEvents) state.stockSyncEvents = [];
+    const outageActive = Boolean(state.stockSyncOutageOrgs?.[organizationId]);
+    if (outageActive) {
+      const remainingQueued = state.stockSyncEvents.filter(
+        (e) => e.organization_id === organizationId && e.status === 'queued_retry'
+      ).length;
+      return { flushedCount: 0, remainingQueued };
+    }
+
+    const nowIso = new Date().toISOString();
+    let flushedCount = 0;
+    for (const ev of state.stockSyncEvents) {
+      if (
+        ev.organization_id === organizationId &&
+        ev.status === 'queued_retry' &&
+        (!eventId || ev.id === eventId)
+      ) {
+        ev.status = 'synced';
+        ev.attempt_count += 1;
+        ev.synced_at = nowIso;
+        flushedCount += 1;
+      }
+    }
+    if (flushedCount > 0) {
+      this.save();
+    }
+    const remainingQueued = state.stockSyncEvents.filter(
+      (e) => e.organization_id === organizationId && e.status === 'queued_retry'
+    ).length;
+    return { flushedCount, remainingQueued };
+  }
+
+  public getChannelStockOutage(organizationId: string): boolean {
+    const state = this.ensureLoaded();
+    return Boolean(state.stockSyncOutageOrgs?.[organizationId]);
+  }
+
+  public setChannelStockOutage(
+    organizationId: string,
+    active: boolean
+  ): { outageActive: boolean; flushedCount: number } {
+    const state = this.ensureLoaded();
+    if (!state.stockSyncOutageOrgs) state.stockSyncOutageOrgs = {};
+    state.stockSyncOutageOrgs[organizationId] = active;
+    let flushedCount = 0;
+    if (!active) {
+      const res = this.retryStockSyncEvents(organizationId);
+      flushedCount = res.flushedCount;
+    }
+    this.save();
+    return { outageActive: active, flushedCount };
   }
 
   // -------------------------------------------------------------
@@ -2236,8 +2447,9 @@ class PersistenceEngine {
     reason: string
   ): StoredInventoryItem | null {
     const state = this.ensureLoaded();
+    const cleanSku = sku.toUpperCase().trim();
     const item = state.inventory.find(
-      (i) => i.organization_id === organizationId && i.sku === sku
+      (i) => i.organization_id === organizationId && i.sku.toUpperCase() === cleanSku
     );
     if (!item) return null;
 
@@ -2252,13 +2464,20 @@ class PersistenceEngine {
 
     // Also update product on_hand & available
     const prod = state.products.find(
-      (p) => p.organization_id === organizationId && p.sku === sku
+      (p) => p.organization_id === organizationId && p.sku.toUpperCase() === cleanSku
     );
     if (prod) {
       prod.on_hand = item.on_hand;
       prod.available = item.available;
       prod.updated_at = item.updated_at;
     }
+
+    this.enqueueStockBroadcast(
+      state,
+      organizationId,
+      [{ sku: item.sku, available: item.available }],
+      `Inventory ${reason}`
+    );
 
     this.save();
     return item;
@@ -2483,6 +2702,7 @@ class PersistenceEngine {
     if (!state.ledgerTransactions) state.ledgerTransactions = [];
 
     let totalCogs = 0;
+    const broadcastTargets: Array<{ sku: string; available: number }> = [];
     for (const line of lines) {
       // Expand bundle if SKU matches a configured bundle
       const bundle = (state.bundles || []).find(
@@ -2493,17 +2713,19 @@ class PersistenceEngine {
         : [{ sku: line.sku, qty: line.quantity }];
 
       for (const target of skuTargets) {
+        const targetSkuUpper = target.sku.toUpperCase().trim();
         const inv = state.inventory.find(
-          (i) => i.organization_id === organizationId && i.sku === target.sku
+          (i) => i.organization_id === organizationId && i.sku.toUpperCase() === targetSkuUpper
         );
         if (inv) {
           inv.committed += target.qty;
           inv.available = Math.max(0, inv.on_hand - inv.committed);
           inv.status = inv.available === 0 ? 'out' : inv.available < inv.reorder_point ? 'low' : 'ok';
           inv.updated_at = new Date().toISOString();
+          broadcastTargets.push({ sku: inv.sku, available: inv.available });
         }
         const prod = state.products.find(
-          (p) => p.organization_id === organizationId && p.sku === target.sku
+          (p) => p.organization_id === organizationId && p.sku.toUpperCase() === targetSkuUpper
         );
         if (prod) {
           prod.committed += target.qty;
@@ -2512,6 +2734,13 @@ class PersistenceEngine {
         }
       }
     }
+
+    this.enqueueStockBroadcast(
+      state,
+      organizationId,
+      broadcastTargets,
+      `${channel} (${order.order_number})`
+    );
 
     const paymentFee = paymentTerms === 'due_on_receipt' ? Math.round(order.total_minor * 0.029) + 30 : 0;
 
@@ -2951,6 +3180,7 @@ class PersistenceEngine {
 
     if (!state.inventoryMovements) state.inventoryMovements = [];
     const nowIso = new Date().toISOString();
+    const receivedUpdates: Array<{ sku: string; available: number }> = [];
 
     for (const rLine of receivedLines) {
       const poLine = po.lines.find((l) => l.sku === rLine.sku);
@@ -2966,6 +3196,7 @@ class PersistenceEngine {
           inv.available = Math.max(0, inv.on_hand - inv.committed);
           inv.status = inv.available === 0 ? 'out' : inv.available < inv.reorder_point ? 'low' : 'ok';
           inv.updated_at = nowIso;
+          receivedUpdates.push({ sku: inv.sku, available: inv.available });
         }
         const prod = state.products.find((p) => p.organization_id === organizationId && p.sku === rLine.sku);
         if (prod) {
@@ -2989,6 +3220,7 @@ class PersistenceEngine {
 
     const allReceived = po.lines.every((l) => l.quantityReceived >= l.quantityOrdered);
     po.status = allReceived ? 'received' : 'partially_received';
+    this.enqueueStockBroadcast(state, organizationId, receivedUpdates, `PO ${po.poNumber} Receipt`);
     this.save();
     return po;
   }

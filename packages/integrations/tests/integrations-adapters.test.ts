@@ -8,6 +8,7 @@ import {
   StripeAdapter,
   MarketplaceAdapter,
   MARKETPLACE_CATALOG,
+  StockBroadcastEngine,
   type WebhookEventPayload,
 } from '../src/index.ts';
 
@@ -263,6 +264,31 @@ describe('Step 14: Integrations Layer & Webhook Resiliency', () => {
 
       assert.equal(msh.orderNumber, 'MSH-881203');
       assert.equal(msh.totalAmountMinor, 49900);
+    });
+  });
+
+  describe('Omnichannel Stock Broadcast Engine', () => {
+    test('applies safety buffer clamping and excludes payment/carrier or disabled channels', () => {
+      assert.equal(StockBroadcastEngine.computeBufferedQuantity(12, 2), 10);
+      assert.equal(StockBroadcastEngine.computeBufferedQuantity(2, 5), 0);
+
+      const jobs = StockBroadcastEngine.planBroadcastJobs(
+        [
+          { sku: 'HOODIE-BLK-M', available: 15 },
+          { sku: 'HOODIE-BLK-M', available: 12 }, // deduped to latest count
+        ],
+        [
+          { storeId: 's-amz', storeName: 'Amazon IN', platform: 'amazon', status: 'connected', safetyBuffer: 2 },
+          { storeId: 's-fk', storeName: 'Flipkart', platform: 'flipkart', status: 'connected', safetyBuffer: 0 },
+          { storeId: 's-msh', storeName: 'Meesho', platform: 'meesho', status: 'connected', stockSyncEnabled: false },
+          { storeId: 's-str', storeName: 'Stripe', platform: 'stripe', status: 'connected' },
+        ],
+        'Amazon IN (#AMZ-101)'
+      );
+
+      assert.equal(jobs.length, 2);
+      assert.equal(jobs.find((j) => j.platform === 'amazon')?.pushedQuantity, 10);
+      assert.equal(jobs.find((j) => j.platform === 'flipkart')?.pushedQuantity, 12);
     });
   });
 });

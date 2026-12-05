@@ -19,6 +19,7 @@ import {
   Globe,
   Search,
   Store,
+  Layers,
 } from 'lucide-react';
 import { KPICard as KpiCard } from '@/components/ui/kpi-card';
 import {
@@ -32,12 +33,20 @@ function IntegrationsContent() {
   const searchParams = useSearchParams();
   const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
 
-  const [activeTab, setActiveTab] = useState<'directory' | 'connections' | 'dlq' | 'simulation'>('directory');
+  const [activeTab, setActiveTab] = useState<'directory' | 'connections' | 'stock_sync' | 'dlq' | 'simulation'>('directory');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [directorySearch, setDirectorySearch] = useState('');
   const [integrations, setIntegrations] = useState<any[]>([]);
   const [catalog, setCatalog] = useState<MarketplaceDefinition[]>(MARKETPLACE_CATALOG);
   const [dlqItems, setDlqItems] = useState<any[]>([]);
+  const [stockSyncEvents, setStockSyncEvents] = useState<any[]>([]);
+  const [stockSyncSummary, setStockSyncSummary] = useState<{
+    totalSynced: number;
+    queuedRetryCount: number;
+    protectedChannelsCount: number;
+    lastBroadcastAt: string | null;
+  }>({ totalSynced: 0, queuedRetryCount: 0, protectedChannelsCount: 0, lastBroadcastAt: null });
+  const [isBroadcastingStock, setIsBroadcastingStock] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
 
@@ -56,7 +65,6 @@ function IntegrationsContent() {
 
   // Outage simulation state
   const [isSimulatedOutage, setIsSimulatedOutage] = useState(false);
-  const [bufferedUpdatesCount, setBufferedUpdatesCount] = useState(0);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -65,12 +73,100 @@ function IntegrationsContent() {
 
   const fetchStatus = async () => {
     try {
-      const res = await fetch('/api/integrations/status');
-      const data = await res.json();
+      const [statusRes, stockRes] = await Promise.all([
+        fetch('/api/integrations/status'),
+        fetch('/api/integrations/stock-sync'),
+      ]);
+      const data = await statusRes.json();
       if (data.integrations) setIntegrations(data.integrations);
       if (data.availableCatalog) setCatalog(data.availableCatalog);
       if (data.deadLetterQueue) setDlqItems(data.deadLetterQueue);
+
+      const stockData = await stockRes.json();
+      if (stockData.events) setStockSyncEvents(stockData.events);
+      if (stockData.summary) setStockSyncSummary(stockData.summary);
+      if (typeof stockData.outageActive === 'boolean') {
+        setIsSimulatedOutage(stockData.outageActive);
+      }
     } catch {}
+  };
+
+  const handleBroadcastStockAll = async (storeId?: string) => {
+    setIsBroadcastingStock(true);
+    try {
+      const res = await fetch('/api/integrations/stock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'broadcast_all', storeId }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(data.message);
+        await fetchStatus();
+      } else {
+        showToast(data.error || 'Failed to broadcast stock.');
+      }
+    } catch {
+      showToast('Network error broadcasting stock.');
+    } finally {
+      setIsBroadcastingStock(false);
+    }
+  };
+
+  const handleUpdateStoreSyncSettings = async (
+    storeId: string,
+    settings: { stockSyncEnabled?: boolean; safetyBuffer?: number }
+  ) => {
+    try {
+      const res = await fetch('/api/integrations/stock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update_store_settings', storeId, ...settings }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(data.message);
+        await fetchStatus();
+      } else {
+        showToast(data.error || 'Failed to update stock sync settings.');
+      }
+    } catch {
+      showToast('Network error updating sync settings.');
+    }
+  };
+
+  const handleToggleOutage = async (active: boolean) => {
+    try {
+      const res = await fetch('/api/integrations/stock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_outage', active }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(data.message);
+        await fetchStatus();
+      }
+    } catch {
+      showToast('Network error toggling outage simulation.');
+    }
+  };
+
+  const handleRetryStockQueue = async () => {
+    try {
+      const res = await fetch('/api/integrations/stock-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'retry_pending' }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(data.message);
+        await fetchStatus();
+      }
+    } catch {
+      showToast('Network error retrying queued stock updates.');
+    }
   };
 
   useEffect(() => {
@@ -318,6 +414,21 @@ function IntegrationsContent() {
         </button>
 
         <button
+          onClick={() => setActiveTab('stock_sync')}
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold whitespace-nowrap transition-colors ${
+            activeTab === 'stock_sync'
+              ? 'border-black text-black'
+              : 'border-transparent text-zinc-600 hover:text-black'
+          }`}
+        >
+          <Layers className="h-4 w-4 text-emerald-600" />
+          <span>Stock Sync Outbox</span>
+          <span className="rounded-full bg-white border border-zinc-300 px-2 py-0.5 text-[10px] text-black font-mono font-bold">
+            {stockSyncEvents.length}
+          </span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('dlq')}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold whitespace-nowrap transition-colors ${
             activeTab === 'dlq'
@@ -505,6 +616,46 @@ function IntegrationsContent() {
                 ))}
               </div>
 
+              {int.customStore && !['stripe', 'carrier'].includes(int.platform) && (
+                <div className="rounded-lg bg-zinc-50 border border-zinc-200 p-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-black">Auto Stock Push:</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleUpdateStoreSyncSettings(int.id, {
+                          stockSyncEnabled: !(int.stockSyncEnabled !== false),
+                        })
+                      }
+                      className={`rounded border px-2 py-0.5 font-bold transition-colors ${
+                        int.stockSyncEnabled !== false
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white text-zinc-600 border-zinc-300'
+                      }`}
+                    >
+                      {int.stockSyncEnabled !== false ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="font-semibold text-zinc-600 mr-1">Buffer:</span>
+                    {[0, 2, 5, 10].map((buf) => (
+                      <button
+                        key={buf}
+                        type="button"
+                        onClick={() => handleUpdateStoreSyncSettings(int.id, { safetyBuffer: buf })}
+                        className={`rounded border px-1.5 py-0.5 font-mono font-bold transition-colors ${
+                          (int.safetyBuffer || 0) === buf
+                            ? 'bg-black text-white border-black'
+                            : 'bg-white text-zinc-700 border-zinc-300 hover:border-black'
+                        }`}
+                      >
+                        {buf}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="pt-2 border-t border-zinc-200 flex items-center justify-between text-xs">
                 <span className="text-emerald-700 font-bold flex items-center gap-1 text-[11px]">
                   <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
@@ -524,7 +675,115 @@ function IntegrationsContent() {
         </div>
       )}
 
-      {/* Tab 3: Dead Letter Queue */}
+      {/* Tab 3: Omnichannel Stock Sync Outbox */}
+      {activeTab === 'stock_sync' && (
+        <div className="space-y-4">
+          <div className="p-4 rounded-xl border border-zinc-200 bg-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-black">Real-Time Omnichannel Stock Broadcast</h3>
+              <p className="text-xs text-zinc-600 mt-0.5">
+                Automatically pushes available stock (minus per-channel safety buffer) across Amazon, Flipkart, Meesho, Shopify &amp; WooCommerce whenever orders, PO receipts, returns, or warehouse counts change.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {stockSyncSummary.queuedRetryCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRetryStockQueue}
+                  className="rounded-lg border border-orange-400 bg-white px-3 py-1.5 text-xs font-bold text-orange-600 hover:bg-orange-50 transition-colors"
+                >
+                  Retry Queued ({stockSyncSummary.queuedRetryCount})
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={isBroadcastingStock}
+                onClick={() => handleBroadcastStockAll()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-black px-3.5 py-1.5 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50 transition-colors shadow-sm"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isBroadcastingStock ? 'animate-spin' : ''}`} />
+                <span>{isBroadcastingStock ? 'Broadcasting...' : 'Push All SKUs to Channels'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="rounded-xl border border-zinc-200 bg-white p-3.5">
+              <p className="text-[10px] font-bold uppercase text-zinc-500">Protected Sales Channels</p>
+              <p className="text-lg font-bold font-mono text-black mt-0.5">{stockSyncSummary.protectedChannelsCount}</p>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-white p-3.5">
+              <p className="text-[10px] font-bold uppercase text-zinc-500">Completed Stock Pushes</p>
+              <p className="text-lg font-bold font-mono text-emerald-600 mt-0.5">{stockSyncSummary.totalSynced}</p>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-white p-3.5">
+              <p className="text-[10px] font-bold uppercase text-zinc-500">Buffered / Retry Queue</p>
+              <p className={`text-lg font-bold font-mono mt-0.5 ${stockSyncSummary.queuedRetryCount > 0 ? 'text-orange-600' : 'text-black'}`}>
+                {stockSyncSummary.queuedRetryCount}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden shadow-sm">
+            <table className="w-full text-left text-xs bg-white">
+              <thead className="border-b border-zinc-200 bg-white font-bold text-black uppercase tracking-wider">
+                <tr>
+                  <th className="py-3 px-4">SKU</th>
+                  <th className="py-3 px-4">Target Channel &amp; Protocol</th>
+                  <th className="py-3 px-4">Trigger Event</th>
+                  <th className="py-3 px-4">Warehouse → Pushed Qty</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Time</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-200 font-medium bg-white">
+                {stockSyncEvents.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-zinc-500 font-semibold bg-white">
+                      No outbound stock pushes logged yet. Connect an inventory channel (Amazon, Flipkart, Meesho, Shopify) and adjust stock, place an order, or click &ldquo;Push All SKUs to Channels&rdquo;.
+                    </td>
+                  </tr>
+                ) : (
+                  stockSyncEvents.map((ev) => (
+                    <tr key={ev.id} className="hover:bg-zinc-50 transition-colors bg-white">
+                      <td className="py-3 px-4 font-mono font-bold text-black">{ev.sku}</td>
+                      <td className="py-3 px-4">
+                        <span className="font-bold text-black block">{ev.store_name}</span>
+                        <span className="text-[10px] text-zinc-500 font-mono">{ev.protocol}</span>
+                      </td>
+                      <td className="py-3 px-4 text-zinc-700">{ev.trigger_source}</td>
+                      <td className="py-3 px-4 font-mono">
+                        <span className="text-zinc-500">{ev.warehouse_available}</span>
+                        <span className="mx-1.5 text-zinc-400">→</span>
+                        <span className="font-bold text-black">{ev.pushed_quantity}</span>
+                        {ev.safety_buffer > 0 && (
+                          <span className="ml-1.5 text-[10px] text-zinc-500">(-{ev.safety_buffer} buf)</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        {ev.status === 'synced' ? (
+                          <span className="rounded-full border border-emerald-400 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            Synced
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-orange-400 px-2 py-0.5 text-[10px] font-bold text-orange-600">
+                            Queued Retry
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-[10px] text-zinc-500">
+                        {new Date(ev.synced_at || ev.created_at).toLocaleTimeString()}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 4: Dead Letter Queue */}
       {activeTab === 'dlq' && (
         <div className="space-y-4">
           <div className="p-4 rounded-xl border border-zinc-200 bg-white shadow-sm">
@@ -607,16 +866,7 @@ function IntegrationsContent() {
                 Simulate a marketplace API 503 degradation. Outgoing stock movements are automatically buffered into an in-memory queue.
               </p>
               <button
-                onClick={() => {
-                  const nextState = !isSimulatedOutage;
-                  setIsSimulatedOutage(nextState);
-                  if (nextState) {
-                    setBufferedUpdatesCount((prev) => prev + 5);
-                    showToast('External outage simulated: 5 stock sync updates buffered in queue.');
-                  } else {
-                    showToast('Connection restored.');
-                  }
-                }}
+                onClick={() => handleToggleOutage(!isSimulatedOutage)}
                 className={`w-full rounded-lg px-4 py-2 text-xs font-bold transition-colors border shadow-sm ${
                   isSimulatedOutage
                     ? 'bg-white border-emerald-500 text-emerald-700 hover:bg-emerald-50'
@@ -630,21 +880,19 @@ function IntegrationsContent() {
             <div className="rounded-xl border border-zinc-200 bg-white p-5 space-y-3 shadow-sm">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-sm text-black">2. Buffered Update Queue</span>
-                <span className="font-mono text-sm font-bold text-black">{bufferedUpdatesCount} pending</span>
+                <span className="font-mono text-sm font-bold text-black">{stockSyncSummary.queuedRetryCount} pending</span>
               </div>
               <p className="text-xs text-zinc-600">
                 During external platform recovery, queued stock synchronizations and order acknowledgments are flushed sequentially with idempotency checks.
               </p>
               <button
-                disabled={bufferedUpdatesCount === 0 || isSimulatedOutage}
-                onClick={() => {
-                  const count = bufferedUpdatesCount;
-                  setBufferedUpdatesCount(0);
-                  showToast(`Flushed ${count} buffered updates with zero duplicate items!`);
-                }}
+                disabled={stockSyncSummary.queuedRetryCount === 0 || isSimulatedOutage}
+                onClick={handleRetryStockQueue}
                 className="w-full rounded-lg bg-black px-4 py-2 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-40 transition-colors shadow-sm"
               >
-                {bufferedUpdatesCount > 0 ? `Flush & Sync Queue (${bufferedUpdatesCount})` : 'Queue Empty (Synchronized)'}
+                {stockSyncSummary.queuedRetryCount > 0
+                  ? `Flush & Sync Queue (${stockSyncSummary.queuedRetryCount})`
+                  : 'Queue Empty (Synchronized)'}
               </button>
             </div>
           </div>
