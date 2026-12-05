@@ -55,7 +55,6 @@ export default function ReportsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          organizationId: 'org_acme_corp',
           dimensions: selectedDimensions,
           metrics: selectedMetrics,
           startDateIso: '2026-10-01T00:00:00Z',

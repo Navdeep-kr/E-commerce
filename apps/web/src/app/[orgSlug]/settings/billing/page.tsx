@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import {
   CreditCard,
@@ -22,9 +22,53 @@ export default function BillingPage() {
   const orgSlug = (routeParams?.orgSlug as string) || 'acme-commerce';
 
   const [currentPlanId, setCurrentPlanId] = useState<'starter' | 'growth' | 'scale'>('growth');
+  const [subscriptionStatus, setSubscriptionStatus] = useState<string>('active');
+  const [periodEndIso, setPeriodEndIso] = useState<string>('');
+  const [usageStats, setUsageStats] = useState({
+    monthlyOrdersUsed: 0,
+    activeSkusCount: 0,
+    teamSeatsUsed: 1,
+  });
   const [billingCadence, setBillingCadence] = useState<'monthly' | 'annual'>('monthly');
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/billing/subscription')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.subscription?.planId) setCurrentPlanId(data.subscription.planId);
+        if (data?.subscription?.status) setSubscriptionStatus(data.subscription.status);
+        if (data?.subscription?.currentPeriodEnd) setPeriodEndIso(data.subscription.currentPeriodEnd);
+        if (data?.usage) {
+          setUsageStats({
+            monthlyOrdersUsed: Number(data.usage.monthlyOrdersUsed || 0),
+            activeSkusCount: Number(data.usage.activeSkusCount || 0),
+            teamSeatsUsed: Number(data.usage.teamSeatsUsed || 1),
+          });
+        }
+      })
+      .catch(() => {});
+  }, [orgSlug]);
+
+  const downloadInvoiceReceipt = (invoiceNo: string, dateStr: string, amountStr: string, desc: string) => {
+    const content = [
+      'STOREFRONT OPS - BILLING RECEIPT',
+      `Organization: ${orgSlug}`,
+      `Invoice #: ${invoiceNo}`,
+      `Date: ${dateStr}`,
+      `Description: ${desc}`,
+      `Amount Paid: ${amountStr}`,
+      `Status: PAID`,
+    ].join('\n');
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${invoiceNo}.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const plans = [
     {
@@ -112,8 +156,8 @@ export default function BillingPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-white text-green-700 border border-green-300 flex items-center gap-1.5 shadow-xs">
-            <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Subscription Active (via Stripe)
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-white text-green-700 border border-green-300 flex items-center gap-1.5 shadow-xs capitalize">
+            <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Subscription {subscriptionStatus}
           </span>
         </div>
       </div>
@@ -131,76 +175,87 @@ export default function BillingPage() {
       )}
 
       {/* Usage Metering Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Meter 1: Orders */}
-        <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-zinc-600 flex items-center gap-1.5 font-semibold">
-              <ShoppingCart className="h-4 w-4 text-black" /> Monthly Orders
-            </span>
-            <span className="font-bold text-black">
-              1,420 / {currentPlanId === 'scale' ? '∞' : currentPlanId === 'growth' ? '2,500' : '500'}
-            </span>
-          </div>
-          <div className="w-full bg-zinc-100 h-2.5 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                currentPlanId === 'starter' ? 'bg-red-600 w-full' : 'bg-black w-[56.8%]'
-              }`}
-            />
-          </div>
-          <div className="flex justify-between text-xs text-zinc-500 font-medium">
-            <span>56.8% consumed</span>
-            <span>Resets Dec 1, 2026</span>
-          </div>
-        </div>
+      {(() => {
+        const orderLimit = currentPlanId === 'scale' ? Infinity : currentPlanId === 'growth' ? 2500 : 500;
+        const skuLimit = currentPlanId === 'scale' ? Infinity : currentPlanId === 'growth' ? 1000 : 100;
+        const seatLimit = currentPlanId === 'scale' ? 20 : currentPlanId === 'growth' ? 5 : 2;
+        const orderPct = orderLimit === Infinity ? 15 : Math.min(100, Math.round((usageStats.monthlyOrdersUsed / orderLimit) * 100));
+        const skuPct = skuLimit === Infinity ? 15 : Math.min(100, Math.round((usageStats.activeSkusCount / skuLimit) * 100));
+        const seatPct = Math.min(100, Math.round((usageStats.teamSeatsUsed / seatLimit) * 100));
+        const resetLabel = periodEndIso
+          ? `Resets ${new Date(periodEndIso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+          : 'Active billing cycle';
 
-        {/* Meter 2: Active SKUs */}
-        <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-zinc-600 flex items-center gap-1.5 font-semibold">
-              <Package className="h-4 w-4 text-black" /> Catalog SKUs
-            </span>
-            <span className="font-bold text-black">
-              380 / {currentPlanId === 'scale' ? '∞' : currentPlanId === 'growth' ? '1,000' : '100'}
-            </span>
-          </div>
-          <div className="w-full bg-zinc-100 h-2.5 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                currentPlanId === 'starter' ? 'bg-red-600 w-full' : 'bg-green-600 w-[38.0%]'
-              }`}
-            />
-          </div>
-          <div className="flex justify-between text-xs text-zinc-500 font-medium">
-            <span>38.0% capacity</span>
-            <span>All locations tracked</span>
-          </div>
-        </div>
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Meter 1: Orders */}
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-zinc-600 flex items-center gap-1.5 font-semibold">
+                  <ShoppingCart className="h-4 w-4 text-black" /> Monthly Orders
+                </span>
+                <span className="font-bold text-black">
+                  {usageStats.monthlyOrdersUsed.toLocaleString()} / {orderLimit === Infinity ? '∞' : orderLimit.toLocaleString()}
+                </span>
+              </div>
+              <div className="w-full bg-zinc-100 h-2.5 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${orderPct >= 90 ? 'bg-red-600' : 'bg-black'}`}
+                  style={{ width: `${orderPct}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-xs text-zinc-500 font-medium">
+                <span>{orderLimit === Infinity ? 'Unlimited tier' : `${orderPct}% consumed`}</span>
+                <span>{resetLabel}</span>
+              </div>
+            </div>
 
-        {/* Meter 3: Team Seats */}
-        <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-zinc-600 flex items-center gap-1.5 font-semibold">
-              <Users className="h-4 w-4 text-black" /> Team Seats
-            </span>
-            <span className="font-bold text-black">
-              4 / {currentPlanId === 'scale' ? '20' : currentPlanId === 'growth' ? '5' : '2'}
-            </span>
+            {/* Meter 2: Active SKUs */}
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-zinc-600 flex items-center gap-1.5 font-semibold">
+                  <Package className="h-4 w-4 text-black" /> Catalog SKUs
+                </span>
+                <span className="font-bold text-black">
+                  {usageStats.activeSkusCount.toLocaleString()} / {skuLimit === Infinity ? '∞' : skuLimit.toLocaleString()}
+                </span>
+              </div>
+              <div className="w-full bg-zinc-100 h-2.5 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${skuPct >= 90 ? 'bg-red-600' : 'bg-green-600'}`}
+                  style={{ width: `${skuPct}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-xs text-zinc-500 font-medium">
+                <span>{skuLimit === Infinity ? 'Unlimited tier' : `${skuPct}% capacity`}</span>
+                <span>All locations tracked</span>
+              </div>
+            </div>
+
+            {/* Meter 3: Team Seats */}
+            <div className="bg-white border border-zinc-200 rounded-xl p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-zinc-600 flex items-center gap-1.5 font-semibold">
+                  <Users className="h-4 w-4 text-black" /> Team Seats
+                </span>
+                <span className="font-bold text-black">
+                  {usageStats.teamSeatsUsed} / {seatLimit}
+                </span>
+              </div>
+              <div className="w-full bg-zinc-100 h-2.5 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${seatPct >= 90 ? 'bg-red-600' : 'bg-orange-600'}`}
+                  style={{ width: `${seatPct}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-xs text-zinc-500 font-medium">
+                <span>{Math.max(0, seatLimit - usageStats.teamSeatsUsed)} seat(s) remaining</span>
+                <span>Role RBAC active</span>
+              </div>
+            </div>
           </div>
-          <div className="w-full bg-zinc-100 h-2.5 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                currentPlanId === 'starter' ? 'bg-red-600 w-full' : 'bg-orange-600 w-[80.0%]'
-              }`}
-            />
-          </div>
-          <div className="flex justify-between text-xs text-zinc-500 font-medium">
-            <span>1 seat remaining</span>
-            <span>Role RBAC active</span>
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Cadence Toggle */}
       <div className="flex flex-col items-center justify-center space-y-3">
@@ -354,7 +409,20 @@ export default function BillingPage() {
                   </span>
                 </td>
                 <td className="py-3 px-4 text-right">
-                  <a href="#" className="text-black font-bold hover:underline">Download</a>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadInvoiceReceipt(
+                        'INV-2026-11',
+                        'Nov 1, 2026',
+                        `$${(plans.find((p) => p.id === currentPlanId)?.monthlyPrice || 149).toFixed(2)}`,
+                        `${currentPlanId.toUpperCase()} Monthly Subscription`
+                      )
+                    }
+                    className="text-black font-bold hover:underline"
+                  >
+                    Download
+                  </button>
                 </td>
               </tr>
               <tr className="hover:bg-zinc-50">
@@ -368,7 +436,20 @@ export default function BillingPage() {
                   </span>
                 </td>
                 <td className="py-3 px-4 text-right">
-                  <a href="#" className="text-black font-bold hover:underline">Download</a>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadInvoiceReceipt(
+                        'INV-2026-10',
+                        'Oct 1, 2026',
+                        '$149.00',
+                        'Growth Monthly Subscription'
+                      )
+                    }
+                    className="text-black font-bold hover:underline"
+                  >
+                    Download
+                  </button>
                 </td>
               </tr>
             </tbody>

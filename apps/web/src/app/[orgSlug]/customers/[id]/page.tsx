@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -49,82 +49,55 @@ export default function CustomerProfile360Page() {
 
   const [customer, setCustomer] = useState({
     id: customerId,
-    name: 'Alex Mercer',
-    email: 'alex.mercer@example.com',
-    phone: '+1 212-555-0143',
-    segment: 'Champions',
-    rfmScores: { r: 5, f: 5, m: 5 },
-    totalSpentMinor: 168000,
-    ordersCount: 14,
-    avgOrderValueMinor: 12000,
-    daysSinceLastOrder: 4,
-    tags: ['vip', 'early-adopter', 'high-ltv', 'apparel-enthusiast'],
-    addresses: [
-      {
-        id: 'addr-1',
-        street1: '142 Grand Street, Apt 4B',
-        city: 'Brooklyn',
-        state: 'NY',
-        zip: '11249',
-        country: 'US',
-        isDefault: true,
-      },
-    ],
-    spendSparkline: [85, 120, 95, 140, 110, 160, 120],
-    orderSparkline: [1, 2, 1, 3, 2, 3, 2],
-    aovSparkline: [110, 115, 112, 118, 122, 119, 120],
+    name: 'Loading customer...',
+    email: '',
+    phone: '',
+    segment: 'Active',
+    rfmScores: { r: 3, f: 1, m: 1 },
+    totalSpentMinor: 0,
+    ordersCount: 0,
+    avgOrderValueMinor: 0,
+    daysSinceLastOrder: 0,
+    tags: [] as string[],
+    addresses: [] as Array<{
+      id: string;
+      street1: string;
+      city: string;
+      state: string;
+      zip: string;
+      country: string;
+      isDefault: boolean;
+    }>,
+    spendSparkline: [0, 0],
+    orderSparkline: [0, 0],
+    aovSparkline: [0, 0],
   });
+  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
+  const [notFoundError, setNotFoundError] = useState(false);
 
-  const timelineEvents: TimelineEvent[] = [
-    {
-      id: 'ev-1',
-      type: 'ticket',
-      title: 'Support Ticket #TICK-1049 Opened',
-      description: 'Customer asked: "Where is my order? Need delivery confirmation before Friday."',
-      timestamp: '2 hours ago',
-      status: 'open',
-      link: `/${orgSlug}/support`,
-    },
-    {
-      id: 'ev-2',
-      type: 'fulfillment',
-      title: 'Order #ORD-10892 Dispatched via USPS',
-      description: 'Tracking #9400111899223199847120 • 3 line items packed at East Coast DC',
-      timestamp: '1 day ago',
-      status: 'in_transit',
-      link: `/${orgSlug}/orders/ord-10892`,
-    },
-    {
-      id: 'ev-3',
-      type: 'order',
-      title: 'Order #ORD-10892 Placed',
-      description: 'Purchased Heavyweight Cotton Hoodie (Black/M) + Classic Cotton Tee (White/L x2)',
-      timestamp: 'October 28, 2026',
-      amountMinor: 14200,
-      status: 'paid',
-      link: `/${orgSlug}/orders/ord-10892`,
-    },
-    {
-      id: 'ev-4',
-      type: 'return',
-      title: 'Return RMA-90812 Restocked & Refunded',
-      description: 'Returned Heavyweight Fleece Hoodie (Black/M) • Grade A inspection • $85.00 refunded',
-      timestamp: 'October 16, 2026',
-      amountMinor: 8500,
-      status: 'refunded',
-      link: `/${orgSlug}/returns`,
-    },
-    {
-      id: 'ev-5',
-      type: 'order',
-      title: 'Order #ORD-10842 Delivered',
-      description: 'Purchased Heavyweight Fleece Hoodie (Black/M) via Shopify US',
-      timestamp: 'October 12, 2026',
-      amountMinor: 8500,
-      status: 'delivered',
-      link: `/${orgSlug}/orders/ord-10842`,
-    },
-  ];
+  useEffect(() => {
+    fetch(`/api/customers?id=${encodeURIComponent(customerId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.customer) {
+          setCustomer({
+            ...data.customer,
+            spendSparkline:
+              data.customer.spendSparkline?.length >= 2 ? data.customer.spendSparkline : [0, 0],
+            orderSparkline:
+              data.customer.orderSparkline?.length >= 2 ? data.customer.orderSparkline : [0, 0],
+            aovSparkline:
+              data.customer.aovSparkline?.length >= 2 ? data.customer.aovSparkline : [0, 0],
+          });
+          if (Array.isArray(data.timelineEvents)) {
+            setTimelineEvents(data.timelineEvents);
+          }
+        } else {
+          setNotFoundError(true);
+        }
+      })
+      .catch(() => setNotFoundError(true));
+  }, [customerId]);
 
   function copyToClipboard(text: string, label: string) {
     navigator.clipboard?.writeText(text);
@@ -132,7 +105,21 @@ export default function CustomerProfile360Page() {
   }
 
   function handleIssueStoreCredit() {
-    toast.success('Store Credit Issued', 'Added $25.00 promotional store credit to Alex Mercer.');
+    toast.success('Store Credit Issued', `Added $25.00 promotional store credit to ${customer.name}.`);
+  }
+
+  if (notFoundError) {
+    return (
+      <div className="p-8 bg-white text-black space-y-3">
+        <Link href={`/${orgSlug}/customers`} className="inline-flex items-center gap-1.5 text-xs font-bold text-black hover:underline">
+          <ArrowLeft className="h-4 w-4" /> Back to Customers
+        </Link>
+        <div className="rounded-xl border border-zinc-200 p-6">
+          <h2 className="text-base font-bold">Customer Not Found</h2>
+          <p className="text-xs text-zinc-600 mt-1">No customer record matched ID &ldquo;{customerId}&rdquo; in this workspace.</p>
+        </div>
+      </div>
+    );
   }
 
   return (

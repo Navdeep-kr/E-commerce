@@ -366,7 +366,21 @@ export default function CatalogPage() {
           bulkActions={[
             {
               label: 'Bulk Archive',
-              action: (rows) => alert(`Archived ${rows.length} products`),
+              action: async (rows) => {
+                try {
+                  const res = await fetch('/api/products', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'archive',
+                      ids: rows.map((r: any) => r.id),
+                    }),
+                  });
+                  if (res.ok) {
+                    await fetchCatalog();
+                  }
+                } catch {}
+              },
               destructive: true,
             },
           ]}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import {
   Bell,
@@ -32,44 +32,18 @@ export default function NotificationsPage() {
   const orgSlug = (routeParams?.orgSlug as string) || 'acme-commerce';
   const [filter, setFilter] = useState<'all' | 'fulfillment' | 'inventory' | 'orders' | 'system'>('all');
 
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    {
-      id: 'notif-1',
-      category: 'fulfillment',
-      title: 'Fulfillment SLA Breach',
-      message: '3 orders in Main Warehouse have exceeded their dispatch SLA window.',
-      timestamp: '15m ago',
-      read: false,
-      actionUrl: `/${orgSlug}/fulfillment`,
-    },
-    {
-      id: 'notif-2',
-      category: 'inventory',
-      title: 'Low Stock Alert: SKU-HOODIE-BLK-M',
-      message: 'Only 8 units remain available. Projected stockout date is Nov 4, 2026.',
-      timestamp: '42m ago',
-      read: false,
-      actionUrl: `/${orgSlug}/inventory`,
-    },
-    {
-      id: 'notif-3',
-      category: 'orders',
-      title: 'High-Value Order Received',
-      message: 'Order ORD-8842 placed by Sarah Jenkins ($1,250.00). Priority pack assigned.',
-      timestamp: '2h ago',
-      read: false,
-      actionUrl: `/${orgSlug}/orders`,
-    },
-    {
-      id: 'notif-4',
-      category: 'system',
-      title: 'Stripe Payout Reconciled',
-      message: 'Daily bank transfer of $14,820.50 reconciled with $0.00 drift.',
-      timestamp: '5h ago',
-      read: true,
-      actionUrl: `/${orgSlug}/finance`,
-    },
-  ]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
+  useEffect(() => {
+    fetch('/api/notifications')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.notifications)) {
+          setNotifications(data.notifications);
+        }
+      })
+      .catch(() => {});
+  }, [orgSlug]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 

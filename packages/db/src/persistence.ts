@@ -166,6 +166,7 @@ export interface StoredCustomer {
   orders_count: number;
   total_spent_minor: number;
   tags: string[];
+  marketing_opt_out?: boolean;
   addresses: Array<{
     street1: string;
     city: string;
@@ -485,6 +486,7 @@ export interface DatabaseState {
   stores?: StoreIntegration[];
   stockSyncEvents?: StoredStockSyncEvent[];
   stockSyncOutageOrgs?: Record<string, boolean>;
+  readNotificationIds?: Record<string, string[]>;
   subscriptions?: Record<string, TenantSubscription>;
   apiKeys?: StoredApiKey[];
   invitations?: StoredInvitation[];
@@ -2432,6 +2434,24 @@ class PersistenceEngine {
     return product;
   }
 
+  public archiveProducts(organizationId: string, productIds: string[]): number {
+    const state = this.ensureLoaded();
+    const idSet = new Set(productIds);
+    const nowIso = new Date().toISOString();
+    let updatedCount = 0;
+    for (const p of state.products) {
+      if (p.organization_id === organizationId && (idSet.has(p.id) || idSet.has(p.sku))) {
+        p.status = 'archived';
+        p.updated_at = nowIso;
+        updatedCount++;
+      }
+    }
+    if (updatedCount > 0) {
+      this.save();
+    }
+    return updatedCount;
+  }
+
   // -------------------------------------------------------------
   // Inventory Operations
   // -------------------------------------------------------------
@@ -2530,6 +2550,263 @@ class PersistenceEngine {
 
     this.save();
     return cust;
+  }
+
+  public getCustomerById(organizationId: string, idOrEmail: string): StoredCustomer | null {
+    const state = this.ensureLoaded();
+    const clean = idOrEmail.trim().toLowerCase();
+    return (
+      state.customers.find(
+        (c) =>
+          c.organization_id === organizationId &&
+          (c.id === idOrEmail || c.email.toLowerCase() === clean)
+      ) || null
+    );
+  }
+
+  public mergeCustomers(
+    organizationId: string,
+    primaryId: string,
+    secondaryId: string
+  ): { mergedPrimary: StoredCustomer; removedId: string } | null {
+    const state = this.ensureLoaded();
+    if (primaryId === secondaryId) return null;
+    const primary = state.customers.find(
+      (c) => c.organization_id === organizationId && c.id === primaryId
+    );
+    const secondary = state.customers.find(
+      (c) => c.organization_id === organizationId && c.id === secondaryId
+    );
+    if (!primary || !secondary) return null;
+
+    const nowIso = new Date().toISOString();
+    primary.orders_count = (primary.orders_count || 0) + (secondary.orders_count || 0);
+    primary.total_spent_minor = (primary.total_spent_minor || 0) + (secondary.total_spent_minor || 0);
+    primary.tags = Array.from(new Set([...(primary.tags || []), ...(secondary.tags || []), 'merged']));
+    if (!primary.phone && secondary.phone) primary.phone = secondary.phone;
+    if (secondary.addresses?.length) {
+      primary.addresses = [...(primary.addresses || []), ...secondary.addresses];
+    }
+    primary.updated_at = nowIso;
+
+    // Reassign orders linked to secondary customer email/id
+    for (const o of state.orders) {
+      if (o.organization_id !== organizationId) continue;
+      const bAddr = (o.billing_address || {}) as Record<string, string>;
+      const sAddr = (o.shipping_address || {}) as Record<string, string>;
+      if (
+        o.customer_id === secondary.id ||
+        bAddr.email?.toLowerCase() === secondary.email.toLowerCase() ||
+        sAddr.email?.toLowerCase() === secondary.email.toLowerCase()
+      ) {
+        o.customer_id = primary.id;
+      }
+    }
+
+    state.customers = state.customers.filter(
+      (c) => !(c.organization_id === organizationId && c.id === secondary.id)
+    );
+    this.save();
+    return { mergedPrimary: primary, removedId: secondary.id };
+  }
+
+  public updateCustomerMarketingOptOut(
+    organizationId: string,
+    customerId: string,
+    marketingOptOut: boolean
+  ): StoredCustomer | null {
+    const state = this.ensureLoaded();
+    const cust = this.getCustomerById(organizationId, customerId);
+    if (!cust) return null;
+    cust.marketing_opt_out = marketingOptOut;
+    cust.updated_at = new Date().toISOString();
+    this.save();
+    return cust;
+  }
+
+  public eraseCustomerPii(
+    organizationId: string,
+    customerIdOrEmail: string,
+    reason: string
+  ): {
+    erasedCustomerId: string;
+    redactedOrders: number;
+    redactedTickets: number;
+    erasedAtIso: string;
+  } | null {
+    const state = this.ensureLoaded();
+    const cust = this.getCustomerById(organizationId, customerIdOrEmail);
+    if (!cust) return null;
+
+    const origEmail = cust.email.toLowerCase();
+    const nowIso = new Date().toISOString();
+    const redactedToken = `redacted+${cust.id}@erased.invalid`;
+
+    cust.email = redactedToken;
+    cust.first_name = '[REDACTED]';
+    cust.last_name = '[GDPR]';
+    cust.phone = undefined;
+    cust.addresses = [];
+    cust.tags = ['gdpr_erased'];
+    cust.marketing_opt_out = true;
+    cust.updated_at = nowIso;
+
+    let redactedOrders = 0;
+    for (const o of state.orders) {
+      if (o.organization_id !== organizationId) continue;
+      const sAddr = (o.shipping_address || {}) as Record<string, any>;
+      const bAddr = (o.billing_address || {}) as Record<string, any>;
+      const matches =
+        o.customer_id === cust.id ||
+        String(sAddr.email || '').toLowerCase() === origEmail ||
+        String(bAddr.email || '').toLowerCase() === origEmail;
+      if (matches) {
+        o.shipping_address = { city: sAddr.city || 'Redacted', country: sAddr.country || 'US', name: '[REDACTED]' };
+        o.billing_address = { email: redactedToken, name: '[REDACTED]' };
+        o.updated_at = nowIso;
+        redactedOrders++;
+      }
+    }
+
+    let redactedTickets = 0;
+    for (const t of state.supportTickets || []) {
+      if (t.organization_id !== organizationId) continue;
+      if (t.customerEmail?.toLowerCase() === origEmail) {
+        t.customerName = '[REDACTED]';
+        t.customerEmail = redactedToken;
+        redactedTickets++;
+      }
+    }
+
+    this.save();
+    return {
+      erasedCustomerId: cust.id,
+      redactedOrders,
+      redactedTickets,
+      erasedAtIso: nowIso,
+    };
+  }
+
+  public getNotifications(organizationId: string, orgSlug: string): Array<{
+    id: string;
+    category: 'orders' | 'inventory' | 'fulfillment' | 'system';
+    title: string;
+    message: string;
+    timestamp: string;
+    read: boolean;
+    actionUrl: string;
+  }> {
+    const state = this.ensureLoaded();
+    const readIds = new Set(state.readNotificationIds?.[organizationId] || []);
+    const items: Array<{
+      id: string;
+      category: 'orders' | 'inventory' | 'fulfillment' | 'system';
+      title: string;
+      message: string;
+      timestamp: string;
+      read: boolean;
+      actionUrl: string;
+    }> = [];
+
+    const orgOrders = state.orders.filter((o) => o.organization_id === organizationId);
+    const waitingOrders = orgOrders.filter((o) =>
+      ['paid', 'ready_to_pack', 'unfulfilled'].includes(o.status)
+    );
+    if (waitingOrders.length > 0) {
+      const id = `notif-fulfill-${waitingOrders.length}`;
+      items.push({
+        id,
+        category: 'fulfillment',
+        title: `${waitingOrders.length} Order${waitingOrders.length === 1 ? '' : 's'} Ready to Pack`,
+        message: `Latest unfulfilled order ${waitingOrders[0].order_number} is waiting for warehouse dispatch.`,
+        timestamp: waitingOrders[0].placed_at || 'Recent',
+        read: readIds.has(id),
+        actionUrl: `/${orgSlug}/fulfillment`,
+      });
+    }
+
+    const lowInv = state.inventory.filter(
+      (i) => i.organization_id === organizationId && (i.status === 'low' || i.status === 'out')
+    );
+    for (const inv of lowInv.slice(0, 3)) {
+      const id = `notif-inv-${inv.sku}-${inv.available}`;
+      items.push({
+        id,
+        category: 'inventory',
+        title: `${inv.available === 0 ? 'Stockout' : 'Low Stock Alert'}: ${inv.sku}`,
+        message: `${inv.title} has ${inv.available} unit(s) available (reorder point: ${inv.reorder_point}).`,
+        timestamp: inv.updated_at || 'Recent',
+        read: readIds.has(id),
+        actionUrl: `/${orgSlug}/inventory`,
+      });
+    }
+
+    const highOrders = orgOrders
+      .filter((o) => o.total_minor >= 20000)
+      .slice(0, 2);
+    for (const ord of highOrders) {
+      const id = `notif-ord-${ord.id}`;
+      items.push({
+        id,
+        category: 'orders',
+        title: `Order Received: ${ord.order_number}`,
+        message: `Order total ${(ord.total_minor / 100).toFixed(2)} ${ord.currency} (${ord.status.replace('_', ' ')}).`,
+        timestamp: ord.placed_at || 'Recent',
+        read: readIds.has(id),
+        actionUrl: `/${orgSlug}/orders/${ord.id}`,
+      });
+    }
+
+    const queuedSyncs = (state.stockSyncEvents || []).filter(
+      (e) => e.organization_id === organizationId && e.status === 'queued_retry'
+    );
+    if (queuedSyncs.length > 0) {
+      const id = `notif-sync-queue-${queuedSyncs.length}`;
+      items.push({
+        id,
+        category: 'system',
+        title: `${queuedSyncs.length} Buffered Stock Sync Update(s)`,
+        message: `Channel stock pushes are queued for retry in Integrations.`,
+        timestamp: queuedSyncs[0].created_at,
+        read: readIds.has(id),
+        actionUrl: `/${orgSlug}/integrations`,
+      });
+    }
+
+    if (items.length === 0) {
+      const id = 'notif-sys-healthy';
+      items.push({
+        id,
+        category: 'system',
+        title: 'All Workspace Operations Healthy',
+        message: 'Zero low-stock alerts, queued retries, or overdue fulfillment holds.',
+        timestamp: new Date().toISOString(),
+        read: readIds.has(id),
+        actionUrl: `/${orgSlug}/today`,
+      });
+    }
+
+    return items;
+  }
+
+  public markNotificationsRead(
+    organizationId: string,
+    orgSlug: string,
+    opts: { notificationId?: string; markAll?: boolean }
+  ): void {
+    const state = this.ensureLoaded();
+    if (!state.readNotificationIds) state.readNotificationIds = {};
+    const existing = new Set(state.readNotificationIds[organizationId] || []);
+
+    if (opts.markAll) {
+      const current = this.getNotifications(organizationId, orgSlug);
+      for (const n of current) existing.add(n.id);
+    } else if (opts.notificationId) {
+      existing.add(opts.notificationId);
+    }
+
+    state.readNotificationIds[organizationId] = Array.from(existing);
+    this.save();
   }
 
   public getUsageMetrics(organizationId: string): {

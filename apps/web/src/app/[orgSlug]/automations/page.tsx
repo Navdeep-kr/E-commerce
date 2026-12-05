@@ -252,7 +252,28 @@ export default function AutomationsPage() {
 
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => showToast(`Simulated test trigger for ${rule.name}`)}
+                    onClick={async () => {
+                      try {
+                        const res = await fetch('/api/automations/logs', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            ruleId: rule.id,
+                            ruleName: rule.name,
+                            trigger: rule.trigger,
+                          }),
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.log) {
+                          setLogs((prev) => [data.log, ...prev]);
+                          showToast(data.message || `Executed ${rule.name}`);
+                        } else {
+                          showToast(data.error || 'Failed to execute rule test.');
+                        }
+                      } catch {
+                        showToast('Network error testing rule.');
+                      }
+                    }}
                     className="flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-bold text-black hover:bg-zinc-100 transition-colors shadow-xs"
                   >
                     <Play className="h-3 w-3 text-black" />

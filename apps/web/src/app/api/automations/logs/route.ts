@@ -11,16 +11,22 @@ export async function GET() {
   return NextResponse.json({ logs: auto.logs || [] });
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   const auth = await requireApiSession('automations', 'edit');
   if ('errorResponse' in auth) return auth.errorResponse;
 
   try {
+    let customRule: { ruleId?: string; ruleName?: string; trigger?: string } = {};
+    try {
+      const text = await request.text();
+      if (text) customRule = JSON.parse(text);
+    } catch {}
+
     const lowStockRule: AutomationRule = {
-      id: 'recipe-1',
-      name: 'Low Stock Reorder Alert & Task',
+      id: customRule.ruleId || 'recipe-1',
+      name: customRule.ruleName || 'Low Stock Reorder Alert & Task',
       description: 'Creates reorder task when stock falls below 10',
-      trigger: 'inventory.low_stock',
+      trigger: (customRule.trigger as any) || 'inventory.low_stock',
       conditionLogic: 'AND',
       conditions: [{ field: 'availableStock', operator: 'less_than', value: 10 }],
       actions: [

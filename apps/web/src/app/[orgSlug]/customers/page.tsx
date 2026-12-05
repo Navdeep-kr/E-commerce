@@ -57,10 +57,16 @@ export default function CustomersPage() {
         const data = await res.json();
         if (data.customers) {
           setCustomers(data.customers);
-          // Set duplicate pair for merge demo
-          const c1 = data.customers.find((c: any) => c.id === 'cust-101');
-          const c2 = data.customers.find((c: any) => c.id === 'cust-105');
-          if (c1 && c2) {
+          const candidate = Array.isArray(data.duplicateCandidates) ? data.duplicateCandidates[0] : null;
+          const c1 =
+            (candidate && data.customers.find((c: any) => c.id === candidate.primaryId)) ||
+            data.customers[0] ||
+            null;
+          const c2 =
+            (candidate && data.customers.find((c: any) => c.id === candidate.secondaryId)) ||
+            data.customers[1] ||
+            null;
+          if (c1 && c2 && c1.id !== c2.id) {
             setPrimaryCust(c1);
             setSecondaryCust(c2);
           }

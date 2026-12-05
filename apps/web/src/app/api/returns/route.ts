@@ -27,7 +27,111 @@ const createReturnSchema = z.object({
   deductShipping: z.boolean().default(false),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const labelRma = searchParams.get('label');
+  const isLookup = searchParams.get('lookup') === '1';
+
+  if (labelRma) {
+    const cleanRma = labelRma.replace(/[^A-Za-z0-9-_]/g, '');
+    const html = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Return Label ${cleanRma}</title>
+<style>body{font-family:monospace;padding:32px;color:#000;background:#fff} .box{border:3px solid #000;max-width:460px;padding:24px;border-radius:8px} h1{margin:0 0 8px;font-size:20px} .bar{border-top:2px solid #000;border-bottom:2px solid #000;padding:12px 0;margin:16px 0;font-size:18px;font-weight:bold;letter-spacing:2px}</style>
+</head>
+<body>
+  <div class="box">
+    <h1>PREPAID RETURN SHIPPING LABEL</h1>
+    <div>Carrier: USPS Ground Advantage / Return Service</div>
+    <div class="bar">RMA: ${cleanRma}</div>
+    <div><strong>Return To:</strong> Storefront Ops Fulfillment Hub<br/>100 Warehouse Way, Receiving Dock R1<br/>Philadelphia, PA 19104</div>
+    <p style="margin-top:20px;font-size:12px">Pack item(s) securely and affix this label to the outside of the parcel.</p>
+  </div>
+  <script>window.print && setTimeout(() => window.print(), 300);</script>
+</body>
+</html>`;
+    return new NextResponse(html, {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
+  }
+
+  if (isLookup) {
+    const orgSlug = searchParams.get('orgSlug') || '';
+    const orderNumber = (searchParams.get('orderNumber') || '').trim();
+    const zip = (searchParams.get('zip') || '').trim();
+    if (!orgSlug || !orderNumber) {
+      return NextResponse.json({ error: 'Organization and order number are required.' }, { status: 400 });
+    }
+    await db.hydrateFromPostgresAsync();
+    const org = db.getOrganizationBySlug(orgSlug);
+    if (!org) {
+      return NextResponse.json({ error: 'Workspace organization not found.' }, { status: 404 });
+    }
+    const orders = db.getOrders(org.id, 500);
+    const matched = orders.find(
+      (o) =>
+        o.order_number.toLowerCase() === orderNumber.toLowerCase() ||
+        o.id.toLowerCase() === orderNumber.toLowerCase()
+    );
+    if (!matched) {
+      return NextResponse.json(
+        { error: `Order "${orderNumber}" was not found. Please check your order number.` },
+        { status: 404 }
+      );
+    }
+
+    const sAddr = (matched.shipping_address || {}) as Record<string, string>;
+    const bAddr = (matched.billing_address || {}) as Record<string, string>;
+    const orderZip = (sAddr.postalCode || sAddr.zip || sAddr.pincode || '').trim();
+    if (zip && orderZip && orderZip.toLowerCase() !== zip.toLowerCase()) {
+      return NextResponse.json(
+        { error: 'Order number found, but the postal/zip code does not match our records.' },
+        { status: 404 }
+      );
+    }
+
+    const details = db.getOrderWithDetails(org.id, matched.id);
+    const lineItems =
+      details?.meta?.lines && details.meta.lines.length > 0
+        ? details.meta.lines.map((l) => ({
+            orderItemId: l.id,
+            sku: l.sku,
+            title: l.title,
+            priceMinor: l.unitPriceMinor,
+            isFinalSale: false,
+          }))
+        : [
+            {
+              orderItemId: `item-${matched.id}`,
+              sku: 'GENERAL-ITEM',
+              title: `Order ${matched.order_number} Item`,
+              priceMinor: matched.total_minor,
+              isFinalSale: false,
+            },
+          ];
+
+    return NextResponse.json({
+      success: true,
+      order: {
+        orderNumber: matched.order_number,
+        orderDate: new Date(matched.placed_at).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }),
+        deliveryDateIso: matched.placed_at || new Date(Date.now() - 5 * 86400000).toISOString(),
+        customerName:
+          sAddr.name ||
+          `${sAddr.first_name || ''} ${sAddr.last_name || ''}`.trim() ||
+          bAddr.name ||
+          'Customer',
+        customerEmail: bAddr.email || sAddr.email || 'customer@example.com',
+        items: lineItems,
+      },
+    });
+  }
+
   const auth = await requireApiSession('returns', 'view');
   if ('errorResponse' in auth) return auth.errorResponse;
 
@@ -51,6 +155,9 @@ export async function POST(request: Request) {
 
     // Resolve tenant either from authenticated staff session or from customer-facing portal orgSlug
     const session = await getServerSession();
+    if (!session) {
+      await db.hydrateFromPostgresAsync();
+    }
     const targetOrg = session?.organizationId
       ? db.getOrganizationById(session.organizationId)
       : orgSlug

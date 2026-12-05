@@ -284,4 +284,68 @@ describe('Launch Hardening & Closed-Loop Persistence (Step 8)', () => {
       0
     );
   });
+
+  it('persists product archival, customer merge, notifications read-state, and GDPR PII erasure', () => {
+    const org = db.createOrganization({ name: `E2E Fix Org ${uniqueSuffix}` });
+
+    const prod = db.createProduct(org.id, {
+      title: 'Archive Me Jacket',
+      sku: `JKT-${uniqueSuffix}`,
+      price_minor: 9900,
+      cost_minor: 3500,
+      on_hand: 10,
+      committed: 0,
+      available: 10,
+    });
+    assert.equal(db.archiveProducts(org.id, [prod.id]), 1);
+    assert.equal(db.getProducts(org.id).find((p) => p.id === prod.id)?.status, 'archived');
+
+    const c1 = db.upsertCustomer(org.id, {
+      email: `pri-${uniqueSuffix}@example.com`,
+      first_name: 'Priya',
+      last_name: 'Nair',
+      orders_count: 2,
+      total_spent_minor: 15000,
+      tags: ['vip'],
+    });
+    const c2 = db.upsertCustomer(org.id, {
+      email: `sec-${uniqueSuffix}@example.com`,
+      first_name: 'Priya',
+      last_name: 'Nair',
+      orders_count: 1,
+      total_spent_minor: 5000,
+      tags: ['repeat'],
+    });
+
+    const merged = db.mergeCustomers(org.id, c1.id, c2.id);
+    assert.ok(merged);
+    assert.equal(merged.mergedPrimary.orders_count, 3);
+    assert.equal(merged.mergedPrimary.total_spent_minor, 20000);
+    assert.equal(db.getCustomerById(org.id, c2.id), null);
+
+    db.updateCustomerMarketingOptOut(org.id, c1.id, true);
+    assert.equal(db.getCustomerById(org.id, c1.id)?.marketing_opt_out, true);
+
+    const notifsBefore = db.getNotifications(org.id, org.slug);
+    assert.ok(notifsBefore.length >= 1);
+    db.markNotificationsRead(org.id, org.slug, { markAll: true });
+    assert.ok(db.getNotifications(org.id, org.slug).every((n) => n.read));
+
+    const ord = db.createOrder(org.id, {
+      order_number: `ORD-GDPR-${uniqueSuffix}`,
+      customer_id: c1.id,
+      total_minor: 5000,
+      subtotal_minor: 5000,
+      shipping_address: { address1: '10 Main St', email: `pri-${uniqueSuffix}@example.com` } as any,
+      billing_address: { email: `pri-${uniqueSuffix}@example.com`, name: 'Priya Nair' } as any,
+    });
+    const erased = db.eraseCustomerPii(org.id, c1.id, 'Customer Article 17 request');
+    assert.ok(erased);
+    assert.equal(erased.redactedOrders, 1);
+    assert.equal(db.getCustomerById(org.id, c1.id)?.first_name, '[REDACTED]');
+    assert.equal(
+      (db.getOrders(org.id, 10).find((o) => o.id === ord.id)?.billing_address as any)?.name,
+      '[REDACTED]'
+    );
+  });
 });

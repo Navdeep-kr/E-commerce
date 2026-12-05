@@ -21,6 +21,7 @@ interface OrderLookupResult {
   orderDate: string;
   deliveryDateIso: string;
   customerName: string;
+  customerEmail?: string;
   items: {
     orderItemId: string;
     sku: string;
@@ -36,8 +37,10 @@ export default function CustomerReturnPortal() {
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [orderNumberInput, setOrderNumberInput] = useState('ORD-10892');
-  const [zipInput, setZipInput] = useState('11249');
+  const [zipInput, setZipInput] = useState('');
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isLookingUp, setIsLookingUp] = useState(false);
 
   // Selected Order
   const [foundOrder, setFoundOrder] = useState<OrderLookupResult | null>(null);
@@ -56,57 +59,53 @@ export default function CustomerReturnPortal() {
     labelUrl: string;
   } | null>(null);
 
-  const handleLookup = (e: React.FormEvent) => {
+  const handleLookup = async (e: React.FormEvent) => {
     e.preventDefault();
     setLookupError(null);
+    setSubmitError(null);
+    setIsLookingUp(true);
 
-    if (orderNumberInput.trim().toUpperCase() !== 'ORD-10892' && !orderNumberInput.toUpperCase().startsWith('ORD-')) {
-      setLookupError('Order not found. Please verify your order number and zip code.');
-      return;
+    try {
+      const qs = new URLSearchParams({
+        lookup: '1',
+        orgSlug,
+        orderNumber: orderNumberInput.trim(),
+        ...(zipInput.trim() ? { zip: zipInput.trim() } : {}),
+      });
+      const res = await fetch(`/api/returns?${qs.toString()}`);
+      const data = await res.json();
+
+      if (!res.ok || !data.order) {
+        setLookupError(data.error || 'Order not found. Please verify your order number.');
+        return;
+      }
+
+      const orderData: OrderLookupResult = data.order;
+      const eligibility = ReturnsService.validateReturnEligibility(orderData.deliveryDateIso, false);
+
+      if (!eligibility.eligible) {
+        setLookupError(eligibility.reason || 'This order is past the 30-day return window.');
+        return;
+      }
+
+      const initialSelected: Record<string, { selected: boolean; reason: string }> = {};
+      orderData.items.forEach((it, idx) => {
+        initialSelected[it.orderItemId] = { selected: idx === 0, reason: 'wrong_size' };
+      });
+      setFoundOrder(orderData);
+      setSelectedItems(initialSelected);
+      setStep(2);
+    } catch {
+      setLookupError('Network error looking up your order.');
+    } finally {
+      setIsLookingUp(false);
     }
-
-    const deliveryDateIso = new Date(Date.now() - 6 * 86400000).toISOString(); // 6 days ago
-    const eligibility = ReturnsService.validateReturnEligibility(deliveryDateIso, false);
-
-    if (!eligibility.eligible) {
-      setLookupError(eligibility.reason || 'This order is past the 30-day return window.');
-      return;
-    }
-
-    const orderData: OrderLookupResult = {
-      orderNumber: orderNumberInput.trim().toUpperCase(),
-      orderDate: 'October 26, 2026',
-      deliveryDateIso,
-      customerName: 'Alex Mercer',
-      items: [
-        {
-          orderItemId: 'item-101',
-          sku: 'HOODIE-BLK-M',
-          title: 'Heavyweight Fleece Hoodie (Black / M)',
-          priceMinor: 8500,
-          isFinalSale: false,
-        },
-        {
-          orderItemId: 'item-102',
-          sku: 'TEE-WHT-L',
-          title: 'Classic Cotton Tee (White / L)',
-          priceMinor: 2800,
-          isFinalSale: false,
-        },
-      ],
-    };
-
-    setFoundOrder(orderData);
-    setSelectedItems({
-      'item-101': { selected: true, reason: 'wrong_size' },
-      'item-102': { selected: false, reason: 'changed_mind' },
-    });
-    setStep(2);
   };
 
   const handleCreateReturn = async () => {
     if (!foundOrder) return;
     setIsSubmitting(true);
+    setSubmitError(null);
 
     try {
       const itemsToReturn = foundOrder.items
@@ -121,7 +120,7 @@ export default function CustomerReturnPortal() {
         }));
 
       if (itemsToReturn.length === 0) {
-        alert('Please select at least 1 item to return.');
+        setSubmitError('Please select at least 1 item to return.');
         setIsSubmitting(false);
         return;
       }
@@ -133,6 +132,7 @@ export default function CustomerReturnPortal() {
           orgSlug,
           orderNumber: foundOrder.orderNumber,
           customerName: foundOrder.customerName,
+          customerEmail: foundOrder.customerEmail || 'customer@example.com',
           deliveryDateIso: foundOrder.deliveryDateIso,
           resolution,
           exchangeSku: resolution === 'exchange' ? exchangeSku : undefined,
@@ -153,10 +153,10 @@ export default function CustomerReturnPortal() {
         });
         setStep(3);
       } else {
-        alert(data.error || 'Failed to submit return request.');
+        setSubmitError(data.error || 'Failed to submit return request.');
       }
     } catch {
-      alert('Network error submitting return request.');
+      setSubmitError('Network error submitting return request.');
     } finally {
       setIsSubmitting(false);
     }
@@ -239,7 +239,7 @@ export default function CustomerReturnPortal() {
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-black mb-1.5">
-                  Delivery Zip / Postal Code
+                  Delivery Zip / Postal Code (Optional)
                 </label>
                 <input
                   type="text"
@@ -247,15 +247,15 @@ export default function CustomerReturnPortal() {
                   onChange={(e) => setZipInput(e.target.value)}
                   placeholder="e.g. 11249"
                   className="w-full rounded-lg bg-white border border-zinc-300 px-3.5 py-2.5 text-sm font-mono text-black placeholder-zinc-400 focus:border-black focus:outline-none"
-                  required
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full rounded-lg bg-black py-3 text-sm font-bold text-white hover:bg-zinc-800 transition-colors shadow-sm flex items-center justify-center gap-2"
+                disabled={isLookingUp}
+                className="w-full rounded-lg bg-black py-3 text-sm font-bold text-white hover:bg-zinc-800 disabled:opacity-50 transition-colors shadow-sm flex items-center justify-center gap-2"
               >
-                <span>Find Order</span>
+                <span>{isLookingUp ? 'Looking up order...' : 'Find Order'}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
@@ -271,9 +271,16 @@ export default function CustomerReturnPortal() {
                 <h2 className="text-lg font-bold text-black">Select Items to Return</h2>
               </div>
               <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-500">
-                Eligible &bull; Delivered 6 days ago
+                Eligible &bull; {foundOrder.orderDate}
               </span>
             </div>
+
+            {submitError && (
+              <div className="rounded-lg bg-white border border-red-400 p-3 text-xs text-red-600 font-medium flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                <span>{submitError}</span>
+              </div>
+            )}
 
             <div className="space-y-4">
               {foundOrder.items.map((item) => {

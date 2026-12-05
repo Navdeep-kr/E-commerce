@@ -20,11 +20,12 @@ export default function PrivacySettingsPage() {
   const routeParams = useParams();
   const orgSlug = (routeParams?.orgSlug as string) || 'acme-commerce';
 
-  const [exportCustomerId, setExportCustomerId] = useState('cust-1');
+  const [exportCustomerId, setExportCustomerId] = useState('cust-101');
   const [isExporting, setIsExporting] = useState(false);
   const [exportData, setExportData] = useState<any>(null);
+  const [privacyError, setPrivacyError] = useState<string | null>(null);
 
-  const [erasureCustomerId, setErasureCustomerId] = useState('cust-1');
+  const [erasureCustomerId, setErasureCustomerId] = useState('cust-101');
   const [erasureReason, setErasureReason] = useState('Customer invoked GDPR Article 17 right to erasure');
   const [isErasing, setIsErasing] = useState(false);
   const [erasureResult, setErasureResult] = useState<any>(null);
@@ -32,46 +33,47 @@ export default function PrivacySettingsPage() {
   const handleExport = async () => {
     setIsExporting(true);
     setExportData(null);
+    setPrivacyError(null);
     try {
       const res = await fetch('/api/privacy/export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customerId: exportCustomerId, organizationId: orgSlug }),
+        body: JSON.stringify({ customerId: exportCustomerId }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setExportData(data.exportPackage);
+      } else {
+        setPrivacyError(data.error || 'Customer not found for GDPR export.');
       }
     } catch {
-      // fallback
+      setPrivacyError('Network error exporting customer data.');
     } finally {
       setIsExporting(false);
     }
   };
 
   const handleErasure = async () => {
-    if (!confirm(`Are you sure you want to permanently erase PII for customer ${erasureCustomerId}? This action is irreversible.`)) {
-      return;
-    }
-
     setIsErasing(true);
     setErasureResult(null);
+    setPrivacyError(null);
     try {
       const res = await fetch('/api/privacy/erasure', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customerId: erasureCustomerId,
-          organizationId: orgSlug,
           reason: erasureReason,
         }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setErasureResult(data);
+      } else {
+        setPrivacyError(data.error || 'Customer not found for GDPR erasure.');
       }
     } catch {
-      // fallback
+      setPrivacyError('Network error executing GDPR erasure.');
     } finally {
       setIsErasing(false);
     }
@@ -87,6 +89,11 @@ export default function PrivacySettingsPage() {
 
   return (
     <div className="w-full p-4 md:p-8 space-y-8 bg-white min-h-screen text-black">
+      {privacyError && (
+        <div className="rounded-xl border border-red-400 bg-white p-3 text-xs font-bold text-red-600">
+          {privacyError}
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-zinc-200 pb-4 gap-4">
         <div>

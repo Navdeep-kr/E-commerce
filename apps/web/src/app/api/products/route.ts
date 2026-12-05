@@ -115,3 +115,31 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+const archiveSchema = z.object({
+  action: z.literal('archive'),
+  ids: z.array(z.string().min(1)).min(1),
+});
+
+export async function PATCH(request: Request) {
+  const auth = await requireApiSession('catalog', 'edit');
+  if ('errorResponse' in auth) return auth.errorResponse;
+
+  try {
+    const body = await request.json();
+    const parsed = archiveSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid archive payload' }, { status: 400 });
+    }
+    const archivedCount = db.archiveProducts(auth.session.organizationId, parsed.data.ids);
+    await db.flushAsync();
+    return NextResponse.json({
+      success: true,
+      archivedCount,
+      message: `Archived ${archivedCount} product(s).`,
+    });
+  } catch (err) {
+    console.error('Archive products error:', err);
+    return NextResponse.json({ error: 'Failed to archive products' }, { status: 500 });
+  }
+}

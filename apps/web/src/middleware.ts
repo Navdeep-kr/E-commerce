@@ -31,6 +31,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/api/integrations/shopify') ||
     pathname.startsWith('/api/v1') ||
     pathname.startsWith('/api/track') ||
+    pathname === '/api/returns' ||
     pathname.endsWith('/returns/portal') ||
     pathname.endsWith('/track') ||
     pathname.startsWith('/login') ||
