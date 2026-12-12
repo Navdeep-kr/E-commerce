@@ -7,25 +7,23 @@
  *   node packages/db/scripts/migrate.js                               (Offline verification mode)
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import pg from 'pg';
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
 
 const { Pool } = pg;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const migrationsDir = path.resolve(__dirname, '../migrations');
-const lockFile = path.resolve(__dirname, '../.migrations-lock.json');
+const migrationsDir = path.resolve(__dirname, "../migrations");
+const lockFile = path.resolve(__dirname, "../.migrations-lock.json");
 
 async function executePostgresMigrations(migrationFiles) {
   const connectionString = process.env.DATABASE_URL;
   const pool = new Pool({
     connectionString,
-    ssl: connectionString?.includes('localhost')
-      ? false
-      : { rejectUnauthorized: false },
+    ssl: connectionString?.includes("localhost") ? false : { rejectUnauthorized: false },
   });
 
   const client = await pool.connect();
@@ -53,34 +51,38 @@ async function executePostgresMigrations(migrationFiles) {
     const appliedSet = new Set(appliedRows.rows.map((r) => r.version));
 
     for (const file of migrationFiles) {
-      const version = file.replace('.sql', '');
+      const version = file.replace(".sql", "");
       if (appliedSet.has(version)) {
         console.log(`⏩ [db:migrate] Already applied in PostgreSQL: ${file}`);
         continue;
       }
 
       const filePath = path.join(migrationsDir, file);
-      const sql = fs.readFileSync(filePath, 'utf8');
-      console.log(`⚡ [db:migrate] Executing PostgreSQL migration: ${file} (${sql.length} bytes)...`);
+      const sql = fs.readFileSync(filePath, "utf8");
+      console.log(
+        `⚡ [db:migrate] Executing PostgreSQL migration: ${file} (${sql.length} bytes)...`
+      );
 
-      await client.query('BEGIN');
+      await client.query("BEGIN");
       try {
         await client.query(sql);
         await client.query(
           `INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING`,
           [version]
         );
-        await client.query('COMMIT');
+        await client.query("COMMIT");
         appliedSet.add(version);
         console.log(`✅ [db:migrate] Applied ${file}`);
       } catch (err) {
-        await client.query('ROLLBACK');
+        await client.query("ROLLBACK");
         throw new Error(`Migration ${file} failed: ${err.message}`);
       }
     }
 
     fs.writeFileSync(lockFile, JSON.stringify([...appliedSet].sort(), null, 2));
-    console.log(`✅ [db:migrate] PostgreSQL is up-to-date (${appliedSet.size} migrations applied).`);
+    console.log(
+      `✅ [db:migrate] PostgreSQL is up-to-date (${appliedSet.size} migrations applied).`
+    );
   } finally {
     client.release();
     await pool.end();
@@ -91,31 +93,31 @@ async function verifyOfflineMigrations(migrationFiles) {
   let appliedMigrations = [];
   if (fs.existsSync(lockFile)) {
     try {
-      appliedMigrations = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
+      appliedMigrations = JSON.parse(fs.readFileSync(lockFile, "utf8"));
     } catch {
       appliedMigrations = [];
     }
   }
 
   for (const file of migrationFiles) {
-    const version = file.replace('.sql', '');
+    const version = file.replace(".sql", "");
     if (appliedMigrations.includes(version)) {
       console.log(`⏩ [db:migrate] Already recorded: ${file}`);
       continue;
     }
 
     const filePath = path.join(migrationsDir, file);
-    const sql = fs.readFileSync(filePath, 'utf8');
+    const sql = fs.readFileSync(filePath, "utf8");
     console.log(`⚡ [db:migrate] Verifying: ${file} (${sql.length} bytes)...`);
 
     const hasDdl =
-      sql.includes('CREATE TABLE') ||
-      sql.includes('ALTER TABLE') ||
-      sql.includes('INSERT INTO') ||
-      sql.includes('CREATE POLICY') ||
-      sql.includes('CREATE INDEX') ||
-      sql.includes('CREATE FUNCTION') ||
-      sql.includes('CREATE OR REPLACE FUNCTION');
+      sql.includes("CREATE TABLE") ||
+      sql.includes("ALTER TABLE") ||
+      sql.includes("INSERT INTO") ||
+      sql.includes("CREATE POLICY") ||
+      sql.includes("CREATE INDEX") ||
+      sql.includes("CREATE FUNCTION") ||
+      sql.includes("CREATE OR REPLACE FUNCTION");
 
     if (!hasDdl) {
       console.warn(`⚠️ [db:migrate] Warning: ${file} contains no recognized DDL/DML statements.`);
@@ -129,7 +131,7 @@ async function verifyOfflineMigrations(migrationFiles) {
 }
 
 async function runMigrations() {
-  console.log('🔄 [db:migrate] Scanning migrations in:', migrationsDir);
+  console.log("🔄 [db:migrate] Scanning migrations in:", migrationsDir);
 
   if (!fs.existsSync(migrationsDir)) {
     fs.mkdirSync(migrationsDir, { recursive: true });
@@ -137,16 +139,18 @@ async function runMigrations() {
 
   const migrationFiles = fs
     .readdirSync(migrationsDir)
-    .filter((file) => file.endsWith('.sql'))
+    .filter((file) => file.endsWith(".sql"))
     .sort();
 
   if (migrationFiles.length === 0) {
-    console.log('ℹ️ [db:migrate] No migration files found.');
+    console.log("ℹ️ [db:migrate] No migration files found.");
     return;
   }
 
   const databaseUrl = process.env.DATABASE_URL;
-  console.log(`📡 [db:migrate] Target: ${databaseUrl ? 'PostgreSQL Connection' : 'Offline / Verification Mode'}`);
+  console.log(
+    `📡 [db:migrate] Target: ${databaseUrl ? "PostgreSQL Connection" : "Offline / Verification Mode"}`
+  );
 
   if (databaseUrl) {
     await executePostgresMigrations(migrationFiles);
@@ -156,6 +160,6 @@ async function runMigrations() {
 }
 
 runMigrations().catch((err) => {
-  console.error('❌ [db:migrate] Migration error:', err);
+  console.error("❌ [db:migrate] Migration error:", err);
   process.exit(1);
 });

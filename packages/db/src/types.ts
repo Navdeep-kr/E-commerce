@@ -3,17 +3,17 @@
  * Part 4: Complete Data Model
  */
 
-import type { OrderStatus } from '@storefront-ops/core';
+import type { OrderStatus } from "@storefront-ops/core";
 
 export type UserRole =
-  | 'owner_admin'
-  | 'manager'
-  | 'fulfillment'
-  | 'purchasing'
-  | 'marketing'
-  | 'support'
-  | 'finance'
-  | 'viewer';
+  | "owner_admin"
+  | "manager"
+  | "fulfillment"
+  | "purchasing"
+  | "marketing"
+  | "support"
+  | "finance"
+  | "viewer";
 
 export interface BaseEntity {
   id: string; // UUID v4
@@ -48,7 +48,7 @@ export interface Membership extends BaseEntity {
 
 export interface Store extends BaseEntity {
   name: string;
-  platform: 'shopify' | 'woocommerce' | 'custom';
+  platform: "shopify" | "woocommerce" | "custom";
   currency: string;
   is_active: boolean;
   last_synced_at?: string | null;
@@ -75,7 +75,7 @@ export interface Product extends BaseEntity {
   description?: string | null;
   vendor?: string | null;
   product_type?: string | null;
-  status: 'active' | 'draft' | 'archived';
+  status: "active" | "draft" | "archived";
   tags: string[];
 }
 
@@ -105,8 +105,9 @@ export interface InventoryMovement extends BaseEntity {
   variant_id: string;
   location_id: string;
   quantity_delta: number;
-  reason: 'sale' | 'return' | 'damage' | 'loss' | 'found' | 'correction' | 'po_receipt' | 'transfer';
-  reference_type: 'order' | 'purchase_order' | 'return' | 'manual' | 'transfer';
+  reason:
+    "sale" | "return" | "damage" | "loss" | "found" | "correction" | "po_receipt" | "transfer";
+  reference_type: "order" | "purchase_order" | "return" | "manual" | "transfer";
   reference_id?: string | null;
   created_by_user_id?: string | null;
 }
@@ -133,9 +134,9 @@ export interface Order extends BaseEntity {
   shipping_minor: number;
   tax_minor: number;
   total_minor: number;
-  payment_status: 'unpaid' | 'authorized' | 'paid' | 'partially_refunded' | 'refunded' | 'voided';
-  fulfillment_status: 'unfulfilled' | 'partially_fulfilled' | 'fulfilled';
-  risk_level: 'low' | 'medium' | 'high';
+  payment_status: "unpaid" | "authorized" | "paid" | "partially_refunded" | "refunded" | "voided";
+  fulfillment_status: "unfulfilled" | "partially_fulfilled" | "fulfilled";
+  risk_level: "low" | "medium" | "high";
   shipping_address: Record<string, unknown>;
   billing_address: Record<string, unknown>;
   tags: string[];
@@ -181,7 +182,8 @@ export interface Shipment extends BaseEntity {
 export interface PurchaseOrder extends BaseEntity {
   supplier_id: string;
   po_number: string;
-  status: 'draft' | 'sent' | 'confirmed' | 'partially_received' | 'received' | 'closed' | 'cancelled';
+  status:
+    "draft" | "sent" | "confirmed" | "partially_received" | "received" | "closed" | "cancelled";
   currency: string;
   subtotal_minor: number;
   landed_cost_minor: number;
@@ -196,8 +198,8 @@ export interface Ticket extends BaseEntity {
   ticket_number: string;
   subject: string;
   channel: string;
-  status: 'new' | 'open' | 'pending' | 'solved' | 'closed';
-  priority: 'low' | 'normal' | 'high' | 'urgent';
+  status: "new" | "open" | "pending" | "solved" | "closed";
+  priority: "low" | "normal" | "high" | "urgent";
   assigned_user_id?: string | null;
   sla_due_at?: string | null;
   tags: string[];
@@ -206,8 +208,8 @@ export interface Ticket extends BaseEntity {
 export interface Task extends BaseEntity {
   title: string;
   description?: string | null;
-  status: 'todo' | 'in_progress' | 'blocked' | 'review' | 'done';
-  priority: 'low' | 'medium' | 'high' | 'urgent';
+  status: "todo" | "in_progress" | "blocked" | "review" | "done";
+  priority: "low" | "medium" | "high" | "urgent";
   assigned_user_id?: string | null;
   team?: string | null;
   due_date?: string | null;

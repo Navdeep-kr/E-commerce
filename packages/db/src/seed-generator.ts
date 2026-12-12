@@ -4,8 +4,8 @@
  * Produces realistic e-commerce datasets with edge cases in < 30 seconds.
  */
 
-import type { OrderStatus } from '@storefront-ops/core';
-import type { UserRole } from './types.ts';
+import type { OrderStatus } from "@storefront-ops/core";
+import type { UserRole } from "./types.ts";
 
 // Deterministic PRNG: Mulberry32
 class PRNG {
@@ -37,8 +37,20 @@ export interface SeedDataResult {
     timezone: string;
   };
   users: Array<{ id: string; email: string; full_name: string; role: UserRole }>;
-  stores: Array<{ id: string; name: string; platform: 'shopify' | 'woocommerce'; currency: string }>;
-  locations: Array<{ id: string; name: string; code: string; is_warehouse: boolean; city: string; country: string }>;
+  stores: Array<{
+    id: string;
+    name: string;
+    platform: "shopify" | "woocommerce";
+    currency: string;
+  }>;
+  locations: Array<{
+    id: string;
+    name: string;
+    code: string;
+    is_warehouse: boolean;
+    city: string;
+    country: string;
+  }>;
   productsCount: number;
   variantsCount: number;
   inventoryLevelsCount: number;
@@ -54,52 +66,145 @@ export interface SeedDataResult {
     negativeMarginProductsCount: number;
     returnsCount: number;
   };
-  sampleProducts: Array<{ id: string; title: string; sku: string; priceMinor: number; costMinor: number; onHand: number; committed: number; available: number }>;
-  sampleOrders: Array<{ id: string; orderNumber: string; totalMinor: number; status: OrderStatus; customerEmail: string; placedAt: string; riskLevel: string }>;
+  sampleProducts: Array<{
+    id: string;
+    title: string;
+    sku: string;
+    priceMinor: number;
+    costMinor: number;
+    onHand: number;
+    committed: number;
+    available: number;
+  }>;
+  sampleOrders: Array<{
+    id: string;
+    orderNumber: string;
+    totalMinor: number;
+    status: OrderStatus;
+    customerEmail: string;
+    placedAt: string;
+    riskLevel: string;
+  }>;
 }
 
 export function generateSeedData(scaleMultiplier: number = 1.0): SeedDataResult {
   const prng = new PRNG(42);
 
   const organization = {
-    id: '00000000-0000-0000-0000-000000000001',
-    name: 'Acme Commerce Labs',
-    slug: 'acme-commerce',
-    default_currency: 'USD',
-    reporting_currency: 'USD',
-    timezone: 'America/New_York',
+    id: "00000000-0000-0000-0000-000000000001",
+    name: "Acme Commerce Labs",
+    slug: "acme-commerce",
+    default_currency: "USD",
+    reporting_currency: "USD",
+    timezone: "America/New_York",
   };
 
   const users = [
-    { id: '30000000-0000-0000-0000-000000000001', email: 'admin@acmecommerce.com', full_name: 'Alex Mercer', role: 'owner_admin' as UserRole },
-    { id: '30000000-0000-0000-0000-000000000002', email: 'manager@acmecommerce.com', full_name: 'Morgan Blake', role: 'manager' as UserRole },
-    { id: '30000000-0000-0000-0000-000000000003', email: 'warehouse@acmecommerce.com', full_name: 'Sam Rivera', role: 'fulfillment' as UserRole },
-    { id: '30000000-0000-0000-0000-000000000004', email: 'purchasing@acmecommerce.com', full_name: 'Dana Vance', role: 'purchasing' as UserRole },
-    { id: '30000000-0000-0000-0000-000000000005', email: 'marketing@acmecommerce.com', full_name: 'Riley Hayes', role: 'marketing' as UserRole },
-    { id: '30000000-0000-0000-0000-000000000006', email: 'support@acmecommerce.com', full_name: 'Taylor Chen', role: 'support' as UserRole },
-    { id: '30000000-0000-0000-0000-000000000007', email: 'finance@acmecommerce.com', full_name: 'Jordan Bell', role: 'finance' as UserRole },
-    { id: '30000000-0000-0000-0000-000000000008', email: 'viewer@acmecommerce.com', full_name: 'Chris Evans', role: 'viewer' as UserRole },
+    {
+      id: "30000000-0000-0000-0000-000000000001",
+      email: "admin@acmecommerce.com",
+      full_name: "Alex Mercer",
+      role: "owner_admin" as UserRole,
+    },
+    {
+      id: "30000000-0000-0000-0000-000000000002",
+      email: "manager@acmecommerce.com",
+      full_name: "Morgan Blake",
+      role: "manager" as UserRole,
+    },
+    {
+      id: "30000000-0000-0000-0000-000000000003",
+      email: "warehouse@acmecommerce.com",
+      full_name: "Sam Rivera",
+      role: "fulfillment" as UserRole,
+    },
+    {
+      id: "30000000-0000-0000-0000-000000000004",
+      email: "purchasing@acmecommerce.com",
+      full_name: "Dana Vance",
+      role: "purchasing" as UserRole,
+    },
+    {
+      id: "30000000-0000-0000-0000-000000000005",
+      email: "marketing@acmecommerce.com",
+      full_name: "Riley Hayes",
+      role: "marketing" as UserRole,
+    },
+    {
+      id: "30000000-0000-0000-0000-000000000006",
+      email: "support@acmecommerce.com",
+      full_name: "Taylor Chen",
+      role: "support" as UserRole,
+    },
+    {
+      id: "30000000-0000-0000-0000-000000000007",
+      email: "finance@acmecommerce.com",
+      full_name: "Jordan Bell",
+      role: "finance" as UserRole,
+    },
+    {
+      id: "30000000-0000-0000-0000-000000000008",
+      email: "viewer@acmecommerce.com",
+      full_name: "Chris Evans",
+      role: "viewer" as UserRole,
+    },
   ];
 
   const stores = [
-    { id: '10000000-0000-0000-0000-000000000001', name: 'Acme Official Store (Shopify)', platform: 'shopify' as const, currency: 'USD' },
-    { id: '10000000-0000-0000-0000-000000000002', name: 'Acme UK Direct (WooCommerce)', platform: 'woocommerce' as const, currency: 'GBP' },
+    {
+      id: "10000000-0000-0000-0000-000000000001",
+      name: "Acme Official Store (Shopify)",
+      platform: "shopify" as const,
+      currency: "USD",
+    },
+    {
+      id: "10000000-0000-0000-0000-000000000002",
+      name: "Acme UK Direct (WooCommerce)",
+      platform: "woocommerce" as const,
+      currency: "GBP",
+    },
   ];
 
   const locations = [
-    { id: '20000000-0000-0000-0000-000000000001', name: 'East Coast Distribution Center', code: 'DC-EAST', is_warehouse: true, city: 'Philadelphia', country: 'US' },
-    { id: '20000000-0000-0000-0000-000000000002', name: 'West Coast Logistics Hub', code: 'DC-WEST', is_warehouse: true, city: 'Reno', country: 'US' },
-    { id: '20000000-0000-0000-0000-000000000003', name: 'UK & EU 3PL Center', code: 'UK-3PL', is_warehouse: true, city: 'Northampton', country: 'GB' },
+    {
+      id: "20000000-0000-0000-0000-000000000001",
+      name: "East Coast Distribution Center",
+      code: "DC-EAST",
+      is_warehouse: true,
+      city: "Philadelphia",
+      country: "US",
+    },
+    {
+      id: "20000000-0000-0000-0000-000000000002",
+      name: "West Coast Logistics Hub",
+      code: "DC-WEST",
+      is_warehouse: true,
+      city: "Reno",
+      country: "US",
+    },
+    {
+      id: "20000000-0000-0000-0000-000000000003",
+      name: "UK & EU 3PL Center",
+      code: "UK-3PL",
+      is_warehouse: true,
+      city: "Northampton",
+      country: "GB",
+    },
   ];
 
   // 1. Generate 400 Products
-  const categories = ['Apparel', 'Footwear', 'Accessories', 'Outdoor', 'Home & Living', 'Electronics'];
-  const colors = ['Black', 'Navy', 'Olive', 'Heather Grey', 'Clay', 'Off-White'];
-  const sizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+  const categories = [
+    "Apparel",
+    "Footwear",
+    "Accessories",
+    "Outdoor",
+    "Home & Living",
+    "Electronics",
+  ];
 
   const productsTarget = Math.round(400 * scaleMultiplier);
   let totalVariants = 0;
-  const sampleProducts: SeedDataResult['sampleProducts'] = [];
+  const sampleProducts: SeedDataResult["sampleProducts"] = [];
 
   let negativeMarginProductsCount = 0;
 
@@ -108,7 +213,9 @@ export function generateSeedData(scaleMultiplier: number = 1.0): SeedDataResult 
     const costMinor = prng.range(1200, 6500); // $12.00 to $65.00
     // Edge case: 2% of products are negative-margin / liquidation
     const isNegativeMargin = prng.next() < 0.02;
-    const priceMinor = isNegativeMargin ? Math.round(costMinor * 0.75) : Math.round(costMinor * prng.range(22, 35) / 10);
+    const priceMinor = isNegativeMargin
+      ? Math.round(costMinor * 0.75)
+      : Math.round((costMinor * prng.range(22, 35)) / 10);
     if (isNegativeMargin) negativeMarginProductsCount++;
 
     const variantCount = prng.range(2, 6);
@@ -134,60 +241,47 @@ export function generateSeedData(scaleMultiplier: number = 1.0): SeedDataResult 
   const customersTarget = Math.round(8000 * scaleMultiplier);
   const ordersTarget = Math.round(25000 * scaleMultiplier);
 
-  const statuses: OrderStatus[] = [
-    'paid',
-    'ready_to_pack',
-    'packing',
-    'packed',
-    'shipped',
-    'delivered',
-    'cancelled',
-    'returned',
-    'on_hold',
-    'partially_fulfilled',
-  ];
-
   let backordersCount = 0;
   let partialShipmentsCount = 0;
   let fraudHoldsCount = 0;
   let chargebacksCount = 0;
   let returnsCount = 0;
 
-  const sampleOrders: SeedDataResult['sampleOrders'] = [];
+  const sampleOrders: SeedDataResult["sampleOrders"] = [];
 
   // Generate orders across a 12-month timeline with realistic seasonality
-  const baseDate = new Date('2026-11-01T00:00:00.000Z');
+  const baseDate = new Date("2026-11-01T00:00:00.000Z");
   for (let o = 1; o <= ordersTarget; o++) {
     // Generate dates: 40% in Q4 (BFCM holiday spike), 60% spread across Q1-Q3
     const daysAgo = prng.next() < 0.4 ? prng.range(0, 90) : prng.range(91, 365);
     const orderDate = new Date(baseDate.getTime() - daysAgo * 24 * 60 * 60 * 1000);
 
     const statusRoll = prng.next();
-    let status: OrderStatus = 'delivered';
-    let riskLevel = 'low';
+    let status: OrderStatus = "delivered";
+    let riskLevel = "low";
 
     if (statusRoll < 0.05) {
-      status = 'on_hold';
-      riskLevel = 'high';
+      status = "on_hold";
+      riskLevel = "high";
       fraudHoldsCount++;
     } else if (statusRoll < 0.12) {
-      status = 'ready_to_pack';
+      status = "ready_to_pack";
     } else if (statusRoll < 0.16) {
-      status = 'packing';
-    } else if (statusRoll < 0.20) {
-      status = 'packed';
+      status = "packing";
+    } else if (statusRoll < 0.2) {
+      status = "packed";
     } else if (statusRoll < 0.25) {
-      status = 'partially_fulfilled';
+      status = "partially_fulfilled";
       partialShipmentsCount++;
-    } else if (statusRoll < 0.30) {
-      status = 'returned';
+    } else if (statusRoll < 0.3) {
+      status = "returned";
       returnsCount++;
     } else if (statusRoll < 0.35) {
-      status = 'cancelled';
-    } else if (statusRoll < 0.40) {
-      status = 'shipped';
+      status = "cancelled";
+    } else if (statusRoll < 0.4) {
+      status = "shipped";
     } else {
-      status = 'delivered';
+      status = "delivered";
     }
 
     if (prng.next() < 0.015) {

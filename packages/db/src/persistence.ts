@@ -4,37 +4,27 @@
  * file-backed atomic persistent store for zero-setup local dev and continuous uptime.
  */
 
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { createHash, scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
-import { generateSeedData } from './seed-generator.ts';
-import { PostgresClient } from './postgres-client.ts';
-import type {
-  Organization,
-  User,
-  Membership,
-  UserRole,
-  Order,
-  Customer,
-  Product,
-  InventoryLevel,
-  Task,
-  Ticket,
-} from './types.ts';
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createHash, scryptSync, randomBytes, timingSafeEqual } from "node:crypto";
+import { generateSeedData } from "./seed-generator.ts";
+import { PostgresClient } from "./postgres-client.ts";
+import type { AutomationRule, ExecutionLog, OrderStatus } from "@storefront-ops/core";
+import type { Organization, User, Membership, UserRole, Order, Task, Ticket } from "./types.ts";
 
 // Password Security
 export function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
+  const salt = randomBytes(16).toString("hex");
   const derivedKey = scryptSync(password, salt, 64);
-  return `${salt}:${derivedKey.toString('hex')}`;
+  return `${salt}:${derivedKey.toString("hex")}`;
 }
 
 export function verifyPassword(password: string, storedHash: string): boolean {
   try {
-    const [salt, key] = storedHash.split(':');
+    const [salt, key] = storedHash.split(":");
     if (!salt || !key) return false;
-    const keyBuffer = Buffer.from(key, 'hex');
+    const keyBuffer = Buffer.from(key, "hex");
     const derivedKey = scryptSync(password, salt, 64);
     return timingSafeEqual(keyBuffer, derivedKey);
   } catch {
@@ -51,20 +41,20 @@ export interface StoredUser extends User {
 }
 
 export type StorePlatform =
-  | 'amazon'
-  | 'flipkart'
-  | 'meesho'
-  | 'myntra'
-  | 'ajio'
-  | 'nykaa'
-  | 'ebay'
-  | 'etsy'
-  | 'walmart'
-  | 'tiktok_shop'
-  | 'shopify'
-  | 'woocommerce'
-  | 'stripe'
-  | 'carrier';
+  | "amazon"
+  | "flipkart"
+  | "meesho"
+  | "myntra"
+  | "ajio"
+  | "nykaa"
+  | "ebay"
+  | "etsy"
+  | "walmart"
+  | "tiktok_shop"
+  | "shopify"
+  | "woocommerce"
+  | "stripe"
+  | "carrier";
 
 export interface StoreIntegration {
   id: string;
@@ -79,7 +69,7 @@ export interface StoreIntegration {
   orders_synced_count?: number;
   stock_sync_enabled?: boolean;
   safety_buffer?: number;
-  status: 'connected' | 'disconnected' | 'error';
+  status: "connected" | "disconnected" | "error";
   created_at: string;
   last_sync_at: string;
 }
@@ -96,14 +86,14 @@ export interface StoredStockSyncEvent {
   safety_buffer: number;
   pushed_quantity: number;
   trigger_source: string;
-  status: 'synced' | 'queued_retry';
+  status: "synced" | "queued_retry";
   attempt_count: number;
   created_at: string;
   synced_at?: string;
 }
 
-export type SubscriptionPlanId = 'starter' | 'growth' | 'scale';
-export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled' | 'unpaid';
+export type SubscriptionPlanId = "starter" | "growth" | "scale";
+export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled" | "unpaid";
 
 export interface TenantSubscription {
   organizationId: string;
@@ -126,7 +116,7 @@ export interface StoredProduct {
   sku: string;
   vendor?: string;
   product_type?: string;
-  status: 'active' | 'draft' | 'archived';
+  status: "active" | "draft" | "archived";
   price_minor: number;
   cost_minor: number;
   on_hand: number;
@@ -151,7 +141,7 @@ export interface StoredInventoryItem {
   incoming: number;
   reorder_point: number;
   days_of_stock: number;
-  status: 'ok' | 'low' | 'out' | 'overstock';
+  status: "ok" | "low" | "out" | "overstock";
   created_at: string;
   updated_at: string;
 }
@@ -183,7 +173,7 @@ export interface StoredApiKey {
   id: string;
   organization_id: string;
   name: string;
-  key_prefix: 'sf_live_' | 'sf_test_';
+  key_prefix: "sf_live_" | "sf_test_";
   hashed_key: string;
   preview: string;
   scopes: string[];
@@ -202,7 +192,7 @@ export interface StoredInvitation {
   role: UserRole;
   token_hash: string;
   invited_by_email: string;
-  status: 'pending' | 'accepted' | 'revoked';
+  status: "pending" | "accepted" | "revoked";
   expires_at: string;
   created_at: string;
 }
@@ -246,7 +236,7 @@ export interface StoredOrderMetadata {
   organization_id: string;
   channel: string;
   location_name: string;
-  payment_terms?: 'due_on_receipt' | 'net_15' | 'net_30';
+  payment_terms?: "due_on_receipt" | "net_15" | "net_30";
   carrier?: string;
   service_name?: string;
   tracking_number?: string;
@@ -332,7 +322,7 @@ export interface StoredPurchaseOrder {
   supplierName: string;
   supplierCode: string;
   supplierEmail?: string;
-  status: 'draft' | 'sent' | 'confirmed' | 'partially_received' | 'received' | 'cancelled';
+  status: "draft" | "sent" | "confirmed" | "partially_received" | "received" | "cancelled";
   orderDate: string;
   expectedDeliveryDate: string;
   itemsCount: number;
@@ -359,12 +349,12 @@ export interface StoredReturnRecord {
   customerEmail: string;
   sku: string;
   quantity: number;
-  reason: 'wrong_size' | 'damaged' | 'not_as_described' | 'changed_mind' | 'defective';
-  resolution: 'refund' | 'exchange' | 'store_credit';
+  reason: "wrong_size" | "damaged" | "not_as_described" | "changed_mind" | "defective";
+  resolution: "refund" | "exchange" | "store_credit";
   exchangeSku?: string;
   bonusCreditMinor?: number;
-  status: 'requested' | 'in_transit' | 'received' | 'graded' | 'refunded';
-  conditionGrade: 'restock' | 'quarantine' | 'dispose' | null;
+  status: "requested" | "in_transit" | "received" | "graded" | "refunded";
+  conditionGrade: "restock" | "quarantine" | "dispose" | null;
   refundAmountMinor: number;
   targetBin?: string;
   createdAt: string;
@@ -379,15 +369,15 @@ export interface StoredSupportTicket {
   customerEmail: string;
   orderNumber?: string;
   subject: string;
-  priority: 'low' | 'medium' | 'high' | 'urgent';
-  status: 'open' | 'pending' | 'resolved' | 'closed';
-  channel: 'email' | 'chat' | 'sms';
+  priority: "low" | "medium" | "high" | "urgent";
+  status: "open" | "pending" | "resolved" | "closed";
+  channel: "email" | "chat" | "sms";
   createdAt: string;
   firstResponseDueIso: string;
   messages: Array<{
     id: string;
     author: string;
-    role: 'customer' | 'agent' | 'system';
+    role: "customer" | "agent" | "system";
     content: string;
     timestamp: string;
   }>;
@@ -399,7 +389,7 @@ export interface StoredLedgerTransaction {
   entryNumber: string;
   occurredAtIso: string;
   description: string;
-  category: 'revenue' | 'refund' | 'cogs' | 'shipping' | 'processor_fee' | 'ad_spend';
+  category: "revenue" | "refund" | "cogs" | "shipping" | "processor_fee" | "ad_spend";
   lines: Array<{
     accountId: string;
     accountName: string;
@@ -414,7 +404,7 @@ export interface StoredCampaign {
   name: string;
   channel: string;
   channelPlatform?: string;
-  status: 'active' | 'paused' | 'completed';
+  status: "active" | "paused" | "completed";
   startDate: string;
   endDate: string;
   adSpendMinor: number;
@@ -432,7 +422,7 @@ export interface StoredMarketingChannel {
   api_token?: string;
   utm_source: string;
   utm_medium: string;
-  status: 'connected' | 'paused';
+  status: "connected" | "paused";
   ad_spend_synced_minor: number;
   attributed_revenue_minor: number;
   campaigns_count: number;
@@ -444,20 +434,35 @@ export interface StoredDiscount {
   id: string;
   organization_id: string;
   code: string;
-  type: 'percentage' | 'fixed_amount' | 'free_shipping';
+  type: "percentage" | "fixed_amount" | "free_shipping";
   value: number;
   minPurchaseMinor: number;
   usageCount: number;
   maxUses: number;
-  status: 'active' | 'expired' | 'scheduled';
+  status: "active" | "expired" | "scheduled";
   expiresAt: string;
+}
+
+export interface OrderAddressFields {
+  email?: string;
+  name?: string;
+  firstName?: string;
+  lastName?: string;
+  address1?: string;
+  city?: string;
+  province?: string;
+  postalCode?: string;
+  zip?: string;
+  country?: string;
+  channel?: string;
+  [key: string]: unknown;
 }
 
 export interface StoredAutomationState {
   organization_id: string;
   installedRuleIds: string[];
-  customRules: any[];
-  logs: any[];
+  customRules: AutomationRule[];
+  logs: ExecutionLog[];
 }
 
 export interface DatabaseState {
@@ -492,19 +497,30 @@ export interface DatabaseState {
   invitations?: StoredInvitation[];
   passwordResetTokens?: PasswordResetRecord[];
   outboundWebhooks?: StoredOutboundWebhook[];
+  revokedTokens?: Record<string, number>;
+  consumedOAuthNonces?: Record<string, number>;
 }
 
-class PersistenceEngine {
+export class PersistenceEngine {
   private state: DatabaseState | null = null;
   private dbFilePath: string;
   private lastLoadedMtime = 0;
 
   private applySchemaEvolution(target: DatabaseState): DatabaseState {
+    const defaultOrgId = "00000000-0000-0000-0000-000000000001";
+    const needsSeedReturns =
+      !target.returns || !target.returns.some((r) => r.organization_id === defaultOrgId);
+    const needsSeedLedger =
+      !target.ledgerTransactions ||
+      !target.ledgerTransactions.some((t) => t.organization_id === defaultOrgId);
+
     if (
       !target.products?.length ||
       !target.inventory?.length ||
       !target.customers?.length ||
-      target.marketingChannels === undefined
+      target.marketingChannels === undefined ||
+      needsSeedReturns ||
+      needsSeedLedger
     ) {
       const seedDefaults = this.buildInitialSeed();
       if (!target.products || target.products.length === 0) {
@@ -519,22 +535,45 @@ class PersistenceEngine {
       if (target.marketingChannels === undefined) {
         target.marketingChannels = seedDefaults.marketingChannels;
       }
+      if (needsSeedReturns) {
+        target.returns = [...(target.returns || []), ...(seedDefaults.returns || [])];
+      }
+      if (needsSeedLedger) {
+        target.ledgerTransactions = [
+          ...(target.ledgerTransactions || []),
+          ...(seedDefaults.ledgerTransactions || []),
+        ];
+      }
     }
     return target;
   }
 
-  constructor() {
+  constructor(customDbPath?: string) {
     // In serverless environments (Vercel Lambda / AWS Lambda), the deployment filesystem root is read-only (EROFS).
     // Use os.tmpdir() to guarantee a writable persistent store for the serverless container.
+    const envPath = customDbPath || process.env.STOREFRONT_DB_PATH;
+    if (envPath) {
+      this.dbFilePath = path.resolve(envPath);
+      return;
+    }
     const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
     if (isServerless) {
-      this.dbFilePath = path.join(os.tmpdir(), 'storefront-db.json');
+      this.dbFilePath = path.join(os.tmpdir(), "storefront-db.json");
     } else {
-      const webDataDir = path.resolve(process.cwd(), 'apps', 'web', '.data');
-      const localDataDir = path.resolve(process.cwd(), '.data');
+      const webDataDir = path.resolve(process.cwd(), "apps", "web", ".data");
+      const localDataDir = path.resolve(process.cwd(), ".data");
       const chosenDir = fs.existsSync(webDataDir) ? webDataDir : localDataDir;
-      this.dbFilePath = path.join(chosenDir, 'storefront-db.json');
+      this.dbFilePath = path.join(chosenDir, "storefront-db.json");
     }
+  }
+
+  /**
+   * Redirect persistence path (primarily used by isolated unit tests).
+   */
+  public retargetPath(filePath: string): void {
+    this.dbFilePath = path.resolve(filePath);
+    this.state = null;
+    this.lastLoadedMtime = 0;
   }
 
   private ensureLoaded(): DatabaseState {
@@ -554,15 +593,22 @@ class PersistenceEngine {
           return this.state;
         }
 
-        const raw = fs.readFileSync(this.dbFilePath, 'utf8');
+        const raw = fs.readFileSync(this.dbFilePath, "utf8");
         this.state = JSON.parse(raw);
         this.lastLoadedMtime = stat.mtimeMs;
 
-        if (this.state && Array.isArray(this.state.organizations) && Array.isArray(this.state.users)) {
+        if (
+          this.state &&
+          Array.isArray(this.state.organizations) &&
+          Array.isArray(this.state.users)
+        ) {
           return this.applySchemaEvolution(this.state);
         }
       } catch (err) {
-        console.warn('⚠️ [PersistenceEngine] Failed to parse existing DB file, re-initializing seed:', err);
+        console.warn(
+          "⚠️ [PersistenceEngine] Failed to parse existing DB file, re-initializing seed:",
+          err
+        );
       }
     }
 
@@ -583,7 +629,7 @@ class PersistenceEngine {
       fs.mkdirSync(dataDir, { recursive: true });
     }
     const serialized = JSON.stringify(this.state, null, 2);
-    fs.writeFileSync(this.dbFilePath, serialized, 'utf8');
+    fs.writeFileSync(this.dbFilePath, serialized, "utf8");
     try {
       this.lastLoadedMtime = fs.statSync(this.dbFilePath).mtimeMs;
     } catch {}
@@ -598,7 +644,7 @@ class PersistenceEngine {
         void this.syncSnapshotToPostgresAsync();
       }
     } catch (err) {
-      console.error('❌ [PersistenceEngine] Error writing to DB file:', err);
+      console.error("❌ [PersistenceEngine] Error writing to DB file:", err);
     }
   }
 
@@ -606,136 +652,136 @@ class PersistenceEngine {
     const seed = generateSeedData(0.05);
     const nowIso = new Date().toISOString();
 
-    const defaultOrgId = '00000000-0000-0000-0000-000000000001';
+    const defaultOrgId = "00000000-0000-0000-0000-000000000001";
     const defaultOrg: Organization = {
       id: defaultOrgId,
       organization_id: defaultOrgId,
-      name: 'Acme Commerce Labs',
-      slug: 'acme-commerce',
-      default_currency: 'USD',
-      reporting_currency: 'USD',
-      timezone: 'America/New_York (EST)',
+      name: "Acme Commerce Labs",
+      slug: "acme-commerce",
+      default_currency: "USD",
+      reporting_currency: "USD",
+      timezone: "America/New_York (EST)",
       created_at: nowIso,
       updated_at: nowIso,
     };
 
-    const secondaryOrgId = '00000000-0000-0000-0000-000000000002';
+    const secondaryOrgId = "00000000-0000-0000-0000-000000000002";
     const secondaryOrg: Organization = {
       id: secondaryOrgId,
       organization_id: secondaryOrgId,
-      name: 'Acme Corp',
-      slug: 'acme-corp',
-      default_currency: 'USD',
-      reporting_currency: 'USD',
-      timezone: 'America/New_York (EST)',
+      name: "Acme Corp",
+      slug: "acme-corp",
+      default_currency: "USD",
+      reporting_currency: "USD",
+      timezone: "America/New_York (EST)",
       created_at: nowIso,
       updated_at: nowIso,
     };
 
     // Pre-hash password123 for standard demo users
-    const defaultPasswordHash = hashPassword('password123');
+    const defaultPasswordHash = hashPassword("password123");
 
     const demoUsers: StoredUser[] = [
       {
-        id: '30000000-0000-0000-0000-000000000001',
-        email: 'admin@acmecommerce.com',
-        full_name: 'Alex Mercer',
+        id: "30000000-0000-0000-0000-000000000001",
+        email: "admin@acmecommerce.com",
+        full_name: "Alex Mercer",
         password_hash: defaultPasswordHash,
-        role: 'owner_admin',
+        role: "owner_admin",
         organization_id: defaultOrgId,
-        organization_slug: 'acme-commerce',
-        organization_name: 'Acme Commerce Labs',
+        organization_slug: "acme-commerce",
+        organization_name: "Acme Commerce Labs",
         is_active: true,
         created_at: nowIso,
         updated_at: nowIso,
       },
       {
-        id: '30000000-0000-0000-0000-000000000002',
-        email: 'manager@acmecommerce.com',
-        full_name: 'Morgan Blake',
+        id: "30000000-0000-0000-0000-000000000002",
+        email: "manager@acmecommerce.com",
+        full_name: "Morgan Blake",
         password_hash: defaultPasswordHash,
-        role: 'manager',
+        role: "manager",
         organization_id: defaultOrgId,
-        organization_slug: 'acme-commerce',
-        organization_name: 'Acme Commerce Labs',
+        organization_slug: "acme-commerce",
+        organization_name: "Acme Commerce Labs",
         is_active: true,
         created_at: nowIso,
         updated_at: nowIso,
       },
       {
-        id: '30000000-0000-0000-0000-000000000003',
-        email: 'warehouse@acmecommerce.com',
-        full_name: 'Sam Rivera',
+        id: "30000000-0000-0000-0000-000000000003",
+        email: "warehouse@acmecommerce.com",
+        full_name: "Sam Rivera",
         password_hash: defaultPasswordHash,
-        role: 'fulfillment',
+        role: "fulfillment",
         organization_id: defaultOrgId,
-        organization_slug: 'acme-commerce',
-        organization_name: 'Acme Commerce Labs',
+        organization_slug: "acme-commerce",
+        organization_name: "Acme Commerce Labs",
         is_active: true,
         created_at: nowIso,
         updated_at: nowIso,
       },
       {
-        id: '30000000-0000-0000-0000-000000000004',
-        email: 'purchasing@acmecommerce.com',
-        full_name: 'Dana Vance',
+        id: "30000000-0000-0000-0000-000000000004",
+        email: "purchasing@acmecommerce.com",
+        full_name: "Dana Vance",
         password_hash: defaultPasswordHash,
-        role: 'purchasing',
+        role: "purchasing",
         organization_id: defaultOrgId,
-        organization_slug: 'acme-commerce',
-        organization_name: 'Acme Commerce Labs',
+        organization_slug: "acme-commerce",
+        organization_name: "Acme Commerce Labs",
         is_active: true,
         created_at: nowIso,
         updated_at: nowIso,
       },
       {
-        id: '30000000-0000-0000-0000-000000000005',
-        email: 'marketing@acmecommerce.com',
-        full_name: 'Riley Hayes',
+        id: "30000000-0000-0000-0000-000000000005",
+        email: "marketing@acmecommerce.com",
+        full_name: "Riley Hayes",
         password_hash: defaultPasswordHash,
-        role: 'marketing',
+        role: "marketing",
         organization_id: defaultOrgId,
-        organization_slug: 'acme-commerce',
-        organization_name: 'Acme Commerce Labs',
+        organization_slug: "acme-commerce",
+        organization_name: "Acme Commerce Labs",
         is_active: true,
         created_at: nowIso,
         updated_at: nowIso,
       },
       {
-        id: '30000000-0000-0000-0000-000000000006',
-        email: 'support@acmecommerce.com',
-        full_name: 'Taylor Chen',
+        id: "30000000-0000-0000-0000-000000000006",
+        email: "support@acmecommerce.com",
+        full_name: "Taylor Chen",
         password_hash: defaultPasswordHash,
-        role: 'support',
+        role: "support",
         organization_id: defaultOrgId,
-        organization_slug: 'acme-commerce',
-        organization_name: 'Acme Commerce Labs',
+        organization_slug: "acme-commerce",
+        organization_name: "Acme Commerce Labs",
         is_active: true,
         created_at: nowIso,
         updated_at: nowIso,
       },
       {
-        id: '30000000-0000-0000-0000-000000000007',
-        email: 'finance@acmecommerce.com',
-        full_name: 'Jordan Bell',
+        id: "30000000-0000-0000-0000-000000000007",
+        email: "finance@acmecommerce.com",
+        full_name: "Jordan Bell",
         password_hash: defaultPasswordHash,
-        role: 'finance',
+        role: "finance",
         organization_id: defaultOrgId,
-        organization_slug: 'acme-commerce',
-        organization_name: 'Acme Commerce Labs',
+        organization_slug: "acme-commerce",
+        organization_name: "Acme Commerce Labs",
         is_active: true,
         created_at: nowIso,
         updated_at: nowIso,
       },
       {
-        id: '30000000-0000-0000-0000-000000000008',
-        email: 'viewer@acmecommerce.com',
-        full_name: 'Chris Evans',
+        id: "30000000-0000-0000-0000-000000000008",
+        email: "viewer@acmecommerce.com",
+        full_name: "Chris Evans",
         password_hash: defaultPasswordHash,
-        role: 'viewer',
+        role: "viewer",
         organization_id: defaultOrgId,
-        organization_slug: 'acme-commerce',
-        organization_name: 'Acme Commerce Labs',
+        organization_slug: "acme-commerce",
+        organization_name: "Acme Commerce Labs",
         is_active: true,
         created_at: nowIso,
         updated_at: nowIso,
@@ -755,18 +801,20 @@ class PersistenceEngine {
     const orders: Order[] = seed.sampleOrders.map((so) => ({
       id: so.id,
       organization_id: defaultOrgId,
-      customer_id: 'cust-101',
+      customer_id: "cust-101",
       order_number: so.orderNumber,
-      status: so.status as any,
-      currency: 'USD',
+      status: so.status as OrderStatus,
+      currency: "USD",
       subtotal_minor: so.totalMinor,
       discount_minor: 0,
       shipping_minor: 0,
       tax_minor: 0,
       total_minor: so.totalMinor,
-      payment_status: so.status === 'pending_payment' ? 'unpaid' : 'paid',
-      fulfillment_status: ['packed', 'shipped', 'delivered'].includes(so.status) ? 'fulfilled' : 'unfulfilled',
-      risk_level: so.riskLevel as 'low' | 'medium' | 'high',
+      payment_status: so.status === "pending_payment" ? "unpaid" : "paid",
+      fulfillment_status: ["packed", "shipped", "delivered"].includes(so.status)
+        ? "fulfilled"
+        : "unfulfilled",
+      risk_level: so.riskLevel as "low" | "medium" | "high",
       shipping_address: {},
       billing_address: {},
       tags: [],
@@ -778,35 +826,35 @@ class PersistenceEngine {
     // Initial tasks
     const tasks: Task[] = [
       {
-        id: 'task-1',
+        id: "task-1",
         organization_id: defaultOrgId,
-        title: 'Review high-risk order ORD-10892',
-        description: 'Verify billing address with issuing bank before releasing fulfillment hold.',
-        status: 'todo',
-        priority: 'high',
-        team: 'Fulfillment',
+        title: "Review high-risk order ORD-10892",
+        description: "Verify billing address with issuing bank before releasing fulfillment hold.",
+        status: "todo",
+        priority: "high",
+        team: "Fulfillment",
         created_at: nowIso,
         updated_at: nowIso,
       },
       {
-        id: 'task-2',
+        id: "task-2",
         organization_id: defaultOrgId,
-        title: 'Conduct weekly cycle count for Zone A',
-        description: 'Scan bins A-01 through A-10 to calibrate available vs on-hand accuracy.',
-        status: 'in_progress',
-        priority: 'medium',
-        team: 'Warehouse',
+        title: "Conduct weekly cycle count for Zone A",
+        description: "Scan bins A-01 through A-10 to calibrate available vs on-hand accuracy.",
+        status: "in_progress",
+        priority: "medium",
+        team: "Warehouse",
         created_at: nowIso,
         updated_at: nowIso,
       },
       {
-        id: 'task-3',
+        id: "task-3",
         organization_id: defaultOrgId,
-        title: 'Approve vendor PO-402 for heavyweight fleece',
-        description: '3-way match confirmed. Ready for wire transfer authorization.',
-        status: 'done',
-        priority: 'high',
-        team: 'Purchasing',
+        title: "Approve vendor PO-402 for heavyweight fleece",
+        description: "3-way match confirmed. Ready for wire transfer authorization.",
+        status: "done",
+        priority: "high",
+        team: "Purchasing",
         created_at: nowIso,
         updated_at: nowIso,
       },
@@ -816,28 +864,28 @@ class PersistenceEngine {
     const subscriptions: Record<string, TenantSubscription> = {
       [defaultOrgId]: {
         organizationId: defaultOrgId,
-        planId: 'growth',
-        status: 'active',
+        planId: "growth",
+        status: "active",
         currentPeriodStart: nowIso,
         currentPeriodEnd: periodEnd,
         trialEnd: null,
         cancelAtPeriodEnd: false,
         gracePeriodEnd: null,
-        stripeCustomerId: 'cus_acme_prod',
-        stripeSubscriptionId: 'sub_growth_monthly',
+        stripeCustomerId: "cus_acme_prod",
+        stripeSubscriptionId: "sub_growth_monthly",
         isReadOnly: false,
       },
       [secondaryOrgId]: {
         organizationId: secondaryOrgId,
-        planId: 'starter',
-        status: 'active',
+        planId: "starter",
+        status: "active",
         currentPeriodStart: nowIso,
         currentPeriodEnd: periodEnd,
         trialEnd: null,
         cancelAtPeriodEnd: false,
         gracePeriodEnd: null,
-        stripeCustomerId: 'cus_acme_corp',
-        stripeSubscriptionId: 'sub_starter_monthly',
+        stripeCustomerId: "cus_acme_corp",
+        stripeSubscriptionId: "sub_starter_monthly",
         isReadOnly: false,
       },
     };
@@ -848,29 +896,29 @@ class PersistenceEngine {
       organization_id: defaultOrgId,
       title: sp.title,
       sku: sp.sku,
-      vendor: 'Acme Supply Co.',
-      product_type: 'Apparel',
-      status: idx % 10 === 0 ? 'draft' : 'active',
+      vendor: "Acme Supply Co.",
+      product_type: "Apparel",
+      status: idx % 10 === 0 ? "draft" : "active",
       price_minor: sp.priceMinor,
       cost_minor: sp.costMinor,
       on_hand: sp.onHand,
       committed: sp.committed,
       available: sp.available,
       reorder_point: 15,
-      tags: ['bestseller', 'core'],
+      tags: ["bestseller", "core"],
       created_at: nowIso,
       updated_at: nowIso,
     }));
 
-    const locations = ['East Coast DC', 'West Coast Hub', 'UK & EU 3PL'];
+    const locations = ["East Coast DC", "West Coast Hub", "UK & EU 3PL"];
     const defaultInventory: StoredInventoryItem[] = defaultProducts.map((p, idx) => {
       const loc = locations[idx % locations.length];
       const bin = `${String.fromCharCode(65 + (idx % 4))}-0${(idx % 9) + 1}-1${idx % 8}`;
       const daysOfStock = p.available === 0 ? 0 : Math.round((p.available / 2) * 1.5);
-      let status: 'ok' | 'low' | 'out' | 'overstock' = 'ok';
-      if (p.available === 0) status = 'out';
-      else if (p.available < 15) status = 'low';
-      else if (p.available > 100) status = 'overstock';
+      let status: "ok" | "low" | "out" | "overstock" = "ok";
+      if (p.available === 0) status = "out";
+      else if (p.available < 15) status = "low";
+      else if (p.available > 100) status = "overstock";
 
       return {
         id: `inv-${p.id}`,
@@ -893,72 +941,117 @@ class PersistenceEngine {
 
     const defaultCustomers: StoredCustomer[] = [
       {
-        id: 'cust-101',
+        id: "cust-101",
         organization_id: defaultOrgId,
-        email: 'alex.mercer@example.com',
-        first_name: 'Alex',
-        last_name: 'Mercer',
-        phone: '+1 212-555-0143',
+        email: "alex.mercer@example.com",
+        first_name: "Alex",
+        last_name: "Mercer",
+        phone: "+1 212-555-0143",
         orders_count: 14,
         total_spent_minor: 168000,
-        tags: ['vip', 'early-adopter'],
-        addresses: [{ street1: '142 Grand Street, Apt 4B', city: 'Brooklyn', state: 'NY', zip: '11249', country: 'US', isDefault: true }],
-        created_at: '2025-02-14T00:00:00Z',
+        tags: ["vip", "early-adopter"],
+        addresses: [
+          {
+            street1: "142 Grand Street, Apt 4B",
+            city: "Brooklyn",
+            state: "NY",
+            zip: "11249",
+            country: "US",
+            isDefault: true,
+          },
+        ],
+        created_at: "2025-02-14T00:00:00Z",
         updated_at: nowIso,
       },
       {
-        id: 'cust-102',
+        id: "cust-102",
         organization_id: defaultOrgId,
-        email: 'brianna.hayes@example.com',
-        first_name: 'Brianna',
-        last_name: 'Hayes',
-        phone: '+1 503-555-0182',
+        email: "brianna.hayes@example.com",
+        first_name: "Brianna",
+        last_name: "Hayes",
+        phone: "+1 503-555-0182",
         orders_count: 6,
         total_spent_minor: 72000,
-        tags: ['apparel-preferred'],
-        addresses: [{ street1: '882 Sunset Blvd', city: 'Portland', state: 'OR', zip: '97201', country: 'US', isDefault: true }],
-        created_at: '2025-05-10T00:00:00Z',
+        tags: ["apparel-preferred"],
+        addresses: [
+          {
+            street1: "882 Sunset Blvd",
+            city: "Portland",
+            state: "OR",
+            zip: "97201",
+            country: "US",
+            isDefault: true,
+          },
+        ],
+        created_at: "2025-05-10T00:00:00Z",
         updated_at: nowIso,
       },
       {
-        id: 'cust-103',
+        id: "cust-103",
         organization_id: defaultOrgId,
-        email: 'carlos.r@example.com',
-        first_name: 'Carlos',
-        last_name: 'Rivera',
-        phone: '+1 512-555-0199',
+        email: "carlos.r@example.com",
+        first_name: "Carlos",
+        last_name: "Rivera",
+        phone: "+1 512-555-0199",
         orders_count: 5,
         total_spent_minor: 48000,
-        tags: ['at-risk-warning'],
-        addresses: [{ street1: '402 Congress Ave', city: 'Austin', state: 'TX', zip: '78701', country: 'US', isDefault: true }],
-        created_at: '2025-01-10T00:00:00Z',
+        tags: ["at-risk-warning"],
+        addresses: [
+          {
+            street1: "402 Congress Ave",
+            city: "Austin",
+            state: "TX",
+            zip: "78701",
+            country: "US",
+            isDefault: true,
+          },
+        ],
+        created_at: "2025-01-10T00:00:00Z",
         updated_at: nowIso,
       },
       {
-        id: 'cust-104',
+        id: "cust-104",
         organization_id: defaultOrgId,
-        email: 'diana.prince@example.com',
-        first_name: 'Diana',
-        last_name: 'Prince',
-        phone: '+1 312-555-0128',
+        email: "diana.prince@example.com",
+        first_name: "Diana",
+        last_name: "Prince",
+        phone: "+1 312-555-0128",
         orders_count: 9,
         total_spent_minor: 112000,
-        tags: ['vip'],
-        addresses: [{ street1: '200 E Randolph St', city: 'Chicago', state: 'IL', zip: '60601', country: 'US', isDefault: true }],
-        created_at: '2025-03-22T00:00:00Z',
+        tags: ["vip"],
+        addresses: [
+          {
+            street1: "200 E Randolph St",
+            city: "Chicago",
+            state: "IL",
+            zip: "60601",
+            country: "US",
+            isDefault: true,
+          },
+        ],
+        created_at: "2025-03-22T00:00:00Z",
         updated_at: nowIso,
       },
     ];
 
     const defaultApiKeys: StoredApiKey[] = [
       {
-        id: 'key_demo_live',
+        id: "key_demo_live",
         organization_id: defaultOrgId,
-        name: 'Production ERP Connector',
-        key_prefix: 'sf_live_',
-        hashed_key: createHash('sha256').update('sf_live_demo1234567890abcdef12345678', 'utf8').digest('hex'),
-        preview: 'sf_live_...5678',
-        scopes: ['orders:read', 'orders:write', 'inventory:read', 'inventory:write', 'products:read', 'webhooks:manage'],
+        name: "Production ERP Connector",
+        key_prefix: "sf_live_",
+        hashed_key: createHash("sha256")
+          .update("sf_live_demo1234567890abcdef12345678", "utf8")
+          .digest("hex"),
+        preview: "sf_live_...5678",
+        scopes: [
+          "orders:read",
+          "orders:write",
+          "inventory:read",
+          "inventory:write",
+          "products:read",
+          "webhooks:manage",
+        ],
         rate_limit_per_min: 120,
         created_at: nowIso,
         revoked_at: null,
@@ -967,11 +1060,11 @@ class PersistenceEngine {
 
     const defaultOutboundWebhooks: StoredOutboundWebhook[] = [
       {
-        id: 'wh_sub_01',
+        id: "wh_sub_01",
         organization_id: defaultOrgId,
-        target_url: 'https://erp.example.com/webhooks/storefront',
-        secret: 'whsec_client_secret_998124',
-        subscribed_events: ['order.created', 'order.shipped', 'inventory.adjusted'],
+        target_url: "https://erp.example.com/webhooks/storefront",
+        secret: "whsec_client_secret_998124",
+        subscribed_events: ["order.created", "order.shipped", "inventory.adjusted"],
         enabled: true,
         created_at: nowIso,
       },
@@ -979,35 +1072,35 @@ class PersistenceEngine {
 
     const defaultLocations: StoredWarehouseLocation[] = [
       {
-        id: 'loc-east',
+        id: "loc-east",
         organization_id: defaultOrgId,
-        name: 'East Coast DC',
-        code: 'NYC-DC1',
-        city: 'Brooklyn',
-        state: 'NY',
-        country: 'US',
+        name: "East Coast DC",
+        code: "NYC-DC1",
+        city: "Brooklyn",
+        state: "NY",
+        country: "US",
         is_default: true,
         created_at: nowIso,
       },
       {
-        id: 'loc-west',
+        id: "loc-west",
         organization_id: defaultOrgId,
-        name: 'West Coast Hub',
-        code: 'LAX-DC2',
-        city: 'Los Angeles',
-        state: 'CA',
-        country: 'US',
+        name: "West Coast Hub",
+        code: "LAX-DC2",
+        city: "Los Angeles",
+        state: "CA",
+        country: "US",
         is_default: false,
         created_at: nowIso,
       },
       {
-        id: 'loc-eu',
+        id: "loc-eu",
         organization_id: defaultOrgId,
-        name: 'UK & EU 3PL',
-        code: 'LON-3PL',
-        city: 'London',
-        state: 'LDN',
-        country: 'GB',
+        name: "UK & EU 3PL",
+        code: "LON-3PL",
+        city: "London",
+        state: "LDN",
+        country: "GB",
         is_default: false,
         created_at: nowIso,
       },
@@ -1015,14 +1108,14 @@ class PersistenceEngine {
 
     const defaultBundles: StoredBundle[] = [
       {
-        id: 'bnd-starter-kit',
+        id: "bnd-starter-kit",
         organization_id: defaultOrgId,
-        bundle_sku: 'KIT-WINTER-STARTER',
-        title: 'Winter Essential Bundle (Hoodie + Tee)',
+        bundle_sku: "KIT-WINTER-STARTER",
+        title: "Winter Essential Bundle (Hoodie + Tee)",
         price_minor: 11000,
         components: [
-          { sku: defaultProducts[0]?.sku || 'HOODIE-BLK-M', qtyPerBundle: 1 },
-          { sku: defaultProducts[1]?.sku || 'TEE-WHT-L', qtyPerBundle: 1 },
+          { sku: defaultProducts[0]?.sku || "HOODIE-BLK-M", qtyPerBundle: 1 },
+          { sku: defaultProducts[1]?.sku || "TEE-WHT-L", qtyPerBundle: 1 },
         ],
         created_at: nowIso,
       },
@@ -1030,60 +1123,75 @@ class PersistenceEngine {
 
     const defaultSuppliers: StoredSupplier[] = [
       {
-        id: 'sup-1',
+        id: "sup-1",
         organization_id: defaultOrgId,
-        name: 'Pacific Mills & Textiles',
-        code: 'PAC-MILLS',
-        contactName: 'David Chen',
-        email: 'dchen@pacificmills.example.com',
-        phone: '+1 415-555-0912',
+        name: "Pacific Mills & Textiles",
+        code: "PAC-MILLS",
+        contactName: "David Chen",
+        email: "dchen@pacificmills.example.com",
+        phone: "+1 415-555-0912",
         leadTimeDays: 14,
         moq: 100,
-        paymentTerms: 'Net 30',
-        currency: 'USD',
-        scorecard: { onTimeDeliveryRate: 98.4, qualityPassRate: 99.2, activePosCount: 1, totalSpendMinor: 48500000 },
+        paymentTerms: "Net 30",
+        currency: "USD",
+        scorecard: {
+          onTimeDeliveryRate: 98.4,
+          qualityPassRate: 99.2,
+          activePosCount: 1,
+          totalSpendMinor: 48500000,
+        },
       },
       {
-        id: 'sup-2',
+        id: "sup-2",
         organization_id: defaultOrgId,
-        name: 'Atlas Garment Manufacturing',
-        code: 'ATLAS-GARMENT',
-        contactName: 'Elena Rostova',
-        email: 'elena@atlasgarment.example.com',
-        phone: '+1 312-555-0814',
+        name: "Atlas Garment Manufacturing",
+        code: "ATLAS-GARMENT",
+        contactName: "Elena Rostova",
+        email: "elena@atlasgarment.example.com",
+        phone: "+1 312-555-0814",
         leadTimeDays: 21,
         moq: 250,
-        paymentTerms: 'Net 45',
-        currency: 'USD',
-        scorecard: { onTimeDeliveryRate: 94.1, qualityPassRate: 97.8, activePosCount: 1, totalSpendMinor: 32000000 },
+        paymentTerms: "Net 45",
+        currency: "USD",
+        scorecard: {
+          onTimeDeliveryRate: 94.1,
+          qualityPassRate: 97.8,
+          activePosCount: 1,
+          totalSpendMinor: 32000000,
+        },
       },
       {
-        id: 'sup-3',
+        id: "sup-3",
         organization_id: defaultOrgId,
-        name: 'Summit Headwear & Accessories',
-        code: 'SUMMIT-CAPS',
-        contactName: 'Marcus Wright',
-        email: 'mwright@summitaccessories.example.com',
-        phone: '+1 206-555-0199',
+        name: "Summit Headwear & Accessories",
+        code: "SUMMIT-CAPS",
+        contactName: "Marcus Wright",
+        email: "mwright@summitaccessories.example.com",
+        phone: "+1 206-555-0199",
         leadTimeDays: 10,
         moq: 50,
-        paymentTerms: 'Net 15',
-        currency: 'USD',
-        scorecard: { onTimeDeliveryRate: 99.5, qualityPassRate: 99.8, activePosCount: 0, totalSpendMinor: 14500000 },
+        paymentTerms: "Net 15",
+        currency: "USD",
+        scorecard: {
+          onTimeDeliveryRate: 99.5,
+          qualityPassRate: 99.8,
+          activePosCount: 0,
+          totalSpendMinor: 14500000,
+        },
       },
     ];
 
     const defaultPurchaseOrders: StoredPurchaseOrder[] = [
       {
-        id: 'po-101',
+        id: "po-101",
         organization_id: defaultOrgId,
-        poNumber: 'PO-2026-089',
-        supplierName: 'Pacific Mills & Textiles',
-        supplierCode: 'PAC-MILLS',
-        supplierEmail: 'dchen@pacificmills.example.com',
-        status: 'confirmed',
-        orderDate: '2026-10-24T00:00:00Z',
-        expectedDeliveryDate: '2026-11-07T00:00:00Z',
+        poNumber: "PO-2026-089",
+        supplierName: "Pacific Mills & Textiles",
+        supplierCode: "PAC-MILLS",
+        supplierEmail: "dchen@pacificmills.example.com",
+        status: "confirmed",
+        orderDate: "2026-10-24T00:00:00Z",
+        expectedDeliveryDate: "2026-11-07T00:00:00Z",
         itemsCount: 200,
         totalGoodsMinor: 480000,
         freightCostMinor: 35000,
@@ -1091,17 +1199,17 @@ class PersistenceEngine {
         totalLandedCostMinor: 527500,
         lines: [
           {
-            id: 'l-1',
-            sku: defaultProducts[0]?.sku || 'HOODIE-BLK-M',
-            title: defaultProducts[0]?.title || 'Heavyweight Fleece Hoodie (Black / M)',
+            id: "l-1",
+            sku: defaultProducts[0]?.sku || "HOODIE-BLK-M",
+            title: defaultProducts[0]?.title || "Heavyweight Fleece Hoodie (Black / M)",
             quantityOrdered: 100,
             quantityReceived: 0,
             unitCostMinor: 2400,
           },
           {
-            id: 'l-2',
-            sku: defaultProducts[1]?.sku || 'TEE-WHT-L',
-            title: defaultProducts[1]?.title || 'Classic Cotton Tee (White / L)',
+            id: "l-2",
+            sku: defaultProducts[1]?.sku || "TEE-WHT-L",
+            title: defaultProducts[1]?.title || "Classic Cotton Tee (White / L)",
             quantityOrdered: 100,
             quantityReceived: 0,
             unitCostMinor: 2400,
@@ -1109,15 +1217,15 @@ class PersistenceEngine {
         ],
       },
       {
-        id: 'po-102',
+        id: "po-102",
         organization_id: defaultOrgId,
-        poNumber: 'PO-2026-090',
-        supplierName: 'Atlas Garment Manufacturing',
-        supplierCode: 'ATLAS-GARMENT',
-        supplierEmail: 'elena@atlasgarment.example.com',
-        status: 'sent',
-        orderDate: '2026-10-28T00:00:00Z',
-        expectedDeliveryDate: '2026-11-18T00:00:00Z',
+        poNumber: "PO-2026-090",
+        supplierName: "Atlas Garment Manufacturing",
+        supplierCode: "ATLAS-GARMENT",
+        supplierEmail: "elena@atlasgarment.example.com",
+        status: "sent",
+        orderDate: "2026-10-28T00:00:00Z",
+        expectedDeliveryDate: "2026-11-18T00:00:00Z",
         itemsCount: 500,
         totalGoodsMinor: 400000,
         freightCostMinor: 28000,
@@ -1125,9 +1233,9 @@ class PersistenceEngine {
         totalLandedCostMinor: 428000,
         lines: [
           {
-            id: 'l-3',
-            sku: defaultProducts[1]?.sku || 'TEE-WHT-L',
-            title: defaultProducts[1]?.title || 'Classic Cotton Tee (White / L)',
+            id: "l-3",
+            sku: defaultProducts[1]?.sku || "TEE-WHT-L",
+            title: defaultProducts[1]?.title || "Classic Cotton Tee (White / L)",
             quantityOrdered: 500,
             quantityReceived: 0,
             unitCostMinor: 800,
@@ -1136,244 +1244,318 @@ class PersistenceEngine {
       },
     ];
 
+    const nowMs = Date.now();
     const defaultReturns: StoredReturnRecord[] = [
       {
-        id: 'ret-1001',
+        id: "ret-1001",
         organization_id: defaultOrgId,
-        rmaNumber: 'RMA-90812',
-        orderNumber: 'ORD-10842',
-        customerName: 'Marcus Vance',
-        customerEmail: 'm.vance@example.com',
-        sku: defaultProducts[0]?.sku || 'HOODIE-BLK-M',
+        rmaNumber: "RMA-90812",
+        orderNumber: "ORD-10842",
+        customerName: "Marcus Vance",
+        customerEmail: "m.vance@example.com",
+        sku: defaultProducts[0]?.sku || "HOODIE-BLK-M",
         quantity: 1,
-        reason: 'wrong_size',
-        resolution: 'exchange',
-        exchangeSku: 'HOODIE-BLK-L',
-        status: 'received',
+        reason: "wrong_size",
+        resolution: "exchange",
+        exchangeSku: "HOODIE-BLK-L",
+        status: "received",
         conditionGrade: null,
         refundAmountMinor: 8500,
-        createdAt: '2026-10-30T14:10:00Z',
+        createdAt: "2026-10-30T14:10:00Z",
       },
       {
-        id: 'ret-1002',
+        id: "ret-1002",
         organization_id: defaultOrgId,
-        rmaNumber: 'RMA-90813',
-        orderNumber: 'ORD-10839',
-        customerName: 'Sarah Jenkins',
-        customerEmail: 's.jenkins@example.com',
-        sku: defaultProducts[2]?.sku || 'JACKET-DWN-L',
+        rmaNumber: "RMA-90813",
+        orderNumber: "ORD-10839",
+        customerName: "Sarah Jenkins",
+        customerEmail: "s.jenkins@example.com",
+        sku: defaultProducts[2]?.sku || "JACKET-DWN-L",
         quantity: 1,
-        reason: 'damaged',
-        resolution: 'refund',
-        status: 'in_transit',
+        reason: "damaged",
+        resolution: "refund",
+        status: "in_transit",
         conditionGrade: null,
         refundAmountMinor: 19500,
-        createdAt: '2026-10-31T09:20:00Z',
+        createdAt: "2026-10-31T09:20:00Z",
       },
       {
-        id: 'ret-1003',
+        id: "ret-1003",
         organization_id: defaultOrgId,
-        rmaNumber: 'RMA-90809',
-        orderNumber: 'ORD-10825',
-        customerName: 'Elena Rostova',
-        customerEmail: 'elena.r@example.com',
-        sku: defaultProducts[1]?.sku || 'TEE-WHT-L',
+        rmaNumber: "RMA-90809",
+        orderNumber: "ORD-10825",
+        customerName: "Elena Rostova",
+        customerEmail: "elena.r@example.com",
+        sku: defaultProducts[1]?.sku || "TEE-WHT-L",
         quantity: 2,
-        reason: 'changed_mind',
-        resolution: 'store_credit',
+        reason: "changed_mind",
+        resolution: "store_credit",
         bonusCreditMinor: 560,
-        status: 'graded',
-        conditionGrade: 'restock',
+        status: "graded",
+        conditionGrade: "restock",
         refundAmountMinor: 5600,
-        targetBin: 'A-01-01',
-        createdAt: '2026-10-28T16:45:00Z',
+        targetBin: "A-01-01",
+        createdAt: "2026-10-28T16:45:00Z",
       },
     ];
 
-    const nowMs = Date.now();
     const defaultSupportTickets: StoredSupportTicket[] = [
       {
-        id: 'tkt-401',
+        id: "tkt-401",
         organization_id: defaultOrgId,
-        ticketNumber: 'TICK-1049',
-        customerId: 'cust-101',
-        customerName: 'Alex Mercer',
-        customerEmail: 'alex.mercer@example.com',
-        orderNumber: orders[0]?.order_number || 'ORD-10892',
-        subject: 'Where is my order? Need delivery confirmation for apartment gate',
-        priority: 'high',
-        status: 'open',
-        channel: 'email',
+        ticketNumber: "TICK-1049",
+        customerId: "cust-101",
+        customerName: "Alex Mercer",
+        customerEmail: "alex.mercer@example.com",
+        orderNumber: orders[0]?.order_number || "ORD-10892",
+        subject: "Where is my order? Need delivery confirmation for apartment gate",
+        priority: "high",
+        status: "open",
+        channel: "email",
         createdAt: new Date(nowMs - 90 * 60000).toISOString(),
         firstResponseDueIso: new Date(nowMs + 150 * 60000).toISOString(),
         messages: [
           {
-            id: 'msg-1',
-            author: 'Alex Mercer',
-            role: 'customer',
-            content: 'Hi! Could you confirm delivery instructions include gate code #4421?',
+            id: "msg-1",
+            author: "Alex Mercer",
+            role: "customer",
+            content: "Hi! Could you confirm delivery instructions include gate code #4421?",
             timestamp: new Date(nowMs - 90 * 60000).toISOString(),
           },
         ],
       },
       {
-        id: 'tkt-402',
+        id: "tkt-402",
         organization_id: defaultOrgId,
-        ticketNumber: 'TICK-1050',
-        customerId: 'cust-102',
-        customerName: 'Brianna Hayes',
-        customerEmail: 'brianna.hayes@example.com',
-        orderNumber: orders[1]?.order_number || 'ORD-10893',
-        subject: 'Wrong size received, need to exchange for a Medium',
-        priority: 'medium',
-        status: 'open',
-        channel: 'chat',
+        ticketNumber: "TICK-1050",
+        customerId: "cust-102",
+        customerName: "Brianna Hayes",
+        customerEmail: "brianna.hayes@example.com",
+        orderNumber: orders[1]?.order_number || "ORD-10893",
+        subject: "Wrong size received, need to exchange for a Medium",
+        priority: "medium",
+        status: "open",
+        channel: "chat",
         createdAt: new Date(nowMs - 40 * 60000).toISOString(),
         firstResponseDueIso: new Date(nowMs + 680 * 60000).toISOString(),
         messages: [
           {
-            id: 'msg-2',
-            author: 'Brianna Hayes',
-            role: 'customer',
-            content: 'Received Large instead of Medium — can we swap this quickly?',
+            id: "msg-2",
+            author: "Brianna Hayes",
+            role: "customer",
+            content: "Received Large instead of Medium — can we swap this quickly?",
             timestamp: new Date(nowMs - 40 * 60000).toISOString(),
           },
         ],
       },
       {
-        id: 'tkt-403',
+        id: "tkt-403",
         organization_id: defaultOrgId,
-        ticketNumber: 'TICK-1045',
-        customerId: 'cust-103',
-        customerName: 'Carlos Rivera',
-        customerEmail: 'carlos.r@example.com',
-        orderNumber: orders[2]?.order_number || 'ORD-10894',
-        subject: 'Urgent: Address was entered incorrectly before shipment',
-        priority: 'urgent',
-        status: 'open',
-        channel: 'sms',
+        ticketNumber: "TICK-1045",
+        customerId: "cust-103",
+        customerName: "Carlos Rivera",
+        customerEmail: "carlos.r@example.com",
+        orderNumber: orders[2]?.order_number || "ORD-10894",
+        subject: "Urgent: Address was entered incorrectly before shipment",
+        priority: "urgent",
+        status: "open",
+        channel: "sms",
         createdAt: new Date(nowMs - 50 * 60000).toISOString(),
         firstResponseDueIso: new Date(nowMs + 10 * 60000).toISOString(),
         messages: [
           {
-            id: 'msg-3',
-            author: 'Carlos Rivera',
-            role: 'customer',
-            content: 'Please update apartment to 4B before it leaves the warehouse!',
+            id: "msg-3",
+            author: "Carlos Rivera",
+            role: "customer",
+            content: "Please update apartment to 4B before it leaves the warehouse!",
             timestamp: new Date(nowMs - 50 * 60000).toISOString(),
           },
         ],
       },
     ];
 
+    const nowUtc = new Date(nowMs);
+    const ledgerIso = (daysAgo: number) => {
+      const d = new Date(nowMs - daysAgo * 24 * 60 * 60 * 1000);
+      if (
+        d.getUTCFullYear() !== nowUtc.getUTCFullYear() ||
+        d.getUTCMonth() !== nowUtc.getUTCMonth()
+      ) {
+        return new Date(
+          Date.UTC(nowUtc.getUTCFullYear(), nowUtc.getUTCMonth(), 1, 9, 0, 0)
+        ).toISOString();
+      }
+      return d.toISOString();
+    };
+
     const defaultLedgerTransactions: StoredLedgerTransaction[] = [
       {
-        id: 'tx-rev-101',
+        id: "tx-rev-101",
         organization_id: defaultOrgId,
-        entryNumber: 'JE-REV-01',
-        occurredAtIso: '2026-10-15T14:32:00Z',
-        description: 'E-Commerce Online Store Sales (Shopify/Stripe)',
-        category: 'revenue',
+        entryNumber: "JE-REV-01",
+        occurredAtIso: ledgerIso(3),
+        description: "E-Commerce Online Store Sales (Shopify/Stripe)",
+        category: "revenue",
         lines: [
-          { accountId: '101', accountName: 'Stripe Settlement Account', debitMinor: 14850000, creditMinor: 0 },
-          { accountId: '401', accountName: 'Product Sales Revenue', debitMinor: 0, creditMinor: 14850000 },
+          {
+            accountId: "101",
+            accountName: "Stripe Settlement Account",
+            debitMinor: 14850000,
+            creditMinor: 0,
+          },
+          {
+            accountId: "401",
+            accountName: "Product Sales Revenue",
+            debitMinor: 0,
+            creditMinor: 14850000,
+          },
         ],
       },
       {
-        id: 'tx-rev-102',
+        id: "tx-rev-102",
         organization_id: defaultOrgId,
-        entryNumber: 'JE-REV-02',
-        occurredAtIso: '2026-10-25T11:20:00Z',
-        description: 'Wholesale B2B Order Settlement',
-        category: 'revenue',
+        entryNumber: "JE-REV-02",
+        occurredAtIso: ledgerIso(2),
+        description: "Wholesale B2B Order Settlement",
+        category: "revenue",
         lines: [
-          { accountId: '102', accountName: 'Bank Operating Account', debitMinor: 2500000, creditMinor: 0 },
-          { accountId: '402', accountName: 'Wholesale Revenue', debitMinor: 0, creditMinor: 2500000 },
+          {
+            accountId: "102",
+            accountName: "Bank Operating Account",
+            debitMinor: 2500000,
+            creditMinor: 0,
+          },
+          {
+            accountId: "402",
+            accountName: "Wholesale Revenue",
+            debitMinor: 0,
+            creditMinor: 2500000,
+          },
         ],
       },
       {
-        id: 'tx-ref-101',
+        id: "tx-ref-101",
         organization_id: defaultOrgId,
-        entryNumber: 'JE-REF-01',
-        occurredAtIso: '2026-10-28T16:05:00Z',
-        description: 'Customer Returns & Order Refunds',
-        category: 'refund',
+        entryNumber: "JE-REF-01",
+        occurredAtIso: ledgerIso(1),
+        description: "Customer Returns & Order Refunds",
+        category: "refund",
         lines: [
-          { accountId: '403', accountName: 'Returns & Allowances', debitMinor: 680000, creditMinor: 0 },
-          { accountId: '101', accountName: 'Stripe Settlement Account', debitMinor: 0, creditMinor: 680000 },
+          {
+            accountId: "403",
+            accountName: "Returns & Allowances",
+            debitMinor: 680000,
+            creditMinor: 0,
+          },
+          {
+            accountId: "101",
+            accountName: "Stripe Settlement Account",
+            debitMinor: 0,
+            creditMinor: 680000,
+          },
         ],
       },
       {
-        id: 'tx-cogs-101',
+        id: "tx-cogs-101",
         organization_id: defaultOrgId,
-        entryNumber: 'JE-COGS-01',
-        occurredAtIso: '2026-10-31T23:59:00Z',
-        description: 'Inventory Cost of Sold Items (Weighted Average)',
-        category: 'cogs',
+        entryNumber: "JE-COGS-01",
+        occurredAtIso: ledgerIso(1),
+        description: "Inventory Cost of Sold Items (Weighted Average)",
+        category: "cogs",
         lines: [
-          { accountId: '501', accountName: 'Cost of Goods Sold (COGS)', debitMinor: 6250000, creditMinor: 0 },
-          { accountId: '120', accountName: 'Inventory Asset', debitMinor: 0, creditMinor: 6250000 },
+          {
+            accountId: "501",
+            accountName: "Cost of Goods Sold (COGS)",
+            debitMinor: 6250000,
+            creditMinor: 0,
+          },
+          { accountId: "120", accountName: "Inventory Asset", debitMinor: 0, creditMinor: 6250000 },
         ],
       },
       {
-        id: 'tx-ship-101',
+        id: "tx-ship-101",
         organization_id: defaultOrgId,
-        entryNumber: 'JE-SHIP-01',
-        occurredAtIso: '2026-10-31T23:59:00Z',
-        description: 'USPS & UPS Outbound Postage Costs',
-        category: 'shipping',
+        entryNumber: "JE-SHIP-01",
+        occurredAtIso: ledgerIso(1),
+        description: "USPS & UPS Outbound Postage Costs",
+        category: "shipping",
         lines: [
-          { accountId: '601', accountName: 'Freight & Outbound Shipping Expense', debitMinor: 1420000, creditMinor: 0 },
-          { accountId: '101', accountName: 'Cash', debitMinor: 0, creditMinor: 1420000 },
+          {
+            accountId: "601",
+            accountName: "Freight & Outbound Shipping Expense",
+            debitMinor: 1420000,
+            creditMinor: 0,
+          },
+          { accountId: "101", accountName: "Cash", debitMinor: 0, creditMinor: 1420000 },
         ],
       },
       {
-        id: 'tx-fee-101',
+        id: "tx-fee-101",
         organization_id: defaultOrgId,
-        entryNumber: 'JE-FEE-01',
-        occurredAtIso: '2026-10-31T23:59:00Z',
-        description: 'Stripe & PayPal Merchant Processing Fees (2.9% + 30c)',
-        category: 'processor_fee',
+        entryNumber: "JE-FEE-01",
+        occurredAtIso: ledgerIso(0),
+        description: "Stripe & PayPal Merchant Processing Fees (2.9% + 30c)",
+        category: "processor_fee",
         lines: [
-          { accountId: '602', accountName: 'Payment Processor Fees', debitMinor: 512000, creditMinor: 0 },
-          { accountId: '101', accountName: 'Stripe Settlement Account', debitMinor: 0, creditMinor: 512000 },
+          {
+            accountId: "602",
+            accountName: "Payment Processor Fees",
+            debitMinor: 512000,
+            creditMinor: 0,
+          },
+          {
+            accountId: "101",
+            accountName: "Stripe Settlement Account",
+            debitMinor: 0,
+            creditMinor: 512000,
+          },
         ],
       },
       {
-        id: 'tx-ad-101',
+        id: "tx-ad-101",
         organization_id: defaultOrgId,
-        entryNumber: 'JE-AD-01',
-        occurredAtIso: '2026-10-31T23:59:00Z',
-        description: 'Meta Ads & Google Shopping Paid Customer Acquisition',
-        category: 'ad_spend',
+        entryNumber: "JE-AD-01",
+        occurredAtIso: ledgerIso(0),
+        description: "Meta Ads & Google Shopping Paid Customer Acquisition",
+        category: "ad_spend",
         lines: [
-          { accountId: '603', accountName: 'Digital Advertising Expense', debitMinor: 2850000, creditMinor: 0 },
-          { accountId: '102', accountName: 'Bank Operating Account', debitMinor: 0, creditMinor: 2850000 },
+          {
+            accountId: "603",
+            accountName: "Digital Advertising Expense",
+            debitMinor: 2850000,
+            creditMinor: 0,
+          },
+          {
+            accountId: "102",
+            accountName: "Bank Operating Account",
+            debitMinor: 0,
+            creditMinor: 2850000,
+          },
         ],
       },
     ];
 
     const defaultCampaigns: StoredCampaign[] = [
       {
-        id: 'cmp-1',
+        id: "cmp-1",
         organization_id: defaultOrgId,
-        name: 'Fall Outerwear Launch 2026',
-        channel: 'Meta Ads (Instagram & Facebook)',
-        status: 'active',
-        startDate: '2026-10-01',
-        endDate: '2026-10-31',
+        name: "Fall Outerwear Launch 2026",
+        channel: "Meta Ads (Instagram & Facebook)",
+        status: "active",
+        startDate: "2026-10-01",
+        endDate: "2026-10-31",
         adSpendMinor: 1450000,
         attributedRevenueMinor: 6800000,
         newCustomersCount: 320,
       },
       {
-        id: 'cmp-2',
+        id: "cmp-2",
         organization_id: defaultOrgId,
-        name: 'Google Shopping Brand Search',
-        channel: 'Google Ads',
-        status: 'active',
-        startDate: '2026-10-01',
-        endDate: '2026-10-31',
+        name: "Google Shopping Brand Search",
+        channel: "Google Ads",
+        status: "active",
+        startDate: "2026-10-01",
+        endDate: "2026-10-31",
         adSpendMinor: 850000,
         attributedRevenueMinor: 4650000,
         newCustomersCount: 195,
@@ -1382,62 +1564,62 @@ class PersistenceEngine {
 
     const defaultDiscounts: StoredDiscount[] = [
       {
-        id: 'disc-1',
+        id: "disc-1",
         organization_id: defaultOrgId,
-        code: 'WELCOME15',
-        type: 'percentage',
+        code: "WELCOME15",
+        type: "percentage",
         value: 15,
         minPurchaseMinor: 5000,
         usageCount: 142,
         maxUses: 500,
-        status: 'active',
-        expiresAt: '2026-12-31',
+        status: "active",
+        expiresAt: "2026-12-31",
       },
       {
-        id: 'disc-2',
+        id: "disc-2",
         organization_id: defaultOrgId,
-        code: 'FREESHIP75',
-        type: 'free_shipping',
+        code: "FREESHIP75",
+        type: "free_shipping",
         value: 0,
         minPurchaseMinor: 7500,
         usageCount: 89,
         maxUses: 300,
-        status: 'active',
-        expiresAt: '2026-12-31',
+        status: "active",
+        expiresAt: "2026-12-31",
       },
     ];
 
     const defaultMarketingChannels: StoredMarketingChannel[] = [
       {
-        id: 'mch-meta-default',
+        id: "mch-meta-default",
         organization_id: defaultOrgId,
-        platform: 'meta_ads',
-        name: 'Acme Meta Ads (IG/FB)',
-        account_id: 'act_10492038491',
-        tracking_mode: 'Server CAPI + Pixel',
-        utm_source: 'instagram',
-        utm_medium: 'paid_social',
-        status: 'connected',
+        platform: "meta_ads",
+        name: "Acme Meta Ads (IG/FB)",
+        account_id: "act_10492038491",
+        tracking_mode: "Server CAPI + Pixel",
+        utm_source: "instagram",
+        utm_medium: "paid_social",
+        status: "connected",
         ad_spend_synced_minor: 1450000,
         attributed_revenue_minor: 6800000,
         campaigns_count: 1,
-        last_sync_at: '2 mins ago',
+        last_sync_at: "2 mins ago",
         created_at: nowIso,
       },
       {
-        id: 'mch-google-default',
+        id: "mch-google-default",
         organization_id: defaultOrgId,
-        platform: 'google_ads',
-        name: 'Acme Google Shopping',
-        account_id: '482-910-3341',
-        tracking_mode: 'Enhanced Conversions + Gtag',
-        utm_source: 'google',
-        utm_medium: 'cpc',
-        status: 'connected',
+        platform: "google_ads",
+        name: "Acme Google Shopping",
+        account_id: "482-910-3341",
+        tracking_mode: "Enhanced Conversions + Gtag",
+        utm_source: "google",
+        utm_medium: "cpc",
+        status: "connected",
         ad_spend_synced_minor: 850000,
         attributed_revenue_minor: 4650000,
         campaigns_count: 1,
-        last_sync_at: '5 mins ago',
+        last_sync_at: "5 mins ago",
         created_at: nowIso,
       },
     ];
@@ -1494,7 +1676,9 @@ class PersistenceEngine {
 
   public updateOrganization(
     id: string,
-    updates: Partial<Pick<Organization, 'name' | 'default_currency' | 'reporting_currency' | 'timezone'>>
+    updates: Partial<
+      Pick<Organization, "name" | "default_currency" | "reporting_currency" | "timezone">
+    >
   ): Organization | null {
     const state = this.ensureLoaded();
     const org = state.organizations.find((o) => o.id === id);
@@ -1541,14 +1725,14 @@ class PersistenceEngine {
   }): Organization {
     const state = this.ensureLoaded();
     const nowIso = new Date().toISOString();
-    const id = randomBytes(16).toString('hex');
+    const id = randomBytes(16).toString("hex");
     const baseSlug = (data.slug || data.name)
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
 
     // Ensure unique slug
-    let uniqueSlug = baseSlug || 'store';
+    let uniqueSlug = baseSlug || "store";
     let counter = 1;
     while (state.organizations.some((o) => o.slug === uniqueSlug)) {
       uniqueSlug = `${baseSlug}-${counter}`;
@@ -1560,9 +1744,9 @@ class PersistenceEngine {
       organization_id: id,
       name: data.name,
       slug: uniqueSlug,
-      default_currency: data.defaultCurrency || 'USD',
-      reporting_currency: data.defaultCurrency || 'USD',
-      timezone: data.timezone || 'America/New_York (EST)',
+      default_currency: data.defaultCurrency || "USD",
+      reporting_currency: data.defaultCurrency || "USD",
+      timezone: data.timezone || "America/New_York (EST)",
       created_at: nowIso,
       updated_at: nowIso,
     };
@@ -1572,24 +1756,25 @@ class PersistenceEngine {
     // Seed starter onboarding tasks for new organization
     state.tasks.push(
       {
-        id: `task-${randomBytes(6).toString('hex')}`,
+        id: `task-${randomBytes(6).toString("hex")}`,
         organization_id: id,
-        title: 'Connect your Shopify or WooCommerce store',
-        description: 'Navigate to Integrations and connect your primary sales channel to sync live orders.',
-        status: 'todo',
-        priority: 'high',
-        team: 'Operations',
+        title: "Connect your Shopify or WooCommerce store",
+        description:
+          "Navigate to Integrations and connect your primary sales channel to sync live orders.",
+        status: "todo",
+        priority: "high",
+        team: "Operations",
         created_at: nowIso,
         updated_at: nowIso,
       },
       {
-        id: `task-${randomBytes(6).toString('hex')}`,
+        id: `task-${randomBytes(6).toString("hex")}`,
         organization_id: id,
-        title: 'Configure warehouse pack station & thermal printer',
-        description: 'Set default 4x6 label formats and integrate carrier credentials.',
-        status: 'todo',
-        priority: 'medium',
-        team: 'Warehouse',
+        title: "Configure warehouse pack station & thermal printer",
+        description: "Set default 4x6 label formats and integrate carrier credentials.",
+        status: "todo",
+        priority: "medium",
+        team: "Warehouse",
         created_at: nowIso,
         updated_at: nowIso,
       }
@@ -1600,8 +1785,8 @@ class PersistenceEngine {
     const trialEnd = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
     state.subscriptions[id] = {
       organizationId: id,
-      planId: 'growth',
-      status: 'trialing',
+      planId: "growth",
+      status: "trialing",
       currentPeriodStart: nowIso,
       currentPeriodEnd: trialEnd,
       trialEnd,
@@ -1653,9 +1838,9 @@ class PersistenceEngine {
     }
 
     const nowIso = new Date().toISOString();
-    const userId = randomBytes(16).toString('hex');
+    const userId = randomBytes(16).toString("hex");
     const passwordHash = hashPassword(data.password);
-    const role = data.role || 'owner_admin';
+    const role = data.role || "owner_admin";
 
     const newUser: StoredUser = {
       id: userId,
@@ -1674,7 +1859,7 @@ class PersistenceEngine {
     state.users.push(newUser);
 
     state.memberships.push({
-      id: `mem-${randomBytes(6).toString('hex')}`,
+      id: `mem-${randomBytes(6).toString("hex")}`,
       organization_id: data.organizationId,
       user_id: userId,
       role,
@@ -1695,7 +1880,11 @@ class PersistenceEngine {
     }
 
     // Non-production fallback for pre-seeded demo accounts
-    if (process.env.NODE_ENV !== 'production' && password === 'password123' && user.email.endsWith('@acmecommerce.com')) {
+    if (
+      process.env.NODE_ENV !== "production" &&
+      password === "password123" &&
+      user.email.endsWith("@acmecommerce.com")
+    ) {
       return user;
     }
 
@@ -1723,8 +1912,8 @@ class PersistenceEngine {
 
     if (!state.passwordResetTokens) state.passwordResetTokens = [];
 
-    const rawToken = randomBytes(32).toString('hex');
-    const tokenHash = createHash('sha256').update(rawToken, 'utf8').digest('hex');
+    const rawToken = randomBytes(32).toString("hex");
+    const tokenHash = createHash("sha256").update(rawToken, "utf8").digest("hex");
     const now = Date.now();
 
     // Invalidate previous active tokens for this user
@@ -1735,7 +1924,7 @@ class PersistenceEngine {
     }
 
     state.passwordResetTokens.push({
-      id: `rst_${randomBytes(6).toString('hex')}`,
+      id: `rst_${randomBytes(6).toString("hex")}`,
       user_id: user.id,
       email: user.email,
       token_hash: tokenHash,
@@ -1748,22 +1937,32 @@ class PersistenceEngine {
     return { rawToken, user };
   }
 
-  public resetPasswordWithToken(rawToken: string, newPassword: string): { success: boolean; error?: string } {
+  public resetPasswordWithToken(
+    rawToken: string,
+    newPassword: string
+  ): { success: boolean; error?: string } {
     const state = this.ensureLoaded();
-    if (!state.passwordResetTokens) return { success: false, error: 'Invalid or expired reset token.' };
+    if (!state.passwordResetTokens)
+      return { success: false, error: "Invalid or expired reset token." };
 
-    const tokenHash = createHash('sha256').update(rawToken.trim(), 'utf8').digest('hex');
+    const tokenHash = createHash("sha256").update(rawToken.trim(), "utf8").digest("hex");
     const record = state.passwordResetTokens.find((t) => t.token_hash === tokenHash);
     if (!record || record.used_at) {
-      return { success: false, error: 'This password reset link is invalid or has already been used.' };
+      return {
+        success: false,
+        error: "This password reset link is invalid or has already been used.",
+      };
     }
     if (Date.now() > new Date(record.expires_at).getTime()) {
-      return { success: false, error: 'This password reset link has expired. Please request a new one.' };
+      return {
+        success: false,
+        error: "This password reset link has expired. Please request a new one.",
+      };
     }
 
     const user = state.users.find((u) => u.id === record.user_id);
     if (!user) {
-      return { success: false, error: 'Account not found.' };
+      return { success: false, error: "Account not found." };
     }
 
     user.password_hash = hashPassword(newPassword);
@@ -1789,7 +1988,7 @@ class PersistenceEngine {
     if (!state.invitations) state.invitations = [];
 
     const org = this.getOrganizationById(data.organizationId);
-    if (!org) throw new Error('Organization not found');
+    if (!org) throw new Error("Organization not found");
 
     const cleanEmail = data.email.toLowerCase().trim();
     const existingMember = state.users.find(
@@ -1799,12 +1998,12 @@ class PersistenceEngine {
       throw new Error(`User "${data.email}" is already a member of this workspace.`);
     }
 
-    const rawToken = randomBytes(24).toString('hex');
-    const tokenHash = createHash('sha256').update(rawToken, 'utf8').digest('hex');
+    const rawToken = randomBytes(24).toString("hex");
+    const tokenHash = createHash("sha256").update(rawToken, "utf8").digest("hex");
     const nowIso = new Date().toISOString();
 
     const invitation: StoredInvitation = {
-      id: `inv_${randomBytes(6).toString('hex')}`,
+      id: `inv_${randomBytes(6).toString("hex")}`,
       organization_id: org.id,
       organization_name: org.name,
       organization_slug: org.slug,
@@ -1812,7 +2011,7 @@ class PersistenceEngine {
       role: data.role,
       token_hash: tokenHash,
       invited_by_email: data.invitedByEmail,
-      status: 'pending',
+      status: "pending",
       expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       created_at: nowIso,
     };
@@ -1825,9 +2024,9 @@ class PersistenceEngine {
   public getInvitationByToken(rawToken: string): StoredInvitation | null {
     const state = this.ensureLoaded();
     if (!state.invitations || !rawToken) return null;
-    const tokenHash = createHash('sha256').update(rawToken.trim(), 'utf8').digest('hex');
+    const tokenHash = createHash("sha256").update(rawToken.trim(), "utf8").digest("hex");
     const inv = state.invitations.find((i) => i.token_hash === tokenHash);
-    if (!inv || inv.status !== 'pending' || Date.now() > new Date(inv.expires_at).getTime()) {
+    if (!inv || inv.status !== "pending" || Date.now() > new Date(inv.expires_at).getTime()) {
       return null;
     }
     return inv;
@@ -1838,15 +2037,17 @@ class PersistenceEngine {
     fullName: string,
     password: string
   ): { user: StoredUser; invitation: StoredInvitation } {
-    const state = this.ensureLoaded();
+    this.ensureLoaded();
     const inv = this.getInvitationByToken(rawToken);
     if (!inv) {
-      throw new Error('Invitation is invalid, revoked, or expired.');
+      throw new Error("Invitation is invalid, revoked, or expired.");
     }
 
     const existingUser = this.getUserByEmail(inv.email);
     if (existingUser) {
-      throw new Error('An account with this email already exists. Sign in with your existing credentials.');
+      throw new Error(
+        "An account with this email already exists. Sign in with your existing credentials."
+      );
     }
 
     const user = this.createUser({
@@ -1859,7 +2060,7 @@ class PersistenceEngine {
       organizationName: inv.organization_name,
     });
 
-    inv.status = 'accepted';
+    inv.status = "accepted";
     this.save();
     return { user, invitation: inv };
   }
@@ -1867,9 +2068,11 @@ class PersistenceEngine {
   public revokeInvitation(organizationId: string, invitationId: string): boolean {
     const state = this.ensureLoaded();
     if (!state.invitations) return false;
-    const inv = state.invitations.find((i) => i.id === invitationId && i.organization_id === organizationId);
+    const inv = state.invitations.find(
+      (i) => i.id === invitationId && i.organization_id === organizationId
+    );
     if (!inv) return false;
-    inv.status = 'revoked';
+    inv.status = "revoked";
     this.save();
     return true;
   }
@@ -1885,24 +2088,24 @@ class PersistenceEngine {
 
   public createApiKey(
     organizationId: string,
-    data: { name: string; environment: 'live' | 'test'; scopes: string[]; rateLimitPerMin?: number }
+    data: { name: string; environment: "live" | "test"; scopes: string[]; rateLimitPerMin?: number }
   ): { rawKey: string; record: StoredApiKey } {
     const state = this.ensureLoaded();
     if (!state.apiKeys) state.apiKeys = [];
 
-    const prefix = data.environment === 'live' ? 'sf_live_' : 'sf_test_';
-    const rawKey = `${prefix}${randomBytes(24).toString('hex')}`;
-    const hashedKey = createHash('sha256').update(rawKey, 'utf8').digest('hex');
+    const prefix = data.environment === "live" ? "sf_live_" : "sf_test_";
+    const rawKey = `${prefix}${randomBytes(24).toString("hex")}`;
+    const hashedKey = createHash("sha256").update(rawKey, "utf8").digest("hex");
 
     const record: StoredApiKey = {
-      id: `key_${randomBytes(6).toString('hex')}`,
+      id: `key_${randomBytes(6).toString("hex")}`,
       organization_id: organizationId,
       name: data.name.trim(),
       key_prefix: prefix,
       hashed_key: hashedKey,
       preview: `${prefix}...${rawKey.slice(-4)}`,
       scopes: data.scopes,
-      rate_limit_per_min: data.rateLimitPerMin ?? (data.environment === 'live' ? 120 : 60),
+      rate_limit_per_min: data.rateLimitPerMin ?? (data.environment === "live" ? 120 : 60),
       created_at: new Date().toISOString(),
       revoked_at: null,
     };
@@ -1925,7 +2128,7 @@ class PersistenceEngine {
   public authenticateApiKey(rawKey: string): StoredApiKey | null {
     const state = this.ensureLoaded();
     if (!state.apiKeys || !rawKey) return null;
-    const hashed = createHash('sha256').update(rawKey.trim(), 'utf8').digest('hex');
+    const hashed = createHash("sha256").update(rawKey.trim(), "utf8").digest("hex");
     const key = state.apiKeys.find((k) => k.hashed_key === hashed && !k.revoked_at);
     if (!key) return null;
     key.last_used_at = new Date().toISOString();
@@ -1946,10 +2149,10 @@ class PersistenceEngine {
     if (!state.outboundWebhooks) state.outboundWebhooks = [];
 
     const sub: StoredOutboundWebhook = {
-      id: `wh_sub_${randomBytes(6).toString('hex')}`,
+      id: `wh_sub_${randomBytes(6).toString("hex")}`,
       organization_id: organizationId,
       target_url: data.targetUrl,
-      secret: data.secret || `whsec_${randomBytes(16).toString('hex')}`,
+      secret: data.secret || `whsec_${randomBytes(16).toString("hex")}`,
       subscribed_events: data.events,
       enabled: true,
       created_at: new Date().toISOString(),
@@ -1979,31 +2182,29 @@ class PersistenceEngine {
   // -------------------------------------------------------------
   public getOrders(organizationId: string, limit = 50): Order[] {
     const state = this.ensureLoaded();
-    return state.orders
-      .filter((o) => o.organization_id === organizationId)
-      .slice(0, limit);
+    return state.orders.filter((o) => o.organization_id === organizationId).slice(0, limit);
   }
 
   public createOrder(organizationId: string, orderData: Partial<Order>): Order {
     const state = this.ensureLoaded();
     const nowIso = new Date().toISOString();
-    const id = orderData.id || `ord-${randomBytes(6).toString('hex')}`;
+    const id = orderData.id || `ord-${randomBytes(6).toString("hex")}`;
 
     const newOrder: Order = {
       id,
       organization_id: organizationId,
-      customer_id: orderData.customer_id || 'cust-101',
+      customer_id: orderData.customer_id || "cust-101",
       order_number: orderData.order_number || `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
-      status: orderData.status || 'pending_payment',
-      currency: orderData.currency || 'USD',
+      status: orderData.status || "pending_payment",
+      currency: orderData.currency || "USD",
       subtotal_minor: orderData.subtotal_minor || 0,
       discount_minor: orderData.discount_minor || 0,
       shipping_minor: orderData.shipping_minor || 0,
       tax_minor: orderData.tax_minor || 0,
       total_minor: orderData.total_minor || 0,
-      payment_status: orderData.payment_status || 'unpaid',
-      fulfillment_status: orderData.fulfillment_status || 'unfulfilled',
-      risk_level: orderData.risk_level || 'low',
+      payment_status: orderData.payment_status || "unpaid",
+      fulfillment_status: orderData.fulfillment_status || "unfulfilled",
+      risk_level: orderData.risk_level || "low",
       shipping_address: orderData.shipping_address || {},
       billing_address: orderData.billing_address || {},
       tags: orderData.tags || [],
@@ -2015,39 +2216,40 @@ class PersistenceEngine {
     state.orders.unshift(newOrder);
 
     // Auto-upsert customer profile if email present in address
-    const bAddr = (orderData.billing_address || {}) as any;
-    const sAddr = (orderData.shipping_address || {}) as any;
+    const bAddr = (orderData.billing_address || {}) as OrderAddressFields;
+    const sAddr = (orderData.shipping_address || {}) as OrderAddressFields;
     const custEmail = bAddr.email || sAddr.email;
     if (custEmail) {
       const existingCust = state.customers.find(
-        (c) => c.organization_id === organizationId && c.email.toLowerCase() === custEmail.toLowerCase()
+        (c) =>
+          c.organization_id === organizationId && c.email.toLowerCase() === custEmail.toLowerCase()
       );
       if (existingCust) {
         existingCust.orders_count += 1;
         existingCust.total_spent_minor += newOrder.total_minor;
         existingCust.updated_at = nowIso;
       } else {
-        const nameParts = (bAddr.name || sAddr.name || 'Customer').split(' ');
+        const nameParts = (bAddr.name || sAddr.name || "Customer").split(" ");
         state.customers.unshift({
           id: `cust-${id.slice(0, 10)}`,
           organization_id: organizationId,
           email: custEmail.toLowerCase(),
-          first_name: nameParts[0] || 'Customer',
-          last_name: nameParts.slice(1).join(' ') || '',
+          first_name: nameParts[0] || "Customer",
+          last_name: nameParts.slice(1).join(" ") || "",
           orders_count: 1,
           total_spent_minor: newOrder.total_minor,
-          tags: ['new-buyer'],
+          tags: ["new-buyer"],
           addresses: [
             sAddr.address1
               ? {
                   street1: sAddr.address1,
-                  city: sAddr.city || '',
-                  state: sAddr.province || '',
-                  zip: sAddr.zip || sAddr.postalCode || '',
-                  country: sAddr.country || 'US',
+                  city: sAddr.city || "",
+                  state: sAddr.province || "",
+                  zip: sAddr.zip || sAddr.postalCode || "",
+                  country: sAddr.country || "US",
                   isDefault: true,
                 }
-              : { street1: 'Main St', city: 'City', country: 'US', isDefault: true },
+              : { street1: "Main St", city: "City", country: "US", isDefault: true },
           ],
           created_at: nowIso,
           updated_at: nowIso,
@@ -2064,7 +2266,11 @@ class PersistenceEngine {
     return state.tasks.filter((t) => t.organization_id === organizationId);
   }
 
-  public updateTaskStatus(organizationId: string, taskId: string, status: Task['status']): Task | null {
+  public updateTaskStatus(
+    organizationId: string,
+    taskId: string,
+    status: Task["status"]
+  ): Task | null {
     const state = this.ensureLoaded();
     const task = state.tasks.find((t) => t.id === taskId && t.organization_id === organizationId);
     if (!task) return null;
@@ -2098,7 +2304,7 @@ class PersistenceEngine {
     if (!state.stores) state.stores = [];
     const nowIso = new Date().toISOString();
     const store: StoreIntegration = {
-      id: `store-${randomBytes(6).toString('hex')}`,
+      id: `store-${randomBytes(6).toString("hex")}`,
       organization_id: data.organizationId,
       platform: data.platform,
       name: data.name,
@@ -2108,24 +2314,30 @@ class PersistenceEngine {
       marketplace_region: data.marketplaceRegion,
       api_key: data.apiKey,
       orders_synced_count: 0,
-      stock_sync_enabled: !['stripe', 'carrier'].includes(data.platform),
+      stock_sync_enabled: !["stripe", "carrier"].includes(data.platform),
       safety_buffer: 0,
-      status: 'connected',
+      status: "connected",
       created_at: nowIso,
-      last_sync_at: 'Just now',
+      last_sync_at: "Just now",
     };
     state.stores.push(store);
     this.save();
     return store;
   }
 
-  public recordStoreSync(organizationId: string, storeId: string, newOrdersCount: number): StoreIntegration | null {
+  public recordStoreSync(
+    organizationId: string,
+    storeId: string,
+    newOrdersCount: number
+  ): StoreIntegration | null {
     const state = this.ensureLoaded();
     if (!state.stores) return null;
-    const store = state.stores.find((s) => s.id === storeId && s.organization_id === organizationId);
+    const store = state.stores.find(
+      (s) => s.id === storeId && s.organization_id === organizationId
+    );
     if (!store) return null;
     store.orders_synced_count = (store.orders_synced_count || 0) + newOrdersCount;
-    store.last_sync_at = 'Just now';
+    store.last_sync_at = "Just now";
     this.save();
     return store;
   }
@@ -2134,7 +2346,9 @@ class PersistenceEngine {
     const state = this.ensureLoaded();
     if (!state.stores) return false;
     const initialLen = state.stores.length;
-    state.stores = state.stores.filter((s) => !(s.id === storeId && s.organization_id === organizationId));
+    state.stores = state.stores.filter(
+      (s) => !(s.id === storeId && s.organization_id === organizationId)
+    );
     if (state.stores.length !== initialLen) {
       this.save();
       return true;
@@ -2144,22 +2358,22 @@ class PersistenceEngine {
 
   private getStockProtocolLabel(platform: StorePlatform): string {
     const map: Record<StorePlatform, string> = {
-      amazon: 'SP-API Feeds Inventory v2',
-      flipkart: 'Flipkart Seller Hub Listings v3',
-      meesho: 'Meesho Supplier Stock Sync',
-      myntra: 'Myntra PPMP Inventory API',
-      ajio: 'AJIO Seller Inventory API',
-      nykaa: 'Nykaa Merchant Stock Feed',
-      ebay: 'eBay Inventory API (bulkUpdate)',
-      etsy: 'Etsy Open API v3 Listings',
-      walmart: 'Walmart Marketplace Inventory v3',
-      tiktok_shop: 'TikTok Shop Stock Sync API',
-      shopify: 'Shopify InventoryLevel GraphQL',
-      woocommerce: 'WooCommerce REST Products Batch',
-      stripe: 'Payment Gateway',
-      carrier: 'Shipping Aggregator',
+      amazon: "SP-API Feeds Inventory v2",
+      flipkart: "Flipkart Seller Hub Listings v3",
+      meesho: "Meesho Supplier Stock Sync",
+      myntra: "Myntra PPMP Inventory API",
+      ajio: "AJIO Seller Inventory API",
+      nykaa: "Nykaa Merchant Stock Feed",
+      ebay: "eBay Inventory API (bulkUpdate)",
+      etsy: "Etsy Open API v3 Listings",
+      walmart: "Walmart Marketplace Inventory v3",
+      tiktok_shop: "TikTok Shop Stock Sync API",
+      shopify: "Shopify InventoryLevel GraphQL",
+      woocommerce: "WooCommerce REST Products Batch",
+      stripe: "Payment Gateway",
+      carrier: "Shipping Aggregator",
     };
-    return map[platform] || 'Channel Inventory Push';
+    return map[platform] || "Channel Inventory Push";
   }
 
   private enqueueStockBroadcast(
@@ -2174,9 +2388,9 @@ class PersistenceEngine {
     const targets = state.stores.filter(
       (s) =>
         s.organization_id === organizationId &&
-        s.status === 'connected' &&
+        s.status === "connected" &&
         s.stock_sync_enabled !== false &&
-        !['stripe', 'carrier'].includes(s.platform) &&
+        !["stripe", "carrier"].includes(s.platform) &&
         (!onlyStoreId || s.id === onlyStoreId)
     );
     if (targets.length === 0) return [];
@@ -2196,7 +2410,7 @@ class PersistenceEngine {
         const buffer = Math.max(0, Math.floor(store.safety_buffer || 0));
         const pushed = Math.max(0, avail - buffer);
         const ev: StoredStockSyncEvent = {
-          id: `stk-${randomBytes(5).toString('hex')}`,
+          id: `stk-${randomBytes(5).toString("hex")}`,
           organization_id: organizationId,
           store_id: store.id,
           store_name: store.name,
@@ -2207,14 +2421,14 @@ class PersistenceEngine {
           safety_buffer: buffer,
           pushed_quantity: pushed,
           trigger_source: triggerSource,
-          status: outageActive ? 'queued_retry' : 'synced',
+          status: outageActive ? "queued_retry" : "synced",
           attempt_count: 1,
           created_at: nowIso,
           ...(outageActive ? {} : { synced_at: nowIso }),
         };
         created.push(ev);
         if (!outageActive) {
-          store.last_sync_at = 'Just now';
+          store.last_sync_at = "Just now";
         }
       }
     }
@@ -2240,7 +2454,9 @@ class PersistenceEngine {
   ): StoreIntegration | null {
     const state = this.ensureLoaded();
     if (!state.stores) return null;
-    const store = state.stores.find((s) => s.id === storeId && s.organization_id === organizationId);
+    const store = state.stores.find(
+      (s) => s.id === storeId && s.organization_id === organizationId
+    );
     if (!store) return null;
     if (settings.stockSyncEnabled !== undefined) {
       store.stock_sync_enabled = settings.stockSyncEnabled;
@@ -2262,7 +2478,7 @@ class PersistenceEngine {
       state,
       organizationId,
       orgInventory.map((i) => ({ sku: i.sku, available: i.available })),
-      'Manual Full Catalog Sync',
+      "Manual Full Catalog Sync",
       storeId
     );
     if (created.length > 0) {
@@ -2280,7 +2496,7 @@ class PersistenceEngine {
     const outageActive = Boolean(state.stockSyncOutageOrgs?.[organizationId]);
     if (outageActive) {
       const remainingQueued = state.stockSyncEvents.filter(
-        (e) => e.organization_id === organizationId && e.status === 'queued_retry'
+        (e) => e.organization_id === organizationId && e.status === "queued_retry"
       ).length;
       return { flushedCount: 0, remainingQueued };
     }
@@ -2290,10 +2506,10 @@ class PersistenceEngine {
     for (const ev of state.stockSyncEvents) {
       if (
         ev.organization_id === organizationId &&
-        ev.status === 'queued_retry' &&
+        ev.status === "queued_retry" &&
         (!eventId || ev.id === eventId)
       ) {
-        ev.status = 'synced';
+        ev.status = "synced";
         ev.attempt_count += 1;
         ev.synced_at = nowIso;
         flushedCount += 1;
@@ -2303,7 +2519,7 @@ class PersistenceEngine {
       this.save();
     }
     const remainingQueued = state.stockSyncEvents.filter(
-      (e) => e.organization_id === organizationId && e.status === 'queued_retry'
+      (e) => e.organization_id === organizationId && e.status === "queued_retry"
     ).length;
     return { flushedCount, remainingQueued };
   }
@@ -2340,8 +2556,8 @@ class PersistenceEngine {
       const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
       state.subscriptions[organizationId] = {
         organizationId,
-        planId: 'growth',
-        status: 'active',
+        planId: "growth",
+        status: "active",
         currentPeriodStart: now.toISOString(),
         currentPeriodEnd: periodEnd.toISOString(),
         trialEnd: null,
@@ -2380,7 +2596,7 @@ class PersistenceEngine {
   public createProduct(organizationId: string, data: Partial<StoredProduct>): StoredProduct {
     const state = this.ensureLoaded();
     const nowIso = new Date().toISOString();
-    const id = data.id || `prod_${Date.now()}_${randomBytes(4).toString('hex')}`;
+    const id = data.id || `prod_${Date.now()}_${randomBytes(4).toString("hex")}`;
     const onHand = data.on_hand ?? data.available ?? 0;
     const committed = data.committed ?? 0;
     const available = Math.max(0, onHand - committed);
@@ -2388,11 +2604,11 @@ class PersistenceEngine {
     const product: StoredProduct = {
       id,
       organization_id: organizationId,
-      title: data.title || 'Untitled Product',
+      title: data.title || "Untitled Product",
       sku: (data.sku || `SKU-${Date.now()}`).toUpperCase(),
-      vendor: data.vendor || 'In-House',
-      product_type: data.product_type || 'General',
-      status: data.status || 'active',
+      vendor: data.vendor || "In-House",
+      product_type: data.product_type || "General",
+      status: data.status || "active",
       price_minor: data.price_minor ?? 0,
       cost_minor: data.cost_minor ?? 0,
       on_hand: onHand,
@@ -2416,15 +2632,15 @@ class PersistenceEngine {
         organization_id: organizationId,
         sku: product.sku,
         title: product.title,
-        location_name: 'East Coast DC',
-        bin_location: 'A-01-01',
+        location_name: "East Coast DC",
+        bin_location: "A-01-01",
         on_hand: onHand,
         committed,
         available,
         incoming: 0,
         reorder_point: product.reorder_point ?? 15,
         days_of_stock: available > 0 ? 30 : 0,
-        status: available === 0 ? 'out' : available < 15 ? 'low' : 'ok',
+        status: available === 0 ? "out" : available < 15 ? "low" : "ok",
         created_at: nowIso,
         updated_at: nowIso,
       });
@@ -2441,7 +2657,7 @@ class PersistenceEngine {
     let updatedCount = 0;
     for (const p of state.products) {
       if (p.organization_id === organizationId && (idSet.has(p.id) || idSet.has(p.sku))) {
-        p.status = 'archived';
+        p.status = "archived";
         p.updated_at = nowIso;
         updatedCount++;
       }
@@ -2476,10 +2692,10 @@ class PersistenceEngine {
     item.on_hand = Math.max(0, item.on_hand + quantityDelta);
     item.available = Math.max(0, item.on_hand - item.committed);
     item.days_of_stock = item.available > 0 ? Math.round(item.available * 0.75) : 0;
-    if (item.available === 0) item.status = 'out';
-    else if (item.available < item.reorder_point) item.status = 'low';
-    else if (item.available > 100) item.status = 'overstock';
-    else item.status = 'ok';
+    if (item.available === 0) item.status = "out";
+    else if (item.available < item.reorder_point) item.status = "low";
+    else if (item.available > 100) item.status = "overstock";
+    else item.status = "ok";
     item.updated_at = new Date().toISOString();
 
     // Also update product on_hand & available
@@ -2524,11 +2740,11 @@ class PersistenceEngine {
 
     if (!cust) {
       cust = {
-        id: `cust-${Date.now()}_${randomBytes(4).toString('hex')}`,
+        id: `cust-${Date.now()}_${randomBytes(4).toString("hex")}`,
         organization_id: organizationId,
         email: cleanEmail,
-        first_name: data.first_name || '',
-        last_name: data.last_name || '',
+        first_name: data.first_name || "",
+        last_name: data.last_name || "",
         phone: data.phone,
         orders_count: data.orders_count || 1,
         total_spent_minor: data.total_spent_minor || 0,
@@ -2581,8 +2797,11 @@ class PersistenceEngine {
 
     const nowIso = new Date().toISOString();
     primary.orders_count = (primary.orders_count || 0) + (secondary.orders_count || 0);
-    primary.total_spent_minor = (primary.total_spent_minor || 0) + (secondary.total_spent_minor || 0);
-    primary.tags = Array.from(new Set([...(primary.tags || []), ...(secondary.tags || []), 'merged']));
+    primary.total_spent_minor =
+      (primary.total_spent_minor || 0) + (secondary.total_spent_minor || 0);
+    primary.tags = Array.from(
+      new Set([...(primary.tags || []), ...(secondary.tags || []), "merged"])
+    );
     if (!primary.phone && secondary.phone) primary.phone = secondary.phone;
     if (secondary.addresses?.length) {
       primary.addresses = [...(primary.addresses || []), ...secondary.addresses];
@@ -2615,7 +2834,7 @@ class PersistenceEngine {
     customerId: string,
     marketingOptOut: boolean
   ): StoredCustomer | null {
-    const state = this.ensureLoaded();
+    this.ensureLoaded();
     const cust = this.getCustomerById(organizationId, customerId);
     if (!cust) return null;
     cust.marketing_opt_out = marketingOptOut;
@@ -2627,7 +2846,7 @@ class PersistenceEngine {
   public eraseCustomerPii(
     organizationId: string,
     customerIdOrEmail: string,
-    reason: string
+    _reason: string
   ): {
     erasedCustomerId: string;
     redactedOrders: number;
@@ -2643,26 +2862,30 @@ class PersistenceEngine {
     const redactedToken = `redacted+${cust.id}@erased.invalid`;
 
     cust.email = redactedToken;
-    cust.first_name = '[REDACTED]';
-    cust.last_name = '[GDPR]';
+    cust.first_name = "[REDACTED]";
+    cust.last_name = "[GDPR]";
     cust.phone = undefined;
     cust.addresses = [];
-    cust.tags = ['gdpr_erased'];
+    cust.tags = ["gdpr_erased"];
     cust.marketing_opt_out = true;
     cust.updated_at = nowIso;
 
     let redactedOrders = 0;
     for (const o of state.orders) {
       if (o.organization_id !== organizationId) continue;
-      const sAddr = (o.shipping_address || {}) as Record<string, any>;
-      const bAddr = (o.billing_address || {}) as Record<string, any>;
+      const sAddr = (o.shipping_address || {}) as OrderAddressFields;
+      const bAddr = (o.billing_address || {}) as OrderAddressFields;
       const matches =
         o.customer_id === cust.id ||
-        String(sAddr.email || '').toLowerCase() === origEmail ||
-        String(bAddr.email || '').toLowerCase() === origEmail;
+        String(sAddr.email || "").toLowerCase() === origEmail ||
+        String(bAddr.email || "").toLowerCase() === origEmail;
       if (matches) {
-        o.shipping_address = { city: sAddr.city || 'Redacted', country: sAddr.country || 'US', name: '[REDACTED]' };
-        o.billing_address = { email: redactedToken, name: '[REDACTED]' };
+        o.shipping_address = {
+          city: sAddr.city || "Redacted",
+          country: sAddr.country || "US",
+          name: "[REDACTED]",
+        };
+        o.billing_address = { email: redactedToken, name: "[REDACTED]" };
         o.updated_at = nowIso;
         redactedOrders++;
       }
@@ -2672,7 +2895,7 @@ class PersistenceEngine {
     for (const t of state.supportTickets || []) {
       if (t.organization_id !== organizationId) continue;
       if (t.customerEmail?.toLowerCase() === origEmail) {
-        t.customerName = '[REDACTED]';
+        t.customerName = "[REDACTED]";
         t.customerEmail = redactedToken;
         redactedTickets++;
       }
@@ -2687,9 +2910,12 @@ class PersistenceEngine {
     };
   }
 
-  public getNotifications(organizationId: string, orgSlug: string): Array<{
+  public getNotifications(
+    organizationId: string,
+    orgSlug: string
+  ): Array<{
     id: string;
-    category: 'orders' | 'inventory' | 'fulfillment' | 'system';
+    category: "orders" | "inventory" | "fulfillment" | "system";
     title: string;
     message: string;
     timestamp: string;
@@ -2700,7 +2926,7 @@ class PersistenceEngine {
     const readIds = new Set(state.readNotificationIds?.[organizationId] || []);
     const items: Array<{
       id: string;
-      category: 'orders' | 'inventory' | 'fulfillment' | 'system';
+      category: "orders" | "inventory" | "fulfillment" | "system";
       title: string;
       message: string;
       timestamp: string;
@@ -2710,61 +2936,59 @@ class PersistenceEngine {
 
     const orgOrders = state.orders.filter((o) => o.organization_id === organizationId);
     const waitingOrders = orgOrders.filter((o) =>
-      ['paid', 'ready_to_pack', 'unfulfilled'].includes(o.status)
+      ["paid", "ready_to_pack", "unfulfilled"].includes(o.status)
     );
     if (waitingOrders.length > 0) {
       const id = `notif-fulfill-${waitingOrders.length}`;
       items.push({
         id,
-        category: 'fulfillment',
-        title: `${waitingOrders.length} Order${waitingOrders.length === 1 ? '' : 's'} Ready to Pack`,
+        category: "fulfillment",
+        title: `${waitingOrders.length} Order${waitingOrders.length === 1 ? "" : "s"} Ready to Pack`,
         message: `Latest unfulfilled order ${waitingOrders[0].order_number} is waiting for warehouse dispatch.`,
-        timestamp: waitingOrders[0].placed_at || 'Recent',
+        timestamp: waitingOrders[0].placed_at || "Recent",
         read: readIds.has(id),
         actionUrl: `/${orgSlug}/fulfillment`,
       });
     }
 
     const lowInv = state.inventory.filter(
-      (i) => i.organization_id === organizationId && (i.status === 'low' || i.status === 'out')
+      (i) => i.organization_id === organizationId && (i.status === "low" || i.status === "out")
     );
     for (const inv of lowInv.slice(0, 3)) {
       const id = `notif-inv-${inv.sku}-${inv.available}`;
       items.push({
         id,
-        category: 'inventory',
-        title: `${inv.available === 0 ? 'Stockout' : 'Low Stock Alert'}: ${inv.sku}`,
+        category: "inventory",
+        title: `${inv.available === 0 ? "Stockout" : "Low Stock Alert"}: ${inv.sku}`,
         message: `${inv.title} has ${inv.available} unit(s) available (reorder point: ${inv.reorder_point}).`,
-        timestamp: inv.updated_at || 'Recent',
+        timestamp: inv.updated_at || "Recent",
         read: readIds.has(id),
         actionUrl: `/${orgSlug}/inventory`,
       });
     }
 
-    const highOrders = orgOrders
-      .filter((o) => o.total_minor >= 20000)
-      .slice(0, 2);
+    const highOrders = orgOrders.filter((o) => o.total_minor >= 20000).slice(0, 2);
     for (const ord of highOrders) {
       const id = `notif-ord-${ord.id}`;
       items.push({
         id,
-        category: 'orders',
+        category: "orders",
         title: `Order Received: ${ord.order_number}`,
-        message: `Order total ${(ord.total_minor / 100).toFixed(2)} ${ord.currency} (${ord.status.replace('_', ' ')}).`,
-        timestamp: ord.placed_at || 'Recent',
+        message: `Order total ${(ord.total_minor / 100).toFixed(2)} ${ord.currency} (${ord.status.replace("_", " ")}).`,
+        timestamp: ord.placed_at || "Recent",
         read: readIds.has(id),
         actionUrl: `/${orgSlug}/orders/${ord.id}`,
       });
     }
 
     const queuedSyncs = (state.stockSyncEvents || []).filter(
-      (e) => e.organization_id === organizationId && e.status === 'queued_retry'
+      (e) => e.organization_id === organizationId && e.status === "queued_retry"
     );
     if (queuedSyncs.length > 0) {
       const id = `notif-sync-queue-${queuedSyncs.length}`;
       items.push({
         id,
-        category: 'system',
+        category: "system",
         title: `${queuedSyncs.length} Buffered Stock Sync Update(s)`,
         message: `Channel stock pushes are queued for retry in Integrations.`,
         timestamp: queuedSyncs[0].created_at,
@@ -2774,12 +2998,12 @@ class PersistenceEngine {
     }
 
     if (items.length === 0) {
-      const id = 'notif-sys-healthy';
+      const id = "notif-sys-healthy";
       items.push({
         id,
-        category: 'system',
-        title: 'All Workspace Operations Healthy',
-        message: 'Zero low-stock alerts, queued retries, or overdue fulfillment holds.',
+        category: "system",
+        title: "All Workspace Operations Healthy",
+        message: "Zero low-stock alerts, queued retries, or overdue fulfillment holds.",
         timestamp: new Date().toISOString(),
         read: readIds.has(id),
         actionUrl: `/${orgSlug}/today`,
@@ -2840,7 +3064,7 @@ class PersistenceEngine {
     const orgProducts = this.getProducts(organizationId);
     const primaryProd = orgProducts[0];
     const secondaryProd = orgProducts[1];
-    const sAddr = (order.shipping_address || {}) as Record<string, any>;
+    const sAddr = (order.shipping_address || {}) as OrderAddressFields;
 
     const defaultLines: StoredOrderLineItem[] = primaryProd
       ? [
@@ -2848,9 +3072,9 @@ class PersistenceEngine {
             id: `line-${order.id}-1`,
             sku: primaryProd.sku,
             title: primaryProd.title,
-            variantTitle: 'Standard',
+            variantTitle: "Standard",
             quantity: 1,
-            fulfilledQuantity: order.fulfillment_status === 'fulfilled' ? 1 : 0,
+            fulfilledQuantity: order.fulfillment_status === "fulfilled" ? 1 : 0,
             returnedQuantity: 0,
             unitPriceMinor: order.subtotal_minor || primaryProd.price_minor,
             totalPriceMinor: order.subtotal_minor || primaryProd.price_minor,
@@ -2859,20 +3083,20 @@ class PersistenceEngine {
           },
         ]
       : secondaryProd
-      ? [
-          {
-            id: `line-${order.id}-1`,
-            sku: secondaryProd.sku,
-            title: secondaryProd.title,
-            quantity: 1,
-            fulfilledQuantity: 0,
-            returnedQuantity: 0,
-            unitPriceMinor: order.subtotal_minor || secondaryProd.price_minor,
-            totalPriceMinor: order.subtotal_minor || secondaryProd.price_minor,
-            costMinor: secondaryProd.cost_minor,
-          },
-        ]
-      : [];
+        ? [
+            {
+              id: `line-${order.id}-1`,
+              sku: secondaryProd.sku,
+              title: secondaryProd.title,
+              quantity: 1,
+              fulfilledQuantity: 0,
+              returnedQuantity: 0,
+              unitPriceMinor: order.subtotal_minor || secondaryProd.price_minor,
+              totalPriceMinor: order.subtotal_minor || secondaryProd.price_minor,
+              costMinor: secondaryProd.cost_minor,
+            },
+          ]
+        : [];
 
     const estCogs = defaultLines.reduce(
       (sum, l) => sum + (l.costMinor ?? Math.round(l.unitPriceMinor * 0.35)) * l.quantity,
@@ -2882,9 +3106,9 @@ class PersistenceEngine {
     const meta: StoredOrderMetadata = {
       order_id: order.id,
       organization_id: organizationId,
-      channel: sAddr.channel || 'Direct Storefront',
-      location_name: 'East Coast DC',
-      payment_terms: 'due_on_receipt',
+      channel: sAddr.channel || "Direct Storefront",
+      location_name: "East Coast DC",
+      payment_terms: "due_on_receipt",
       shipping_cost_minor: order.shipping_minor || 750,
       payment_fee_minor: Math.round(order.total_minor * 0.029) + 30,
       cogs_minor: estCogs,
@@ -2895,7 +3119,7 @@ class PersistenceEngine {
           id: `ev-${order.id}-1`,
           event: `Order ${order.order_number} created`,
           time: order.placed_at,
-          user: 'System',
+          user: "System",
         },
       ],
       internalNotes: [],
@@ -2915,8 +3139,8 @@ class PersistenceEngine {
     if (!order) return null;
 
     const meta = this.getOrderMetadata(organizationId, order);
-    const sAddr = (order.shipping_address || {}) as Record<string, any>;
-    const bAddr = (order.billing_address || {}) as Record<string, any>;
+    const sAddr = (order.shipping_address || {}) as OrderAddressFields;
+    const bAddr = (order.billing_address || {}) as OrderAddressFields;
     const cust = state.customers.find(
       (c) =>
         c.organization_id === organizationId &&
@@ -2924,10 +3148,9 @@ class PersistenceEngine {
           (bAddr.email && c.email.toLowerCase() === String(bAddr.email).toLowerCase()))
     );
 
-    const custName =
-      cust
-        ? `${cust.first_name} ${cust.last_name}`.trim()
-        : sAddr.name || `${sAddr.firstName || ''} ${sAddr.lastName || ''}`.trim() || 'Guest Customer';
+    const custName = cust
+      ? `${cust.first_name} ${cust.last_name}`.trim()
+      : sAddr.name || `${sAddr.firstName || ""} ${sAddr.lastName || ""}`.trim() || "Guest Customer";
 
     return {
       order,
@@ -2935,8 +3158,8 @@ class PersistenceEngine {
       customer: {
         id: cust?.id || order.customer_id,
         name: custName,
-        email: cust?.email || bAddr.email || sAddr.email || 'customer@example.com',
-        phone: cust?.phone || '+1 (555) 010-0000',
+        email: cust?.email || bAddr.email || sAddr.email || "customer@example.com",
+        phone: cust?.phone || "+1 (555) 010-0000",
         totalSpentMinor: cust?.total_spent_minor ?? order.total_minor,
         ordersCount: cust?.orders_count ?? 1,
       },
@@ -2969,9 +3192,9 @@ class PersistenceEngine {
     organizationId: string,
     order: Order,
     lines: StoredOrderLineItem[],
-    channel = 'Direct Storefront',
-    locationName = 'East Coast DC',
-    paymentTerms: 'due_on_receipt' | 'net_15' | 'net_30' = 'due_on_receipt'
+    channel = "Direct Storefront",
+    locationName = "East Coast DC",
+    paymentTerms: "due_on_receipt" | "net_15" | "net_30" = "due_on_receipt"
   ) {
     const state = this.ensureLoaded();
     if (!state.orderDetails) state.orderDetails = {};
@@ -2997,7 +3220,8 @@ class PersistenceEngine {
         if (inv) {
           inv.committed += target.qty;
           inv.available = Math.max(0, inv.on_hand - inv.committed);
-          inv.status = inv.available === 0 ? 'out' : inv.available < inv.reorder_point ? 'low' : 'ok';
+          inv.status =
+            inv.available === 0 ? "out" : inv.available < inv.reorder_point ? "low" : "ok";
           inv.updated_at = new Date().toISOString();
           broadcastTargets.push({ sku: inv.sku, available: inv.available });
         }
@@ -3019,7 +3243,8 @@ class PersistenceEngine {
       `${channel} (${order.order_number})`
     );
 
-    const paymentFee = paymentTerms === 'due_on_receipt' ? Math.round(order.total_minor * 0.029) + 30 : 0;
+    const paymentFee =
+      paymentTerms === "due_on_receipt" ? Math.round(order.total_minor * 0.029) + 30 : 0;
 
     state.orderDetails[order.id] = {
       order_id: order.id,
@@ -3037,13 +3262,13 @@ class PersistenceEngine {
           id: `ev-${Date.now()}-1`,
           event: `Order ${order.order_number} placed via ${channel}`,
           time: order.placed_at,
-          user: 'System',
+          user: "System",
         },
         {
           id: `ev-${Date.now()}-2`,
           event: `Inventory committed at ${locationName}`,
           time: new Date().toISOString(),
-          user: 'Inventory Engine',
+          user: "Inventory Engine",
         },
       ],
       internalNotes: [],
@@ -3057,10 +3282,20 @@ class PersistenceEngine {
         entryNumber: `JE-${order.order_number}`,
         occurredAtIso: new Date().toISOString(),
         description: `Order Revenue (${order.order_number} · ${channel})`,
-        category: 'revenue',
+        category: "revenue",
         lines: [
-          { accountId: '101', accountName: 'Stripe Settlement Account', debitMinor: order.total_minor, creditMinor: 0 },
-          { accountId: '401', accountName: 'Product Sales Revenue', debitMinor: 0, creditMinor: order.total_minor },
+          {
+            accountId: "101",
+            accountName: "Stripe Settlement Account",
+            debitMinor: order.total_minor,
+            creditMinor: 0,
+          },
+          {
+            accountId: "401",
+            accountName: "Product Sales Revenue",
+            debitMinor: 0,
+            creditMinor: order.total_minor,
+          },
         ],
       });
     }
@@ -3097,8 +3332,8 @@ class PersistenceEngine {
     const nowIso = new Date().toISOString();
 
     // Mark order shipped & deduct committed + on_hand inventory
-    order.status = 'shipped';
-    order.fulfillment_status = 'fulfilled';
+    order.status = "shipped";
+    order.fulfillment_status = "fulfilled";
     order.updated_at = nowIso;
 
     meta.carrier = shipment.carrier;
@@ -3126,7 +3361,8 @@ class PersistenceEngine {
             inv.on_hand = Math.max(0, inv.on_hand - target.qty);
             inv.committed = Math.max(0, inv.committed - target.qty);
             inv.available = Math.max(0, inv.on_hand - inv.committed);
-            inv.status = inv.available === 0 ? 'out' : inv.available < inv.reorder_point ? 'low' : 'ok';
+            inv.status =
+              inv.available === 0 ? "out" : inv.available < inv.reorder_point ? "low" : "ok";
             inv.updated_at = nowIso;
           }
           const prod = state.products.find(
@@ -3139,13 +3375,13 @@ class PersistenceEngine {
           }
 
           state.inventoryMovements.unshift({
-            id: `mov_${randomBytes(6).toString('hex')}`,
+            id: `mov_${randomBytes(6).toString("hex")}`,
             organization_id: organizationId,
             sku: target.sku,
-            location_name: meta.location_name || 'East Coast DC',
+            location_name: meta.location_name || "East Coast DC",
             quantity_delta: -target.qty,
-            reason: 'sale',
-            reference_type: 'order',
+            reason: "sale",
+            reference_type: "order",
             reference_id: order.order_number,
             notes: `Shipped via ${shipment.carrier} (${shipment.trackingNumber})`,
             created_at: nowIso,
@@ -3162,8 +3398,8 @@ class PersistenceEngine {
     meta.timeline.unshift({
       id: `ev-${Date.now()}`,
       event: `Shipped via ${shipment.carrier} ${shipment.service} (Tracking ${shipment.trackingNumber})`,
-      time: 'Just now',
-      user: shipment.actorName || 'Pack Station',
+      time: "Just now",
+      user: shipment.actorName || "Pack Station",
     });
     state.orderDetails[order.id] = meta;
 
@@ -3174,10 +3410,15 @@ class PersistenceEngine {
       entryNumber: `JE-SHP-${order.order_number}`,
       occurredAtIso: nowIso,
       description: `Carrier Postage (${shipment.carrier} · ${order.order_number})`,
-      category: 'shipping',
+      category: "shipping",
       lines: [
-        { accountId: '601', accountName: 'Freight & Outbound Shipping Expense', debitMinor: shipment.costMinor, creditMinor: 0 },
-        { accountId: '101', accountName: 'Cash', debitMinor: 0, creditMinor: shipment.costMinor },
+        {
+          accountId: "601",
+          accountName: "Freight & Outbound Shipping Expense",
+          debitMinor: shipment.costMinor,
+          creditMinor: 0,
+        },
+        { accountId: "101", accountName: "Cash", debitMinor: 0, creditMinor: shipment.costMinor },
       ],
     });
 
@@ -3188,10 +3429,20 @@ class PersistenceEngine {
         entryNumber: `JE-COGS-${order.order_number}`,
         occurredAtIso: nowIso,
         description: `COGS Recognized (${order.order_number})`,
-        category: 'cogs',
+        category: "cogs",
         lines: [
-          { accountId: '501', accountName: 'Cost of Goods Sold (COGS)', debitMinor: meta.cogs_minor, creditMinor: 0 },
-          { accountId: '120', accountName: 'Inventory Asset', debitMinor: 0, creditMinor: meta.cogs_minor },
+          {
+            accountId: "501",
+            accountName: "Cost of Goods Sold (COGS)",
+            debitMinor: meta.cogs_minor,
+            creditMinor: 0,
+          },
+          {
+            accountId: "120",
+            accountName: "Inventory Asset",
+            debitMinor: 0,
+            creditMinor: meta.cogs_minor,
+          },
         ],
       });
     }
@@ -3205,14 +3456,16 @@ class PersistenceEngine {
     if (!org) return null;
     const state = this.ensureLoaded();
     const order = state.orders.find(
-      (o) => o.organization_id === org.id && o.order_number.toLowerCase() === orderNumber.trim().toLowerCase()
+      (o) =>
+        o.organization_id === org.id &&
+        o.order_number.toLowerCase() === orderNumber.trim().toLowerCase()
     );
     if (!order) return null;
 
     const meta = this.getOrderMetadata(org.id, order);
-    const sAddr = (order.shipping_address || {}) as Record<string, any>;
-    const bAddr = (order.billing_address || {}) as Record<string, any>;
-    const custEmail = String(bAddr.email || sAddr.email || '').toLowerCase();
+    const sAddr = (order.shipping_address || {}) as OrderAddressFields;
+    const bAddr = (order.billing_address || {}) as OrderAddressFields;
+    const custEmail = String(bAddr.email || sAddr.email || "").toLowerCase();
 
     if (email && custEmail && custEmail !== email.trim().toLowerCase()) {
       return null;
@@ -3224,8 +3477,8 @@ class PersistenceEngine {
       status: order.status,
       fulfillmentStatus: order.fulfillment_status,
       placedAt: order.placed_at,
-      destinationCity: sAddr.city || 'Verified Destination',
-      destinationCountry: sAddr.country || 'US',
+      destinationCity: sAddr.city || "Verified Destination",
+      destinationCountry: sAddr.country || "US",
       carrier: meta.carrier || null,
       serviceName: meta.service_name || null,
       trackingNumber: meta.tracking_number || null,
@@ -3243,13 +3496,13 @@ class PersistenceEngine {
     const existing = state.locations.filter((l) => l.organization_id === organizationId);
     if (existing.length === 0) {
       const def: StoredWarehouseLocation = {
-        id: `loc-${randomBytes(4).toString('hex')}`,
+        id: `loc-${randomBytes(4).toString("hex")}`,
         organization_id: organizationId,
-        name: 'Main Warehouse',
-        code: 'MAIN-DC1',
-        city: 'New York',
-        state: 'NY',
-        country: 'US',
+        name: "Main Warehouse",
+        code: "MAIN-DC1",
+        city: "New York",
+        state: "NY",
+        country: "US",
         is_default: true,
         created_at: new Date().toISOString(),
       };
@@ -3267,7 +3520,7 @@ class PersistenceEngine {
     const state = this.ensureLoaded();
     if (!state.locations) state.locations = [];
     const loc: StoredWarehouseLocation = {
-      id: `loc-${randomBytes(4).toString('hex')}`,
+      id: `loc-${randomBytes(4).toString("hex")}`,
       organization_id: organizationId,
       name: data.name.trim(),
       code: data.code.trim().toUpperCase(),
@@ -3292,12 +3545,12 @@ class PersistenceEngine {
 
   public recordInventoryMovement(
     organizationId: string,
-    data: Omit<StoredInventoryMovement, 'id' | 'organization_id' | 'created_at'>
+    data: Omit<StoredInventoryMovement, "id" | "organization_id" | "created_at">
   ): StoredInventoryMovement {
     const state = this.ensureLoaded();
     if (!state.inventoryMovements) state.inventoryMovements = [];
     const mov: StoredInventoryMovement = {
-      id: `mov_${randomBytes(6).toString('hex')}`,
+      id: `mov_${randomBytes(6).toString("hex")}`,
       organization_id: organizationId,
       created_at: new Date().toISOString(),
       ...data,
@@ -3331,12 +3584,17 @@ class PersistenceEngine {
 
   public createBundle(
     organizationId: string,
-    data: { bundleSku: string; title: string; priceMinor: number; components: Array<{ sku: string; qtyPerBundle: number }> }
+    data: {
+      bundleSku: string;
+      title: string;
+      priceMinor: number;
+      components: Array<{ sku: string; qtyPerBundle: number }>;
+    }
   ): StoredBundle {
     const state = this.ensureLoaded();
     if (!state.bundles) state.bundles = [];
     const bundle: StoredBundle = {
-      id: `bnd-${randomBytes(5).toString('hex')}`,
+      id: `bnd-${randomBytes(5).toString("hex")}`,
       organization_id: organizationId,
       bundle_sku: data.bundleSku.trim().toUpperCase(),
       title: data.title.trim(),
@@ -3363,15 +3621,20 @@ class PersistenceEngine {
 
   public createSupplier(
     organizationId: string,
-    data: Omit<StoredSupplier, 'id' | 'organization_id' | 'scorecard'>
+    data: Omit<StoredSupplier, "id" | "organization_id" | "scorecard">
   ): StoredSupplier {
     const state = this.ensureLoaded();
     if (!state.suppliers) state.suppliers = [];
     const supplier: StoredSupplier = {
-      id: `sup-${randomBytes(4).toString('hex')}`,
+      id: `sup-${randomBytes(4).toString("hex")}`,
       organization_id: organizationId,
       ...data,
-      scorecard: { onTimeDeliveryRate: 100, qualityPassRate: 100, activePosCount: 0, totalSpendMinor: 0 },
+      scorecard: {
+        onTimeDeliveryRate: 100,
+        qualityPassRate: 100,
+        activePosCount: 0,
+        totalSpendMinor: 0,
+      },
     };
     state.suppliers.unshift(supplier);
     this.save();
@@ -3404,13 +3667,13 @@ class PersistenceEngine {
     const nowIso = new Date().toISOString();
 
     const po: StoredPurchaseOrder = {
-      id: `po-${randomBytes(5).toString('hex')}`,
+      id: `po-${randomBytes(5).toString("hex")}`,
       organization_id: organizationId,
       poNumber: `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 899)}`,
       supplierName: data.supplierName,
       supplierCode: data.supplierCode,
       supplierEmail: data.supplierEmail,
-      status: 'sent',
+      status: "sent",
       orderDate: nowIso,
       expectedDeliveryDate:
         data.expectedDeliveryDate || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
@@ -3431,7 +3694,9 @@ class PersistenceEngine {
 
     // Increment incoming inventory on matching SKUs
     for (const line of po.lines) {
-      const inv = state.inventory.find((i) => i.organization_id === organizationId && i.sku === line.sku);
+      const inv = state.inventory.find(
+        (i) => i.organization_id === organizationId && i.sku === line.sku
+      );
       if (inv) {
         inv.incoming += line.quantityOrdered;
         inv.updated_at = nowIso;
@@ -3446,7 +3711,12 @@ class PersistenceEngine {
   public receivePurchaseOrder(
     organizationId: string,
     poId: string,
-    receivedLines: Array<{ sku: string; receivedQty: number; targetBin?: string; condition?: 'passed' | 'damaged' | 'quarantine' }>
+    receivedLines: Array<{
+      sku: string;
+      receivedQty: number;
+      targetBin?: string;
+      condition?: "passed" | "damaged" | "quarantine";
+    }>
   ): StoredPurchaseOrder | null {
     const state = this.ensureLoaded();
     if (!state.purchaseOrders) return null;
@@ -3464,39 +3734,48 @@ class PersistenceEngine {
       if (poLine) {
         poLine.quantityReceived += rLine.receivedQty;
       }
-      if (rLine.receivedQty > 0 && rLine.condition !== 'damaged' && rLine.condition !== 'quarantine') {
-        const inv = state.inventory.find((i) => i.organization_id === organizationId && i.sku === rLine.sku);
+      if (
+        rLine.receivedQty > 0 &&
+        rLine.condition !== "damaged" &&
+        rLine.condition !== "quarantine"
+      ) {
+        const inv = state.inventory.find(
+          (i) => i.organization_id === organizationId && i.sku === rLine.sku
+        );
         if (inv) {
           inv.on_hand += rLine.receivedQty;
           inv.incoming = Math.max(0, inv.incoming - rLine.receivedQty);
           if (rLine.targetBin) inv.bin_location = rLine.targetBin;
           inv.available = Math.max(0, inv.on_hand - inv.committed);
-          inv.status = inv.available === 0 ? 'out' : inv.available < inv.reorder_point ? 'low' : 'ok';
+          inv.status =
+            inv.available === 0 ? "out" : inv.available < inv.reorder_point ? "low" : "ok";
           inv.updated_at = nowIso;
           receivedUpdates.push({ sku: inv.sku, available: inv.available });
         }
-        const prod = state.products.find((p) => p.organization_id === organizationId && p.sku === rLine.sku);
+        const prod = state.products.find(
+          (p) => p.organization_id === organizationId && p.sku === rLine.sku
+        );
         if (prod) {
           prod.on_hand += rLine.receivedQty;
           prod.available = Math.max(0, prod.on_hand - prod.committed);
         }
         state.inventoryMovements.unshift({
-          id: `mov_${randomBytes(6).toString('hex')}`,
+          id: `mov_${randomBytes(6).toString("hex")}`,
           organization_id: organizationId,
           sku: rLine.sku,
-          location_name: inv?.location_name || 'East Coast DC',
+          location_name: inv?.location_name || "East Coast DC",
           quantity_delta: rLine.receivedQty,
-          reason: 'po_receipt',
-          reference_type: 'purchase_order',
+          reason: "po_receipt",
+          reference_type: "purchase_order",
           reference_id: po.poNumber,
-          notes: `Received into bin ${rLine.targetBin || 'A-01-01'}`,
+          notes: `Received into bin ${rLine.targetBin || "A-01-01"}`,
           created_at: nowIso,
         });
       }
     }
 
     const allReceived = po.lines.every((l) => l.quantityReceived >= l.quantityOrdered);
-    po.status = allReceived ? 'received' : 'partially_received';
+    po.status = allReceived ? "received" : "partially_received";
     this.enqueueStockBroadcast(state, organizationId, receivedUpdates, `PO ${po.poNumber} Receipt`);
     this.save();
     return po;
@@ -3513,16 +3792,19 @@ class PersistenceEngine {
 
   public createReturn(
     organizationId: string,
-    data: Omit<StoredReturnRecord, 'id' | 'organization_id' | 'rmaNumber' | 'status' | 'conditionGrade' | 'createdAt'>
+    data: Omit<
+      StoredReturnRecord,
+      "id" | "organization_id" | "rmaNumber" | "status" | "conditionGrade" | "createdAt"
+    >
   ): StoredReturnRecord {
     const state = this.ensureLoaded();
     if (!state.returns) state.returns = [];
 
     const record: StoredReturnRecord = {
-      id: `ret-${randomBytes(5).toString('hex')}`,
+      id: `ret-${randomBytes(5).toString("hex")}`,
       organization_id: organizationId,
       rmaNumber: `RMA-${Math.floor(10000 + Math.random() * 89999)}`,
-      status: 'requested',
+      status: "requested",
       conditionGrade: null,
       createdAt: new Date().toISOString(),
       ...data,
@@ -3535,8 +3817,8 @@ class PersistenceEngine {
   public gradeReturn(
     organizationId: string,
     returnId: string,
-    grade: 'restock' | 'quarantine' | 'dispose',
-    targetBin = 'R-01-A'
+    grade: "restock" | "quarantine" | "dispose",
+    targetBin = "R-01-A"
   ): StoredReturnRecord | null {
     const state = this.ensureLoaded();
     if (!state.returns) return null;
@@ -3545,18 +3827,18 @@ class PersistenceEngine {
     );
     if (!ret) return null;
 
-    ret.status = 'graded';
+    ret.status = "graded";
     ret.conditionGrade = grade;
     ret.targetBin = targetBin;
 
-    if (grade === 'restock') {
-      this.adjustInventory(organizationId, ret.sku, ret.quantity, 'return');
+    if (grade === "restock") {
+      this.adjustInventory(organizationId, ret.sku, ret.quantity, "return");
       this.recordInventoryMovement(organizationId, {
         sku: ret.sku,
-        location_name: 'East Coast DC',
+        location_name: "East Coast DC",
         quantity_delta: ret.quantity,
-        reason: 'return',
-        reference_type: 'return',
+        reason: "return",
+        reference_type: "return",
         reference_id: ret.rmaNumber,
         notes: `Graded RESTOCK into bin ${targetBin}`,
       });
@@ -3569,10 +3851,20 @@ class PersistenceEngine {
       entryNumber: `JE-${ret.rmaNumber}`,
       occurredAtIso: new Date().toISOString(),
       description: `Return ${ret.rmaNumber} (${ret.resolution})`,
-      category: 'refund',
+      category: "refund",
       lines: [
-        { accountId: '403', accountName: 'Returns & Allowances', debitMinor: ret.refundAmountMinor, creditMinor: 0 },
-        { accountId: '101', accountName: 'Stripe Settlement Account', debitMinor: 0, creditMinor: ret.refundAmountMinor },
+        {
+          accountId: "403",
+          accountName: "Returns & Allowances",
+          debitMinor: ret.refundAmountMinor,
+          creditMinor: 0,
+        },
+        {
+          accountId: "101",
+          accountName: "Stripe Settlement Account",
+          debitMinor: 0,
+          creditMinor: ret.refundAmountMinor,
+        },
       ],
     });
 
@@ -3594,13 +3886,14 @@ class PersistenceEngine {
     ticketId: string,
     content: string,
     authorName: string,
-    role: 'agent' | 'system' = 'agent',
-    newStatus?: StoredSupportTicket['status']
+    role: "agent" | "system" = "agent",
+    newStatus?: StoredSupportTicket["status"]
   ): StoredSupportTicket | null {
     const state = this.ensureLoaded();
     if (!state.supportTickets) return null;
     const tkt = state.supportTickets.find(
-      (t) => t.organization_id === organizationId && (t.id === ticketId || t.ticketNumber === ticketId)
+      (t) =>
+        t.organization_id === organizationId && (t.id === ticketId || t.ticketNumber === ticketId)
     );
     if (!tkt) return null;
 
@@ -3627,12 +3920,12 @@ class PersistenceEngine {
 
   public recordLedgerTransaction(
     organizationId: string,
-    tx: Omit<StoredLedgerTransaction, 'id' | 'organization_id'>
+    tx: Omit<StoredLedgerTransaction, "id" | "organization_id">
   ): StoredLedgerTransaction {
     const state = this.ensureLoaded();
     if (!state.ledgerTransactions) state.ledgerTransactions = [];
     const entry: StoredLedgerTransaction = {
-      id: `tx-${randomBytes(5).toString('hex')}`,
+      id: `tx-${randomBytes(5).toString("hex")}`,
       organization_id: organizationId,
       ...tx,
     };
@@ -3643,18 +3936,24 @@ class PersistenceEngine {
 
   public createTask(
     organizationId: string,
-    data: { title: string; description: string; priority: 'low' | 'medium' | 'high'; team: string; status?: Task['status'] }
+    data: {
+      title: string;
+      description: string;
+      priority: "low" | "medium" | "high";
+      team: string;
+      status?: Task["status"];
+    }
   ): Task {
     const state = this.ensureLoaded();
     const nowIso = new Date().toISOString();
     const task: Task = {
-      id: `task-${randomBytes(5).toString('hex')}`,
+      id: `task-${randomBytes(5).toString("hex")}`,
       organization_id: organizationId,
       title: data.title,
       description: data.description,
       priority: data.priority,
       team: data.team,
-      status: data.status || 'todo',
+      status: data.status || "todo",
       created_at: nowIso,
       updated_at: nowIso,
     };
@@ -3671,12 +3970,12 @@ class PersistenceEngine {
 
   public createCampaign(
     organizationId: string,
-    data: Omit<StoredCampaign, 'id' | 'organization_id'>
+    data: Omit<StoredCampaign, "id" | "organization_id">
   ): StoredCampaign {
     const state = this.ensureLoaded();
     if (!state.campaigns) state.campaigns = [];
     const campaign: StoredCampaign = {
-      id: `cmp-${randomBytes(5).toString('hex')}`,
+      id: `cmp-${randomBytes(5).toString("hex")}`,
       organization_id: organizationId,
       ...data,
     };
@@ -3706,7 +4005,7 @@ class PersistenceEngine {
     const state = this.ensureLoaded();
     if (!state.marketingChannels) state.marketingChannels = [];
     const channel: StoredMarketingChannel = {
-      id: `mch-${randomBytes(6).toString('hex')}`,
+      id: `mch-${randomBytes(6).toString("hex")}`,
       organization_id: organizationId,
       platform: data.platform,
       name: data.name,
@@ -3715,11 +4014,11 @@ class PersistenceEngine {
       api_token: data.apiToken,
       utm_source: data.utmSource,
       utm_medium: data.utmMedium,
-      status: 'connected',
+      status: "connected",
       ad_spend_synced_minor: 0,
       attributed_revenue_minor: 0,
       campaigns_count: 0,
-      last_sync_at: 'Just now',
+      last_sync_at: "Just now",
       created_at: new Date().toISOString(),
     };
     state.marketingChannels.unshift(channel);
@@ -3745,15 +4044,15 @@ class PersistenceEngine {
     );
     if (!channel) return null;
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = new Date().toISOString().split("T")[0];
     if (!state.campaigns) state.campaigns = [];
     const campaign: StoredCampaign = {
-      id: `cmp-${randomBytes(5).toString('hex')}`,
+      id: `cmp-${randomBytes(5).toString("hex")}`,
       organization_id: organizationId,
       name: delta.campaignName,
       channel: delta.channelLabel,
       channelPlatform: channel.platform,
-      status: 'active',
+      status: "active",
       startDate: today,
       endDate: today,
       adSpendMinor: delta.adSpendMinor,
@@ -3765,7 +4064,7 @@ class PersistenceEngine {
     channel.ad_spend_synced_minor += delta.adSpendMinor;
     channel.attributed_revenue_minor += delta.attributedRevenueMinor;
     channel.campaigns_count += 1;
-    channel.last_sync_at = 'Just now';
+    channel.last_sync_at = "Just now";
     this.save();
     return { channel, campaign };
   }
@@ -3792,15 +4091,15 @@ class PersistenceEngine {
 
   public createDiscount(
     organizationId: string,
-    data: Omit<StoredDiscount, 'id' | 'organization_id' | 'usageCount' | 'status'>
+    data: Omit<StoredDiscount, "id" | "organization_id" | "usageCount" | "status">
   ): StoredDiscount {
     const state = this.ensureLoaded();
     if (!state.discounts) state.discounts = [];
     const disc: StoredDiscount = {
-      id: `disc-${randomBytes(5).toString('hex')}`,
+      id: `disc-${randomBytes(5).toString("hex")}`,
       organization_id: organizationId,
       usageCount: 0,
-      status: 'active',
+      status: "active",
       ...data,
     };
     state.discounts.unshift(disc);
@@ -3814,7 +4113,7 @@ class PersistenceEngine {
     if (!state.automationStates[organizationId]) {
       state.automationStates[organizationId] = {
         organization_id: organizationId,
-        installedRuleIds: ['recipe-1', 'recipe-2', 'recipe-3'],
+        installedRuleIds: ["recipe-1", "recipe-2", "recipe-3"],
         customRules: [],
         logs: [],
       };
@@ -3822,7 +4121,10 @@ class PersistenceEngine {
     return state.automationStates[organizationId];
   }
 
-  public saveAutomationState(organizationId: string, updater: (auto: StoredAutomationState) => void) {
+  public saveAutomationState(
+    organizationId: string,
+    updater: (auto: StoredAutomationState) => void
+  ) {
     const auto = this.getAutomationState(organizationId);
     updater(auto);
     this.save();
@@ -3835,27 +4137,39 @@ class PersistenceEngine {
   public seedSampleWorkspace(organizationId: string): { seeded: boolean } {
     const state = this.ensureLoaded();
     const seed = this.buildInitialSeed();
-    const defaultOrgId = '00000000-0000-0000-0000-000000000001';
+    const defaultOrgId = "00000000-0000-0000-0000-000000000001";
 
     const existingProdSkus = new Set(this.getProducts(organizationId).map((p) => p.sku));
     for (const p of seed.products.filter((sp) => sp.organization_id === defaultOrgId).slice(0, 6)) {
       if (!existingProdSkus.has(p.sku)) {
-        state.products.push({ ...p, id: `prod-${randomBytes(4).toString('hex')}`, organization_id: organizationId });
+        state.products.push({
+          ...p,
+          id: `prod-${randomBytes(4).toString("hex")}`,
+          organization_id: organizationId,
+        });
       }
     }
 
     const existingInvSkus = new Set(this.getInventory(organizationId).map((i) => i.sku));
-    for (const inv of seed.inventory.filter((si) => si.organization_id === defaultOrgId).slice(0, 6)) {
+    for (const inv of seed.inventory
+      .filter((si) => si.organization_id === defaultOrgId)
+      .slice(0, 6)) {
       if (!existingInvSkus.has(inv.sku)) {
-        state.inventory.push({ ...inv, id: `inv-${randomBytes(4).toString('hex')}`, organization_id: organizationId });
+        state.inventory.push({
+          ...inv,
+          id: `inv-${randomBytes(4).toString("hex")}`,
+          organization_id: organizationId,
+        });
       }
     }
 
     if (this.getOrders(organizationId, 10).length === 0) {
-      for (const ord of seed.orders.filter((so) => so.organization_id === defaultOrgId).slice(0, 5)) {
+      for (const ord of seed.orders
+        .filter((so) => so.organization_id === defaultOrgId)
+        .slice(0, 5)) {
         state.orders.push({
           ...ord,
-          id: `ord-${randomBytes(5).toString('hex')}`,
+          id: `ord-${randomBytes(5).toString("hex")}`,
           organization_id: organizationId,
         });
       }
@@ -3863,13 +4177,21 @@ class PersistenceEngine {
 
     if (this.getCustomers(organizationId).length === 0) {
       for (const c of seed.customers.filter((sc) => sc.organization_id === defaultOrgId)) {
-        state.customers.push({ ...c, id: `cust-${randomBytes(4).toString('hex')}`, organization_id: organizationId });
+        state.customers.push({
+          ...c,
+          id: `cust-${randomBytes(4).toString("hex")}`,
+          organization_id: organizationId,
+        });
       }
     }
 
     if (this.getSuppliers(organizationId).length === 0 && seed.suppliers) {
       for (const s of seed.suppliers.filter((ss) => ss.organization_id === defaultOrgId)) {
-        state.suppliers?.push({ ...s, id: `sup-${randomBytes(4).toString('hex')}`, organization_id: organizationId });
+        state.suppliers?.push({
+          ...s,
+          id: `sup-${randomBytes(4).toString("hex")}`,
+          organization_id: organizationId,
+        });
       }
     }
 
@@ -3883,11 +4205,18 @@ class PersistenceEngine {
     state.products = state.products.filter((p) => p.organization_id !== organizationId);
     state.inventory = state.inventory.filter((i) => i.organization_id !== organizationId);
     state.customers = state.customers.filter((c) => c.organization_id !== organizationId);
-    if (state.suppliers) state.suppliers = state.suppliers.filter((s) => s.organization_id !== organizationId);
-    if (state.purchaseOrders) state.purchaseOrders = state.purchaseOrders.filter((p) => p.organization_id !== organizationId);
-    if (state.returns) state.returns = state.returns.filter((r) => r.organization_id !== organizationId);
+    if (state.suppliers)
+      state.suppliers = state.suppliers.filter((s) => s.organization_id !== organizationId);
+    if (state.purchaseOrders)
+      state.purchaseOrders = state.purchaseOrders.filter(
+        (p) => p.organization_id !== organizationId
+      );
+    if (state.returns)
+      state.returns = state.returns.filter((r) => r.organization_id !== organizationId);
     if (state.ledgerTransactions) {
-      state.ledgerTransactions = state.ledgerTransactions.filter((t) => t.organization_id !== organizationId);
+      state.ledgerTransactions = state.ledgerTransactions.filter(
+        (t) => t.organization_id !== organizationId
+      );
     }
     this.save();
     return { cleared: true };
@@ -3898,9 +4227,39 @@ class PersistenceEngine {
   // -------------------------------------------------------------
   private pgSnapshotSynced = false;
   private pgSnapshotUpdatedMs = 0;
+  private pgSnapshotVersion = 0;
   private pendingPgSync: Promise<void> = Promise.resolve();
   private hasUnflushedPgChanges = false;
   private snapshotTableReady = false;
+
+  private mergeSnapshotStates(remote: DatabaseState, local: DatabaseState): DatabaseState {
+    const mergeById = <T extends { id: string }>(a: T[] = [], b: T[] = []): T[] => {
+      const map = new Map<string, T>();
+      for (const item of a) map.set(item.id, item);
+      for (const item of b) map.set(item.id, item);
+      return Array.from(map.values());
+    };
+    const mergeTokenMap = (
+      a: Record<string, number> = {},
+      b: Record<string, number> = {}
+    ): Record<string, number> => {
+      const merged = { ...a, ...b };
+      this.pruneExpiringMap(merged, Date.now());
+      return merged;
+    };
+    return this.applySchemaEvolution({
+      ...remote,
+      organizations: mergeById(remote.organizations, local.organizations),
+      users: mergeById(remote.users, local.users),
+      orders: mergeById(remote.orders, local.orders),
+      returns: mergeById(remote.returns, local.returns),
+      ledgerTransactions: mergeById(remote.ledgerTransactions, local.ledgerTransactions),
+      stockSyncEvents: mergeById(remote.stockSyncEvents, local.stockSyncEvents),
+      stores: mergeById(remote.stores, local.stores),
+      revokedTokens: mergeTokenMap(remote.revokedTokens, local.revokedTokens),
+      consumedOAuthNonces: mergeTokenMap(remote.consumedOAuthNonces, local.consumedOAuthNonces),
+    });
+  }
 
   private async ensureSnapshotTableAsync(): Promise<void> {
     if (this.snapshotTableReady) return;
@@ -3912,36 +4271,86 @@ class PersistenceEngine {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
-    await PostgresClient.query(`
+    await PostgresClient.query(
+      `
       ALTER TABLE storefront_state_snapshots
       ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 1
-    `).catch(() => {});
+    `
+    ).catch(() => {});
     this.snapshotTableReady = true;
   }
 
   public async syncSnapshotToPostgresAsync(): Promise<void> {
     if (!this.isPostgresConfigured() || !this.state) return;
-    const payloadJson = JSON.stringify(this.state);
     this.pendingPgSync = this.pendingPgSync.then(async () => {
       try {
         await this.ensureSnapshotTableAsync();
-        const rows = await PostgresClient.query<{ ts_ms: number }>(
-          `INSERT INTO storefront_state_snapshots (id, state_json, version, updated_at)
-           VALUES ('primary', $1::jsonb, 1, NOW())
-           ON CONFLICT (id) DO UPDATE SET
-             state_json = EXCLUDED.state_json,
-             version = COALESCE(storefront_state_snapshots.version, 1) + 1,
-             updated_at = NOW()
-           RETURNING (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms`,
-          [payloadJson]
-        );
-        if (rows?.[0]?.ts_ms) {
-          this.pgSnapshotUpdatedMs = rows[0].ts_ms;
+        const payloadJson = JSON.stringify(this.state);
+        let rows: Array<{ ts_ms: number; version: string | number }> = [];
+
+        if (this.pgSnapshotVersion > 0) {
+          rows = await PostgresClient.query<{ ts_ms: number; version: string | number }>(
+            `UPDATE storefront_state_snapshots
+             SET state_json = $1::jsonb,
+                 version = version + 1,
+                 updated_at = NOW()
+             WHERE id = 'primary' AND version = $2
+             RETURNING version, (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms`,
+            [payloadJson, this.pgSnapshotVersion]
+          );
+
+          if (rows.length === 0) {
+            const latest = await PostgresClient.query<{
+              state_json: DatabaseState;
+              version: string | number;
+              ts_ms: number;
+            }>(
+              `SELECT state_json, version, (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms
+               FROM storefront_state_snapshots
+               WHERE id = 'primary'
+               LIMIT 1`
+            );
+            if (latest?.[0]?.state_json && this.state) {
+              console.warn(
+                "⚠️ [PersistenceEngine] Optimistic version conflict detected; merging remote PostgreSQL state before retry."
+              );
+              this.state = this.mergeSnapshotStates(latest[0].state_json, this.state);
+              const mergedJson = JSON.stringify(this.state);
+              rows = await PostgresClient.query<{ ts_ms: number; version: string | number }>(
+                `UPDATE storefront_state_snapshots
+                 SET state_json = $1::jsonb,
+                     version = version + 1,
+                     updated_at = NOW()
+                 WHERE id = 'primary' AND version = $2
+                 RETURNING version, (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms`,
+                [mergedJson, Number(latest[0].version || 1)]
+              );
+            }
+          }
+        } else {
+          rows = await PostgresClient.query<{ ts_ms: number; version: string | number }>(
+            `INSERT INTO storefront_state_snapshots (id, state_json, version, updated_at)
+             VALUES ('primary', $1::jsonb, 1, NOW())
+             ON CONFLICT (id) DO UPDATE SET
+               state_json = EXCLUDED.state_json,
+               version = COALESCE(storefront_state_snapshots.version, 1) + 1,
+               updated_at = NOW()
+             RETURNING version, (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms`,
+            [payloadJson]
+          );
+        }
+
+        if (rows?.[0]) {
+          if (rows[0].ts_ms) this.pgSnapshotUpdatedMs = rows[0].ts_ms;
+          if (rows[0].version !== undefined) this.pgSnapshotVersion = Number(rows[0].version);
         }
         this.pgSnapshotSynced = true;
         this.hasUnflushedPgChanges = false;
       } catch (err) {
-        console.warn('⚠️ [PersistenceEngine] Async PostgreSQL snapshot sync skipped:', (err as Error).message);
+        console.warn(
+          "⚠️ [PersistenceEngine] Async PostgreSQL snapshot sync skipped:",
+          (err as Error).message
+        );
       }
     });
     return this.pendingPgSync;
@@ -3963,19 +4372,27 @@ class PersistenceEngine {
       await this.ensureSnapshotTableAsync();
 
       if (!forceRefresh && this.pgSnapshotSynced) {
-        const meta = await PostgresClient.query<{ ts_ms: number }>(
-          `SELECT (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms
+        const meta = await PostgresClient.query<{ ts_ms: number; version: string | number }>(
+          `SELECT version, (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms
            FROM storefront_state_snapshots
            WHERE id = 'primary'
            LIMIT 1`
         );
-        if (meta?.[0]?.ts_ms && meta[0].ts_ms <= this.pgSnapshotUpdatedMs) {
+        if (
+          meta?.[0]?.ts_ms &&
+          meta[0].ts_ms <= this.pgSnapshotUpdatedMs &&
+          Number(meta[0].version || 0) <= this.pgSnapshotVersion
+        ) {
           return true;
         }
       }
 
-      const rows = await PostgresClient.query<{ state_json: DatabaseState; ts_ms: number }>(
-        `SELECT state_json, (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms
+      const rows = await PostgresClient.query<{
+        state_json: DatabaseState;
+        version: string | number;
+        ts_ms: number;
+      }>(
+        `SELECT state_json, version, (EXTRACT(EPOCH FROM updated_at) * 1000)::double precision AS ts_ms
          FROM storefront_state_snapshots
          WHERE id = 'primary'
          LIMIT 1`
@@ -3983,6 +4400,7 @@ class PersistenceEngine {
       if (rows?.[0]?.state_json && Array.isArray(rows[0].state_json.organizations)) {
         this.state = this.applySchemaEvolution(rows[0].state_json);
         this.pgSnapshotUpdatedMs = rows[0].ts_ms || Date.now();
+        this.pgSnapshotVersion = Number(rows[0].version || 1);
         this.pgSnapshotSynced = true;
         this.hasUnflushedPgChanges = false;
         try {
@@ -3995,7 +4413,10 @@ class PersistenceEngine {
       await this.syncSnapshotToPostgresAsync();
       return true;
     } catch (err) {
-      console.warn('⚠️ [PersistenceEngine] PostgreSQL hydration fallback to local store:', (err as Error).message);
+      console.warn(
+        "⚠️ [PersistenceEngine] PostgreSQL hydration fallback to local store:",
+        (err as Error).message
+      );
       return false;
     }
   }
@@ -4007,18 +4428,22 @@ class PersistenceEngine {
     return PostgresClient.isConfigured();
   }
 
-  public async testPostgresConnection(): Promise<{ connected: boolean; latencyMs?: number; error?: string }> {
+  public async testPostgresConnection(): Promise<{
+    connected: boolean;
+    latencyMs?: number;
+    error?: string;
+  }> {
     return PostgresClient.testConnection();
   }
 
-  public async queryPostgres<T = any>(sql: string, params: any[] = []): Promise<T[]> {
+  public async queryPostgres<T = unknown>(sql: string, params: unknown[] = []): Promise<T[]> {
     return PostgresClient.query<T>(sql, params);
   }
 
   public async getOrdersAsync(organizationId: string, limit = 50): Promise<Order[]> {
     if (this.isPostgresConfigured()) {
       try {
-        const rows = await PostgresClient.query<any>(
+        const rows = await PostgresClient.query<Order>(
           `SELECT id, organization_id, customer_id, order_number, status, currency,
                   subtotal_minor, discount_minor, shipping_minor, tax_minor, total_minor,
                   payment_status, fulfillment_status, risk_level, shipping_address, billing_address,
@@ -4033,7 +4458,10 @@ class PersistenceEngine {
           return rows as Order[];
         }
       } catch (err) {
-        console.warn('⚠️ [PersistenceEngine] Failed to query PostgreSQL orders, falling back to local store:', (err as Error).message);
+        console.warn(
+          "⚠️ [PersistenceEngine] Failed to query PostgreSQL orders, falling back to local store:",
+          (err as Error).message
+        );
       }
     }
     return this.getOrders(organizationId, limit);
@@ -4080,11 +4508,117 @@ class PersistenceEngine {
           ]
         );
       } catch (err) {
-        console.warn('⚠️ [PersistenceEngine] Failed to persist order to PostgreSQL:', (err as Error).message);
+        console.warn(
+          "⚠️ [PersistenceEngine] Failed to persist order to PostgreSQL:",
+          (err as Error).message
+        );
       }
     }
 
     return order;
+  }
+
+  private pruneExpiringMap(map: Record<string, number>, nowMs: number, maxEntries = 10000): void {
+    for (const [key, expMs] of Object.entries(map)) {
+      if (!Number.isFinite(expMs) || expMs <= nowMs) {
+        delete map[key];
+      }
+    }
+    const keys = Object.keys(map);
+    if (keys.length > maxEntries) {
+      const overflow = keys.length - maxEntries;
+      for (let i = 0; i < overflow; i++) {
+        delete map[keys[i]];
+      }
+    }
+  }
+
+  public revokeTokenJti(jti: string, expiresAtMs: number): void {
+    if (!jti) return;
+    const state = this.ensureLoaded();
+    const nowMs = Date.now();
+    if (!state.revokedTokens) state.revokedTokens = {};
+    this.pruneExpiringMap(state.revokedTokens, nowMs);
+    state.revokedTokens[jti] = expiresAtMs;
+    this.save();
+  }
+
+  public isTokenJtiRevoked(jti: string): boolean {
+    if (!jti) return false;
+    const state = this.ensureLoaded();
+    const map = state.revokedTokens;
+    if (!map) return false;
+    const expMs = map[jti];
+    if (typeof expMs !== "number") return false;
+    return expMs > Date.now();
+  }
+
+  public consumeOAuthNonce(nonce: string, expiresAtMs: number): boolean {
+    if (!nonce) return false;
+    const state = this.ensureLoaded();
+    const nowMs = Date.now();
+    if (!state.consumedOAuthNonces) state.consumedOAuthNonces = {};
+    this.pruneExpiringMap(state.consumedOAuthNonces, nowMs);
+    const existing = state.consumedOAuthNonces[nonce];
+    if (typeof existing === "number" && existing > nowMs) {
+      return false;
+    }
+    state.consumedOAuthNonces[nonce] = expiresAtMs;
+    this.save();
+    return true;
+  }
+
+  public async revokeTokenJtiAsync(jti: string, expiresAtMs: number): Promise<void> {
+    this.revokeTokenJti(jti, expiresAtMs);
+    if (!jti || !this.isPostgresConfigured()) return;
+    try {
+      await PostgresClient.query(
+        `INSERT INTO revoked_tokens (jti, expires_at)
+         VALUES ($1, TO_TIMESTAMP($2::double precision / 1000.0))
+         ON CONFLICT (jti) DO UPDATE SET expires_at = EXCLUDED.expires_at`,
+        [jti, expiresAtMs]
+      );
+    } catch {
+      // Fallback safely to snapshot / file store
+    }
+  }
+
+  public async isTokenJtiRevokedAsync(jti: string): Promise<boolean> {
+    if (!jti) return false;
+    if (this.isTokenJtiRevoked(jti)) return true;
+    if (!this.isPostgresConfigured()) return false;
+    try {
+      const rows = await PostgresClient.query<{ jti: string }>(
+        `SELECT jti FROM revoked_tokens WHERE jti = $1 AND expires_at > NOW() LIMIT 1`,
+        [jti]
+      );
+      if (rows.length > 0) {
+        return true;
+      }
+    } catch {
+      // Fallback safely to snapshot / file store
+    }
+    return false;
+  }
+
+  public async consumeOAuthNonceAsync(nonce: string, expiresAtMs: number): Promise<boolean> {
+    if (!nonce) return false;
+    if (!this.consumeOAuthNonce(nonce, expiresAtMs)) {
+      return false;
+    }
+    if (!this.isPostgresConfigured()) return true;
+    try {
+      const rows = await PostgresClient.query<{ nonce: string }>(
+        `INSERT INTO consumed_oauth_nonces (nonce, expires_at)
+         VALUES ($1, TO_TIMESTAMP($2::double precision / 1000.0))
+         ON CONFLICT (nonce) DO NOTHING
+         RETURNING nonce`,
+        [nonce, expiresAtMs]
+      );
+      return rows.length > 0;
+    } catch {
+      return true;
+    }
   }
 }
 
