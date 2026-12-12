@@ -1,16 +1,17 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { ReturnsService, type ReturnItemInput } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { getServerSession, requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { ReturnsService, type ReturnItemInput } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { getServerSession, requireApiSession } from "@/lib/auth/session-server";
+import { enforceRateLimit } from "@/lib/auth/rate-limit-response";
 
 const createReturnSchema = z.object({
   orgSlug: z.string().optional(),
   orderNumber: z.string().min(1),
-  customerName: z.string().optional().default('Customer'),
-  customerEmail: z.string().optional().default('customer@example.com'),
+  customerName: z.string().optional().default("Customer"),
+  customerEmail: z.string().optional().default("customer@example.com"),
   deliveryDateIso: z.string().min(1),
-  resolution: z.enum(['refund', 'exchange', 'store_credit']).optional().default('refund'),
+  resolution: z.enum(["refund", "exchange", "store_credit"]).optional().default("refund"),
   exchangeSku: z.string().optional(),
   items: z
     .array(
@@ -19,7 +20,7 @@ const createReturnSchema = z.object({
         sku: z.string(),
         quantity: z.number().int().positive(),
         unitPriceMinor: z.number().int().nonnegative(),
-        reason: z.enum(['wrong_size', 'damaged', 'not_as_described', 'changed_mind', 'defective']),
+        reason: z.enum(["wrong_size", "damaged", "not_as_described", "changed_mind", "defective"]),
         isFinalSale: z.boolean().optional(),
       })
     )
@@ -29,11 +30,11 @@ const createReturnSchema = z.object({
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const labelRma = searchParams.get('label');
-  const isLookup = searchParams.get('lookup') === '1';
+  const labelRma = searchParams.get("label");
+  const isLookup = searchParams.get("lookup") === "1";
 
   if (labelRma) {
-    const cleanRma = labelRma.replace(/[^A-Za-z0-9-_]/g, '');
+    const cleanRma = labelRma.replace(/[^A-Za-z0-9-_]/g, "");
     const html = `<!doctype html>
 <html>
 <head><meta charset="utf-8"><title>Return Label ${cleanRma}</title>
@@ -52,21 +53,33 @@ export async function GET(request: Request) {
 </html>`;
     return new NextResponse(html, {
       status: 200,
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      headers: { "Content-Type": "text/html; charset=utf-8" },
     });
   }
 
   if (isLookup) {
-    const orgSlug = searchParams.get('orgSlug') || '';
-    const orderNumber = (searchParams.get('orderNumber') || '').trim();
-    const zip = (searchParams.get('zip') || '').trim();
+    const limited = await enforceRateLimit(
+      request,
+      "returns-lookup",
+      20,
+      10 * 60,
+      "Too many return lookup attempts. Please wait and try again."
+    );
+    if (limited) return limited;
+
+    const orgSlug = searchParams.get("orgSlug") || "";
+    const orderNumber = (searchParams.get("orderNumber") || "").trim();
+    const zip = (searchParams.get("zip") || "").trim();
     if (!orgSlug || !orderNumber) {
-      return NextResponse.json({ error: 'Organization and order number are required.' }, { status: 400 });
+      return NextResponse.json(
+        { error: "Organization and order number are required." },
+        { status: 400 }
+      );
     }
     await db.hydrateFromPostgresAsync();
     const org = db.getOrganizationBySlug(orgSlug);
     if (!org) {
-      return NextResponse.json({ error: 'Workspace organization not found.' }, { status: 404 });
+      return NextResponse.json({ error: "Workspace organization not found." }, { status: 404 });
     }
     const orders = db.getOrders(org.id, 500);
     const matched = orders.find(
@@ -83,10 +96,10 @@ export async function GET(request: Request) {
 
     const sAddr = (matched.shipping_address || {}) as Record<string, string>;
     const bAddr = (matched.billing_address || {}) as Record<string, string>;
-    const orderZip = (sAddr.postalCode || sAddr.zip || sAddr.pincode || '').trim();
+    const orderZip = (sAddr.postalCode || sAddr.zip || sAddr.pincode || "").trim();
     if (zip && orderZip && orderZip.toLowerCase() !== zip.toLowerCase()) {
       return NextResponse.json(
-        { error: 'Order number found, but the postal/zip code does not match our records.' },
+        { error: "Order number found, but the postal/zip code does not match our records." },
         { status: 404 }
       );
     }
@@ -104,7 +117,7 @@ export async function GET(request: Request) {
         : [
             {
               orderItemId: `item-${matched.id}`,
-              sku: 'GENERAL-ITEM',
+              sku: "GENERAL-ITEM",
               title: `Order ${matched.order_number} Item`,
               priceMinor: matched.total_minor,
               isFinalSale: false,
@@ -115,25 +128,25 @@ export async function GET(request: Request) {
       success: true,
       order: {
         orderNumber: matched.order_number,
-        orderDate: new Date(matched.placed_at).toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
+        orderDate: new Date(matched.placed_at).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
         }),
         deliveryDateIso: matched.placed_at || new Date(Date.now() - 5 * 86400000).toISOString(),
         customerName:
           sAddr.name ||
-          `${sAddr.first_name || ''} ${sAddr.last_name || ''}`.trim() ||
+          `${sAddr.first_name || ""} ${sAddr.last_name || ""}`.trim() ||
           bAddr.name ||
-          'Customer',
-        customerEmail: bAddr.email || sAddr.email || 'customer@example.com',
+          "Customer",
+        customerEmail: bAddr.email || sAddr.email || "customer@example.com",
         items: lineItems,
       },
     });
   }
 
-  const auth = await requireApiSession('returns', 'view');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("returns", "view");
+  if ("errorResponse" in auth) return auth.errorResponse;
 
   const returns = db.getReturns(auth.session.organizationId);
   return NextResponse.json({ returns });
@@ -141,17 +154,35 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const limited = await enforceRateLimit(
+      request,
+      "returns-create",
+      30,
+      15 * 60,
+      "Too many return submission attempts. Please try again later."
+    );
+    if (limited) return limited;
+
     const body = await request.json();
     const parsed = createReturnSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Invalid return request payload', details: parsed.error.format() },
+        { error: "Invalid return request payload", details: parsed.error.format() },
         { status: 400 }
       );
     }
 
-    const { orgSlug, orderNumber, customerName, customerEmail, deliveryDateIso, resolution, exchangeSku, items, deductShipping } =
-      parsed.data;
+    const {
+      orgSlug,
+      orderNumber,
+      customerName,
+      customerEmail,
+      deliveryDateIso,
+      resolution,
+      exchangeSku,
+      items,
+      deductShipping,
+    } = parsed.data;
 
     // Resolve tenant either from authenticated staff session or from customer-facing portal orgSlug
     const session = await getServerSession();
@@ -161,11 +192,14 @@ export async function POST(request: Request) {
     const targetOrg = session?.organizationId
       ? db.getOrganizationById(session.organizationId)
       : orgSlug
-      ? db.getOrganizationBySlug(orgSlug)
-      : null;
+        ? db.getOrganizationBySlug(orgSlug)
+        : null;
 
     if (!targetOrg) {
-      return NextResponse.json({ error: 'Workspace organization could not be resolved.' }, { status: 401 });
+      return NextResponse.json(
+        { error: "Workspace organization could not be resolved." },
+        { status: 401 }
+      );
     }
 
     const eligibility = ReturnsService.validateReturnEligibility(deliveryDateIso);
@@ -183,7 +217,8 @@ export async function POST(request: Request) {
     }
 
     const refund = ReturnsService.calculateRefund(items as ReturnItemInput[], deductShipping);
-    const bonusCreditMinor = resolution === 'store_credit' ? Math.round(refund.netRefundMinor * 0.1) : 0;
+    const bonusCreditMinor =
+      resolution === "store_credit" ? Math.round(refund.netRefundMinor * 0.1) : 0;
     const primaryItem = items[0];
 
     const record = db.createReturn(targetOrg.id, {
@@ -200,8 +235,8 @@ export async function POST(request: Request) {
     });
 
     // If customer chose Instant Exchange, reserve the replacement SKU right away
-    if (resolution === 'exchange' && exchangeSku) {
-      db.adjustInventory(targetOrg.id, exchangeSku, -primaryItem.quantity, 'exchange_reservation');
+    if (resolution === "exchange" && exchangeSku) {
+      db.adjustInventory(targetOrg.id, exchangeSku, -primaryItem.quantity, "exchange_reservation");
     }
     await db.flushAsync();
 
@@ -216,14 +251,14 @@ export async function POST(request: Request) {
       prepaidReturnLabelUrl: `/api/returns?label=${encodeURIComponent(record.rmaNumber)}`,
       refundSummary: refund,
       instructions:
-        resolution === 'exchange'
+        resolution === "exchange"
           ? `Instant exchange reserved for ${exchangeSku || primaryItem.sku}. Drop off your original item using ${record.rmaNumber}.`
-          : resolution === 'store_credit'
-          ? `Store credit with +10% bonus ($${((refund.netRefundMinor + bonusCreditMinor) / 100).toFixed(2)}) will unlock upon carrier drop-off.`
-          : 'Affix the prepaid label to your original packaging and drop off at any USPS location.',
+          : resolution === "store_credit"
+            ? `Store credit with +10% bonus ($${((refund.netRefundMinor + bonusCreditMinor) / 100).toFixed(2)}) will unlock upon carrier drop-off.`
+            : "Affix the prepaid label to your original packaging and drop off at any USPS location.",
     });
   } catch (error) {
-    console.error('Create return error:', error);
-    return NextResponse.json({ error: 'Failed to create return request' }, { status: 500 });
+    console.error("Create return error:", error);
+    return NextResponse.json({ error: "Failed to create return request" }, { status: 500 });
   }
 }

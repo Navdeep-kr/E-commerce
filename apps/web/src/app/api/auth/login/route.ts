@@ -1,12 +1,13 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { db } from '@storefront-ops/db';
-import { DEMO_USERS, SESSION_COOKIE_NAME, encodeSessionToken, type UserSession } from '@/lib/auth/session';
-import { RateLimiter } from '@/lib/auth/rate-limiter';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { db } from "@storefront-ops/db";
+import { DEMO_USERS, type UserSession } from "@/lib/auth/session";
+import { attachSessionCookie } from "@/lib/auth/session-server";
+import { RateLimiter } from "@/lib/auth/rate-limiter";
 
 const loginSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
-  password: z.string().min(1, 'Password is required'),
+  email: z.string().email("Please enter a valid email address"),
+  password: z.string().min(1, "Password is required"),
   role: z.string().optional(),
 });
 
@@ -16,7 +17,10 @@ export async function POST(request: Request) {
     const parsed = loginSchema.safeParse(body);
 
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid login payload', details: parsed.error.format() }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid login payload", details: parsed.error.format() },
+        { status: 400 }
+      );
     }
 
     const { email, password, role } = parsed.data;
@@ -24,7 +28,7 @@ export async function POST(request: Request) {
     await db.hydrateFromPostgresAsync();
 
     // Rate limiter check
-    const lockCheck = RateLimiter.isLocked(email);
+    const lockCheck = await RateLimiter.isLockedAsync(email);
     if (lockCheck.locked) {
       return NextResponse.json(
         {
@@ -52,14 +56,14 @@ export async function POST(request: Request) {
     }
 
     // 2. Fallback to demo users & quick role switchers (Non-production development/staging only)
-    if (!session && process.env.NODE_ENV !== 'production') {
+    if (!session && process.env.NODE_ENV !== "production") {
       if (role && DEMO_USERS[role]) {
         session = DEMO_USERS[role];
       } else {
         const demoMatch = Object.values(DEMO_USERS).find(
           (u) => u.email.toLowerCase() === email.toLowerCase()
         );
-        if (demoMatch && password === 'password123') {
+        if (demoMatch && password === "password123") {
           session = demoMatch;
         }
       }
@@ -67,10 +71,10 @@ export async function POST(request: Request) {
 
     // 3. Reject if invalid credentials
     if (!session) {
-      const failResult = RateLimiter.recordFailure(email);
+      const failResult = await RateLimiter.recordFailureAsync(email);
       return NextResponse.json(
         {
-          error: 'Invalid email or password.',
+          error: "Invalid email or password.",
           remainingAttempts: failResult.remainingAttempts,
           locked: failResult.locked,
         },
@@ -78,8 +82,7 @@ export async function POST(request: Request) {
       );
     }
 
-    RateLimiter.reset(email);
-    const token = encodeSessionToken(session);
+    await RateLimiter.resetAsync(email);
 
     const response = NextResponse.json({
       success: true,
@@ -87,17 +90,9 @@ export async function POST(request: Request) {
       redirectUrl: `/${session.organizationSlug}/today`,
     });
 
-    response.cookies.set(SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
-    });
-
-    return response;
+    return attachSessionCookie(response, session, request);
   } catch (error) {
-    console.error('Login error:', error);
-    return NextResponse.json({ error: 'Authentication failed' }, { status: 500 });
+    console.error("Login error:", error);
+    return NextResponse.json({ error: "Authentication failed" }, { status: 500 });
   }
 }

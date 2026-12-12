@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { SESSION_COOKIE_NAME, parseSessionToken } from '@/lib/auth/session';
+import { SESSION_COOKIE_NAME, parseSessionToken } from "@/lib/auth/session";
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 
 export async function GET() {
   try {
@@ -13,7 +13,7 @@ export async function GET() {
     }
 
     return NextResponse.json({ user: session, authenticated: true });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ user: null, authenticated: false }, { status: 500 });
   }
 }

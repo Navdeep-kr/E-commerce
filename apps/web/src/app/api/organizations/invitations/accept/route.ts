@@ -1,22 +1,35 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { db } from '@storefront-ops/db';
-import { attachSessionCookie } from '@/lib/auth/session-server';
-import type { UserSession } from '@/lib/auth/session';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { db } from "@storefront-ops/db";
+import { attachSessionCookie } from "@/lib/auth/session-server";
+import { enforceRateLimit } from "@/lib/auth/rate-limit-response";
+import type { UserSession } from "@/lib/auth/session";
 
 const acceptSchema = z.object({
   token: z.string().min(10),
-  fullName: z.string().min(2, 'Full name is required'),
-  password: z.string().min(8, 'Password must be at least 8 characters long'),
+  fullName: z.string().min(2, "Full name is required"),
+  password: z.string().min(8, "Password must be at least 8 characters long"),
 });
 
 export async function GET(request: Request) {
+  const limited = await enforceRateLimit(
+    request,
+    "invite-lookup",
+    20,
+    15 * 60,
+    "Too many invitation verification attempts. Please try again later."
+  );
+  if (limited) return limited;
+
   await db.hydrateFromPostgresAsync();
   const { searchParams } = new URL(request.url);
-  const token = searchParams.get('token') || '';
+  const token = searchParams.get("token") || "";
   const inv = db.getInvitationByToken(token);
   if (!inv) {
-    return NextResponse.json({ valid: false, error: 'Invitation link is invalid or expired.' }, { status: 404 });
+    return NextResponse.json(
+      { valid: false, error: "Invitation link is invalid or expired." },
+      { status: 404 }
+    );
   }
   return NextResponse.json({
     valid: true,
@@ -32,11 +45,20 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const limited = await enforceRateLimit(
+      request,
+      "invite-accept",
+      10,
+      15 * 60,
+      "Too many invitation acceptance attempts. Please try again later."
+    );
+    if (limited) return limited;
+
     const body = await request.json();
     const parsed = acceptSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || 'Invalid acceptance payload' },
+        { error: parsed.error.issues[0]?.message || "Invalid acceptance payload" },
         { status: 400 }
       );
     }
@@ -65,8 +87,11 @@ export async function POST(request: Request) {
       redirectUrl: `/${invitation.organization_slug}/today`,
     });
 
-    return attachSessionCookie(response, session);
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'Unable to accept invitation.' }, { status: 400 });
+    return attachSessionCookie(response, session, request);
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Unable to accept invitation." },
+      { status: 400 }
+    );
   }
 }

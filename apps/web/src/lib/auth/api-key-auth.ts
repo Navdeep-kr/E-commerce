@@ -1,13 +1,13 @@
-import { NextResponse } from 'next/server';
-import { ApiKeyService, type ApiKeyRecord, type ApiScope } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
+import { NextResponse } from "next/server";
+import { ApiKeyService, type ApiKeyRecord, type ApiScope } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
 
 /**
  * Authenticate an inbound Public REST API v1 request against persisted, non-revoked API keys.
  */
 export function authenticatePublicApiKey(request: Request, requiredScope: ApiScope) {
-  const authHeader = request.headers.get('authorization') || '';
-  if (!authHeader.startsWith('Bearer ')) {
+  const authHeader = request.headers.get("authorization") || "";
+  if (!authHeader.startsWith("Bearer ")) {
     return {
       authenticated: false as const,
       response: NextResponse.json(
@@ -17,15 +17,12 @@ export function authenticatePublicApiKey(request: Request, requiredScope: ApiSco
     };
   }
 
-  const rawKey = authHeader.replace('Bearer ', '').trim();
+  const rawKey = authHeader.replace("Bearer ", "").trim();
   const stored = db.authenticateApiKey(rawKey);
   if (!stored) {
     return {
       authenticated: false as const,
-      response: NextResponse.json(
-        { error: 'Invalid or revoked API key.' },
-        { status: 401 }
-      ),
+      response: NextResponse.json({ error: "Invalid or revoked API key." }, { status: 401 }),
     };
   }
 
@@ -54,13 +51,13 @@ export function authenticatePublicApiKey(request: Request, requiredScope: ApiSco
     return {
       authenticated: false as const,
       response: NextResponse.json(
-        { error: 'Rate limit exceeded. Too many requests.' },
+        { error: "Rate limit exceeded. Too many requests." },
         {
           status: 429,
           headers: {
-            'X-RateLimit-Limit': String(rateLimit.limit),
-            'X-RateLimit-Remaining': '0',
-            'X-RateLimit-Reset': String(rateLimit.resetUnixSeconds),
+            "X-RateLimit-Limit": String(rateLimit.limit),
+            "X-RateLimit-Remaining": "0",
+            "X-RateLimit-Reset": String(rateLimit.resetUnixSeconds),
           },
         }
       ),
