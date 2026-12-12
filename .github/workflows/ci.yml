@@ -36,6 +36,9 @@ jobs:
       - name: Code Formatting Check
         run: npm run format:check
 
+      - name: ESLint Check
+        run: npm run lint
+
       - name: TypeScript Typecheck
         run: npm run typecheck
 
@@ -47,3 +50,24 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: 1
           NODE_ENV: production
+
+      - name: Start Production Server & Run E2E Checks
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+          NODE_ENV: production
+          AUTH_SECRET: ci-storefront-ops-e2e-signing-secret-32chars
+          E2E_BASE_URL: http://localhost:3000
+        run: |
+          npx playwright install --with-deps chromium
+          npm run start &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000/api/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://localhost:3000/api/health >/dev/null
+          npm run test:e2e:http
+          npm run test:e2e:ui
