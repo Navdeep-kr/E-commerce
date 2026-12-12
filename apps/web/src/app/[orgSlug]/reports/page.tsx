@@ -1,45 +1,35 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { KPICard as KpiCard } from "@/components/ui/kpi-card";
+import { ALLOWED_DIMENSIONS, METRIC_DICTIONARY, type DimensionKey } from "@storefront-ops/core";
 import {
   BarChart3,
-  Database,
-  Code,
-  ShieldCheck,
-  CheckCircle2,
-  Play,
-  Download,
-  Filter,
-  Layers,
-  Sparkles,
   BookOpen,
+  CheckCircle2,
+  Code,
   DollarSign,
-  TrendingUp,
+  Download,
   Percent,
-  Check,
-} from 'lucide-react';
-import { KPICard as KpiCard } from '@/components/ui/kpi-card';
-import { StatusPill } from '@/components/ui/status-pill';
-import {
-  METRIC_DICTIONARY,
-  ALLOWED_DIMENSIONS,
-  type DimensionKey,
-} from '@storefront-ops/core';
+  Play,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export default function ReportsPage() {
-  const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
-
-  const [activeTab, setActiveTab] = useState<'builder' | 'dictionary' | 'bi'>('builder');
+  const [activeTab, setActiveTab] = useState<"builder" | "dictionary" | "bi">("builder");
 
   // Custom Report Builder State
-  const [selectedDimensions, setSelectedDimensions] = useState<DimensionKey[]>(['channel']);
-  const [selectedMetrics, setSelectedMetrics] = useState<string[]>(['net_sales', 'orders_count', 'aov']);
-  const [compiledSql, setCompiledSql] = useState<string>('');
+  const [selectedDimensions, setSelectedDimensions] = useState<DimensionKey[]>(["channel"]);
+  const [selectedMetrics, setSelectedMetrics] = useState<string[]>([
+    "net_sales",
+    "orders_count",
+    "aov",
+  ]);
+  const [compiledSql, setCompiledSql] = useState<string>("");
   const [compiledParams, setCompiledParams] = useState<(string | number)[]>([]);
-  const [reportRows, setReportRows] = useState<any[]>([]);
+  const [reportRows, setReportRows] = useState<Array<Record<string, string | number>>>([]);
   const [isCompiling, setIsCompiling] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -48,17 +38,17 @@ export default function ReportsPage() {
     setTimeout(() => setToastMessage(null), 4000);
   };
 
-  const handleRunQuery = async () => {
+  const handleRunQuery = useCallback(async () => {
     setIsCompiling(true);
     try {
-      const res = await fetch('/api/reports/query', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/reports/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           dimensions: selectedDimensions,
           metrics: selectedMetrics,
-          startDateIso: '2026-10-01T00:00:00Z',
-          endDateIso: '2026-10-31T23:59:59Z',
+          startDateIso: "2026-10-01T00:00:00Z",
+          endDateIso: "2026-10-31T23:59:59Z",
           limit: 50,
         }),
       });
@@ -68,19 +58,20 @@ export default function ReportsPage() {
         setCompiledSql(data.compiledSql);
         setCompiledParams(data.parameters);
         setReportRows(data.rows);
-        showToast('Safe parameterized query compiled and executed!');
+        showToast("Safe parameterized query compiled and executed!");
       } else {
-        showToast(data.error || 'Failed to compile report.');
+        showToast(data.error || "Failed to compile report.");
       }
     } catch {
-      showToast('Network error running report query.');
+      showToast("Network error running report query.");
     } finally {
       setIsCompiling(false);
     }
-  };
+  }, [selectedDimensions, selectedMetrics]);
 
+  const initialQueryRef = useRef(handleRunQuery);
   useEffect(() => {
-    handleRunQuery();
+    void initialQueryRef.current();
   }, []);
 
   const toggleDimension = (dim: DimensionKey) => {
@@ -109,20 +100,25 @@ export default function ReportsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-black">BI & Analytics</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-black">
+              BI & Analytics
+            </span>
             <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-black border border-zinc-300">
               Safe Parameterized SQL Engine
             </span>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">Analytics & Custom Reports</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">
+            Analytics & Custom Reports
+          </h1>
           <p className="mt-0.5 text-sm text-zinc-600">
-            Ad-hoc custom report builder, parameterized SQL compiler, and centralized Metric Dictionary.
+            Ad-hoc custom report builder, parameterized SQL compiler, and centralized Metric
+            Dictionary.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <button
-            onClick={() => showToast('Report exported as CSV successfully.')}
+            onClick={() => showToast("Report exported as CSV successfully.")}
             className="flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-xs font-bold text-black hover:bg-zinc-100 transition-colors shadow-sm"
           >
             <Download className="h-3.5 w-3.5 text-black" />
@@ -164,11 +160,11 @@ export default function ReportsPage() {
       {/* Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-zinc-200">
         <button
-          onClick={() => setActiveTab('builder')}
+          onClick={() => setActiveTab("builder")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'builder'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "builder"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <BarChart3 className="h-4 w-4" />
@@ -176,11 +172,11 @@ export default function ReportsPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('dictionary')}
+          onClick={() => setActiveTab("dictionary")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'dictionary'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "dictionary"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <BookOpen className="h-4 w-4" />
@@ -192,7 +188,7 @@ export default function ReportsPage() {
       </div>
 
       {/* Tab 1: Custom Report Builder */}
-      {activeTab === 'builder' && (
+      {activeTab === "builder" && (
         <div className="space-y-5">
           {/* Controls: Dimension & Metric Pickers */}
           <div className="rounded-xl border border-zinc-200 bg-white p-5 space-y-4 shadow-sm">
@@ -211,8 +207,8 @@ export default function ReportsPage() {
                       onClick={() => toggleDimension(dim)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all border ${
                         isSelected
-                          ? 'bg-black text-white border-black shadow-sm'
-                          : 'bg-white border-zinc-300 text-black hover:bg-zinc-100'
+                          ? "bg-black text-white border-black shadow-sm"
+                          : "bg-white border-zinc-300 text-black hover:bg-zinc-100"
                       }`}
                     >
                       {dim}
@@ -237,8 +233,8 @@ export default function ReportsPage() {
                       onClick={() => toggleMetric(mKey)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
                         isSelected
-                          ? 'bg-black text-white border-black shadow-sm'
-                          : 'bg-white border-zinc-300 text-black hover:bg-zinc-100'
+                          ? "bg-black text-white border-black shadow-sm"
+                          : "bg-white border-zinc-300 text-black hover:bg-zinc-100"
                       }`}
                     >
                       {METRIC_DICTIONARY[mKey].name}
@@ -261,7 +257,7 @@ export default function ReportsPage() {
                 className="flex items-center gap-2 rounded-lg bg-black px-5 py-2 text-xs font-bold text-white hover:bg-zinc-800 transition-colors shadow-sm disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5" />
-                <span>{isCompiling ? 'Compiling Query...' : 'Compile & Run Safe Query'}</span>
+                <span>{isCompiling ? "Compiling Query..." : "Compile & Run Safe Query"}</span>
               </button>
             </div>
           </div>
@@ -293,17 +289,23 @@ export default function ReportsPage() {
           {/* Query Results Table */}
           <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden shadow-sm">
             <div className="p-3 bg-white border-b border-zinc-200 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase text-black">Query Results ({reportRows.length} rows)</span>
+              <span className="text-xs font-bold uppercase text-black">
+                Query Results ({reportRows.length} rows)
+              </span>
             </div>
 
             <table className="w-full text-left text-sm bg-white">
               <thead className="border-b border-zinc-200 bg-white text-xs font-bold text-black uppercase tracking-wider">
                 <tr>
                   {selectedDimensions.map((d) => (
-                    <th key={d} className="py-3 px-4 font-mono">{d}</th>
+                    <th key={d} className="py-3 px-4 font-mono">
+                      {d}
+                    </th>
                   ))}
                   {selectedMetrics.map((m) => (
-                    <th key={m} className="py-3 px-4 font-mono text-right">{METRIC_DICTIONARY[m]?.name || m}</th>
+                    <th key={m} className="py-3 px-4 font-mono text-right">
+                      {METRIC_DICTIONARY[m]?.name || m}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -311,14 +313,16 @@ export default function ReportsPage() {
                 {reportRows.map((row, idx) => (
                   <tr key={idx} className="hover:bg-zinc-50 transition-colors bg-white">
                     {selectedDimensions.map((d) => (
-                      <td key={d} className="py-3 px-4 text-black font-semibold">{row[d] || 'N/A'}</td>
+                      <td key={d} className="py-3 px-4 text-black font-semibold">
+                        {row[d] || "N/A"}
+                      </td>
                     ))}
                     {selectedMetrics.map((m) => {
                       const val = row[m];
-                      const isMoney = METRIC_DICTIONARY[m]?.unit === 'currency_minor';
+                      const isMoney = METRIC_DICTIONARY[m]?.unit === "currency_minor";
                       return (
                         <td key={m} className="py-3 px-4 font-mono text-right text-black font-bold">
-                          {isMoney ? `$${(val / 100).toFixed(2)}` : val}
+                          {isMoney ? `$${(Number(val) / 100).toFixed(2)}` : val}
                         </td>
                       );
                     })}
@@ -331,12 +335,15 @@ export default function ReportsPage() {
       )}
 
       {/* Tab 2: Central Metric Dictionary */}
-      {activeTab === 'dictionary' && (
+      {activeTab === "dictionary" && (
         <div className="space-y-4">
           <div className="p-4 rounded-xl border border-zinc-200 bg-white shadow-sm">
-            <h3 className="text-base font-bold text-black">Centralized Storefront Ops Metric Dictionary</h3>
+            <h3 className="text-base font-bold text-black">
+              Centralized Storefront Ops Metric Dictionary
+            </h3>
             <p className="text-xs text-zinc-600 mt-0.5 font-medium">
-              Strict domain definitions ensuring every department (Finance, Marketing, Fulfillment, Sales) computes KPIs identically.
+              Strict domain definitions ensuring every department (Finance, Marketing, Fulfillment,
+              Sales) computes KPIs identically.
             </p>
           </div>
 
@@ -362,7 +369,9 @@ export default function ReportsPage() {
                         {metric.category}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-zinc-600 font-medium">{metric.unit}</td>
+                    <td className="py-3.5 px-4 font-mono text-zinc-600 font-medium">
+                      {metric.unit}
+                    </td>
                     <td className="py-3.5 px-4 text-zinc-700 font-medium">{metric.description}</td>
                     <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold text-[11px] max-w-xs truncate">
                       {metric.sqlFormula}

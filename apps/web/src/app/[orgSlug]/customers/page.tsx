@@ -1,30 +1,24 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { EmptyState } from "@/components/ui/empty-state";
+import { KPICard as KpiCard } from "@/components/ui/kpi-card";
+import { CustomerService, type CustomerProfile, type RfmScores } from "@storefront-ops/core";
 import {
-  Users,
-  Search,
-  Filter,
-  CheckCircle2,
   AlertTriangle,
   ArrowRight,
-  GitMerge,
-  Sparkles,
+  CheckCircle2,
   DollarSign,
-  TrendingUp,
-  ShoppingBag,
-  Clock,
-  X,
+  GitMerge,
   Mail,
   Phone,
-  ShieldCheck,
-} from 'lucide-react';
-import { KPICard as KpiCard } from '@/components/ui/kpi-card';
-import { StatusPill } from '@/components/ui/status-pill';
-import { EmptyState } from '@/components/ui/empty-state';
-import { CustomerService, type CustomerProfile, type RfmScores } from '@storefront-ops/core';
+  Search,
+  Sparkles,
+  Users,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 interface EnrichedCustomer extends CustomerProfile {
   rfm: RfmScores;
@@ -32,11 +26,11 @@ interface EnrichedCustomer extends CustomerProfile {
 
 export default function CustomersPage() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
   const [customers, setCustomers] = useState<EnrichedCustomer[]>([]);
-  const [activeSegment, setActiveSegment] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [activeSegment, setActiveSegment] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Merge modal state
@@ -53,18 +47,21 @@ export default function CustomersPage() {
   useEffect(() => {
     const fetchCustomers = async () => {
       try {
-        const res = await fetch('/api/customers');
+        const res = await fetch("/api/customers");
         const data = await res.json();
         if (data.customers) {
           setCustomers(data.customers);
-          const candidate = Array.isArray(data.duplicateCandidates) ? data.duplicateCandidates[0] : null;
+          const loadedCustomers = data.customers as EnrichedCustomer[];
+          const candidate = Array.isArray(data.duplicateCandidates)
+            ? data.duplicateCandidates[0]
+            : null;
           const c1 =
-            (candidate && data.customers.find((c: any) => c.id === candidate.primaryId)) ||
-            data.customers[0] ||
+            (candidate && loadedCustomers.find((c) => c.id === candidate.primaryId)) ||
+            loadedCustomers[0] ||
             null;
           const c2 =
-            (candidate && data.customers.find((c: any) => c.id === candidate.secondaryId)) ||
-            data.customers[1] ||
+            (candidate && loadedCustomers.find((c) => c.id === candidate.secondaryId)) ||
+            loadedCustomers[1] ||
             null;
           if (c1 && c2 && c1.id !== c2.id) {
             setPrimaryCust(c1);
@@ -83,9 +80,9 @@ export default function CustomersPage() {
     setIsMerging(true);
 
     try {
-      const res = await fetch('/api/customers/merge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/customers/merge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           primaryId: primaryCust.id,
           secondaryId: secondaryCust.id,
@@ -115,17 +112,17 @@ export default function CustomersPage() {
         showToast(data.message);
         setMergeModalOpen(false);
       } else {
-        showToast(data.error || 'Failed to merge profiles.');
+        showToast(data.error || "Failed to merge profiles.");
       }
     } catch {
-      showToast('Network error merging profiles.');
+      showToast("Network error merging profiles.");
     } finally {
       setIsMerging(false);
     }
   };
 
   const filteredCustomers = customers.filter((c) => {
-    if (activeSegment !== 'all' && c.rfm.segment !== activeSegment) {
+    if (activeSegment !== "all" && c.rfm.segment !== activeSegment) {
       return false;
     }
     if (searchQuery.trim()) {
@@ -140,8 +137,8 @@ export default function CustomersPage() {
     return true;
   });
 
-  const championsCount = customers.filter((c) => c.rfm.segment === 'Champions').length;
-  const atRiskCount = customers.filter((c) => c.rfm.segment === 'At Risk').length;
+  const championsCount = customers.filter((c) => c.rfm.segment === "Champions").length;
+  const atRiskCount = customers.filter((c) => c.rfm.segment === "At Risk").length;
   const totalLtvMinor = customers.reduce((acc, c) => acc + c.totalSpentMinor, 0);
   const avgLtvMinor = customers.length ? Math.round(totalLtvMinor / customers.length) : 0;
 
@@ -159,14 +156,19 @@ export default function CustomersPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-black">CRM & Audiences</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-black">
+              CRM & Audiences
+            </span>
             <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-black border border-zinc-300">
               RFM Segmentation
             </span>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">Customer 360 Profiles</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">
+            Customer 360 Profiles
+          </h1>
           <p className="mt-0.5 text-sm text-zinc-600">
-            Unified omnichannel customer profiles, RFM analytics, lifetime value, and duplicate deduplication.
+            Unified omnichannel customer profiles, RFM analytics, lifetime value, and duplicate
+            deduplication.
           </p>
         </div>
       </div>
@@ -177,10 +179,18 @@ export default function CustomersPage() {
           <div className="flex items-center gap-3 bg-white">
             <AlertTriangle className="h-5 w-5 text-orange-600 flex-shrink-0" />
             <div className="bg-white">
-              <p className="text-sm font-bold text-orange-600">Duplicate Customer Profile Detected (95% Confidence)</p>
+              <p className="text-sm font-bold text-orange-600">
+                Duplicate Customer Profile Detected (95% Confidence)
+              </p>
               <p className="text-xs text-black mt-0.5">
-                <span className="font-bold text-black">{primaryCust?.firstName} {primaryCust?.lastName}</span> ({primaryCust?.email}) matches{' '}
-                <span className="font-bold text-black">{secondaryCust.firstName} {secondaryCust.lastName}</span> ({secondaryCust.email}) by phone number and physical address.
+                <span className="font-bold text-black">
+                  {primaryCust?.firstName} {primaryCust?.lastName}
+                </span>{" "}
+                ({primaryCust?.email}) matches{" "}
+                <span className="font-bold text-black">
+                  {secondaryCust.firstName} {secondaryCust.lastName}
+                </span>{" "}
+                ({secondaryCust.email}) by phone number and physical address.
               </p>
             </div>
           </div>
@@ -227,19 +237,21 @@ export default function CustomersPage() {
       <div className="flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {['all', 'Champions', 'Loyal Customers', 'Promising', 'At Risk', 'First-Time'].map((seg) => (
-              <button
-                key={seg}
-                onClick={() => setActiveSegment(seg)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors border ${
-                  activeSegment === seg
-                    ? 'bg-white text-black border-black shadow-sm ring-1 ring-black'
-                    : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50 hover:text-black'
-                }`}
-              >
-                {seg === 'all' ? 'All Customers' : seg}
-              </button>
-            ))}
+            {["all", "Champions", "Loyal Customers", "Promising", "At Risk", "First-Time"].map(
+              (seg) => (
+                <button
+                  key={seg}
+                  onClick={() => setActiveSegment(seg)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors border ${
+                    activeSegment === seg
+                      ? "bg-white text-black border-black shadow-sm ring-1 ring-black"
+                      : "bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50 hover:text-black"
+                  }`}
+                >
+                  {seg === "all" ? "All Customers" : seg}
+                </button>
+              )
+            )}
           </div>
 
           <div className="relative w-full sm:w-64">
@@ -277,11 +289,11 @@ export default function CustomersPage() {
                       title="No Customer Profiles Found"
                       description="Customer profiles, RFM segments, and lifetime spend metrics are automatically created as orders are ingested from your connected channels."
                       primaryAction={{
-                        label: 'Connect Sales Channel',
+                        label: "Connect Sales Channel",
                         href: `/${orgSlug}/integrations`,
                       }}
                       secondaryAction={{
-                        label: 'Create Manual Order',
+                        label: "Create Manual Order",
                         href: `/${orgSlug}/orders/new`,
                       }}
                     />
@@ -290,71 +302,72 @@ export default function CustomersPage() {
               ) : (
                 filteredCustomers.map((c) => (
                   <tr key={c.id} className="hover:bg-zinc-50 transition-colors bg-white">
-                  <td className="py-3.5 px-4 font-bold text-black">
-                    <Link
-                      href={`/${orgSlug}/customers/${c.id}`}
-                      className="hover:underline text-black"
-                    >
-                      {c.firstName} {c.lastName}
-                    </Link>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      {c.tags.map((t) => (
-                        <span
-                          key={t}
-                          className="rounded bg-white text-[10px] font-mono text-black font-semibold px-1.5 py-0.5 border border-zinc-300"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="py-3.5 px-4 text-xs text-black">
-                    <div className="flex items-center gap-1.5">
-                      <Mail className="h-3 w-3 text-zinc-600" />
-                      <span className="text-black font-medium">{c.email}</span>
-                    </div>
-                    {c.phone && (
-                      <div className="flex items-center gap-1.5 text-zinc-700 mt-0.5">
-                        <Phone className="h-3 w-3 text-zinc-600" />
-                        <span>{c.phone}</span>
+                    <td className="py-3.5 px-4 font-bold text-black">
+                      <Link
+                        href={`/${orgSlug}/customers/${c.id}`}
+                        className="hover:underline text-black"
+                      >
+                        {c.firstName} {c.lastName}
+                      </Link>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        {c.tags.map((t) => (
+                          <span
+                            key={t}
+                            className="rounded bg-white text-[10px] font-mono text-black font-semibold px-1.5 py-0.5 border border-zinc-300"
+                          >
+                            {t}
+                          </span>
+                        ))}
                       </div>
-                    )}
-                  </td>
-                  <td className="py-3.5 px-4">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold border ${
-                        c.rfm.segment === 'Champions'
-                          ? 'bg-white text-emerald-600 border-emerald-500'
-                          : c.rfm.segment === 'At Risk'
-                          ? 'bg-white text-rose-600 border-rose-500'
-                          : c.rfm.segment === 'Loyal Customers'
-                          ? 'bg-white text-emerald-700 border-emerald-400'
-                          : 'bg-white text-orange-600 border-orange-400'
-                      }`}
-                    >
-                      {c.rfm.segment}
-                    </span>
-                  </td>
-                  <td className="py-3.5 px-4 font-mono text-xs text-zinc-700">
-                    R<span className="font-bold text-black">{c.rfm.recencyScore}</span> &bull; F
-                    <span className="font-bold text-black">{c.rfm.frequencyScore}</span> &bull; M
-                    <span className="font-bold text-black">{c.rfm.monetaryScore}</span>
-                  </td>
-                  <td className="py-3.5 px-4 text-black font-semibold">{c.ordersCount} orders</td>
-                  <td className="py-3.5 px-4 font-mono font-bold text-black">
-                    ${(c.totalSpentMinor / 100).toFixed(2)}
-                  </td>
-                  <td className="py-3.5 px-4 text-right">
-                    <Link
-                      href={`/${orgSlug}/customers/${c.id}`}
-                      className="inline-flex items-center gap-1 rounded-md bg-white border border-zinc-300 px-2.5 py-1 text-xs font-bold text-black hover:bg-zinc-100 hover:border-black transition-colors shadow-sm"
-                    >
-                      <span>Profile 360</span>
-                      <ArrowRight className="h-3 w-3 text-black" />
-                    </Link>
-                  </td>
-                </tr>
-              )))}
+                    </td>
+                    <td className="py-3.5 px-4 text-xs text-black">
+                      <div className="flex items-center gap-1.5">
+                        <Mail className="h-3 w-3 text-zinc-600" />
+                        <span className="text-black font-medium">{c.email}</span>
+                      </div>
+                      {c.phone && (
+                        <div className="flex items-center gap-1.5 text-zinc-700 mt-0.5">
+                          <Phone className="h-3 w-3 text-zinc-600" />
+                          <span>{c.phone}</span>
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold border ${
+                          c.rfm.segment === "Champions"
+                            ? "bg-white text-emerald-600 border-emerald-500"
+                            : c.rfm.segment === "At Risk"
+                              ? "bg-white text-rose-600 border-rose-500"
+                              : c.rfm.segment === "Loyal Customers"
+                                ? "bg-white text-emerald-700 border-emerald-400"
+                                : "bg-white text-orange-600 border-orange-400"
+                        }`}
+                      >
+                        {c.rfm.segment}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 font-mono text-xs text-zinc-700">
+                      R<span className="font-bold text-black">{c.rfm.recencyScore}</span> &bull; F
+                      <span className="font-bold text-black">{c.rfm.frequencyScore}</span> &bull; M
+                      <span className="font-bold text-black">{c.rfm.monetaryScore}</span>
+                    </td>
+                    <td className="py-3.5 px-4 text-black font-semibold">{c.ordersCount} orders</td>
+                    <td className="py-3.5 px-4 font-mono font-bold text-black">
+                      ${(c.totalSpentMinor / 100).toFixed(2)}
+                    </td>
+                    <td className="py-3.5 px-4 text-right">
+                      <Link
+                        href={`/${orgSlug}/customers/${c.id}`}
+                        className="inline-flex items-center gap-1 rounded-md bg-white border border-zinc-300 px-2.5 py-1 text-xs font-bold text-black hover:bg-zinc-100 hover:border-black transition-colors shadow-sm"
+                      >
+                        <span>Profile 360</span>
+                        <ArrowRight className="h-3 w-3 text-black" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -378,7 +391,8 @@ export default function CustomersPage() {
             </div>
 
             <p className="text-xs text-zinc-600">
-              Merging combines lifetime orders, lifetime spend, and address cards into the Primary profile. The Secondary profile will be archived and redirected to the primary ID.
+              Merging combines lifetime orders, lifetime spend, and address cards into the Primary
+              profile. The Secondary profile will be archived and redirected to the primary ID.
             </p>
 
             <div className="grid grid-cols-2 gap-4">
@@ -393,7 +407,9 @@ export default function CustomersPage() {
                   </span>
                 </div>
                 <div>
-                  <p className="font-bold text-sm text-black">{primaryCust.firstName} {primaryCust.lastName}</p>
+                  <p className="font-bold text-sm text-black">
+                    {primaryCust.firstName} {primaryCust.lastName}
+                  </p>
                   <p className="text-xs text-zinc-600">{primaryCust.email}</p>
                   <p className="text-xs text-zinc-600">{primaryCust.phone}</p>
                 </div>
@@ -416,7 +432,9 @@ export default function CustomersPage() {
                   </span>
                 </div>
                 <div>
-                  <p className="font-bold text-sm text-black">{secondaryCust.firstName} {secondaryCust.lastName}</p>
+                  <p className="font-bold text-sm text-black">
+                    {secondaryCust.firstName} {secondaryCust.lastName}
+                  </p>
                   <p className="text-xs text-zinc-600">{secondaryCust.email}</p>
                   <p className="text-xs text-zinc-600">{secondaryCust.phone}</p>
                 </div>
@@ -441,7 +459,8 @@ export default function CustomersPage() {
               <div className="flex justify-between text-zinc-600">
                 <span>Total Combined Spend:</span>
                 <span className="font-mono font-bold text-emerald-600">
-                  ${((primaryCust.totalSpentMinor + secondaryCust.totalSpentMinor) / 100).toFixed(2)}
+                  $
+                  {((primaryCust.totalSpentMinor + secondaryCust.totalSpentMinor) / 100).toFixed(2)}
                 </span>
               </div>
             </div>
@@ -460,7 +479,7 @@ export default function CustomersPage() {
                 onClick={handleExecuteMerge}
                 className="rounded-lg bg-orange-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-orange-500 transition-colors flex items-center gap-1.5 shadow-sm"
               >
-                {isMerging ? 'Merging Profiles...' : 'Confirm & Merge Profiles'}
+                {isMerging ? "Merging Profiles..." : "Confirm & Merge Profiles"}
               </button>
             </div>
           </div>

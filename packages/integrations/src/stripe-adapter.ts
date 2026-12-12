@@ -3,12 +3,8 @@
  * Playbook Step 14: Stripe PaymentIntents, Refunds, Disputes & Webhook signature validation
  */
 
-import { WebhookPipeline } from './webhook-pipeline.ts';
-import type {
-  PaymentsProvider,
-  PaymentIntentRequest,
-  RefundRequest,
-} from './payments-provider.ts';
+import { WebhookPipeline } from "./webhook-pipeline.ts";
+import type { PaymentsProvider, PaymentIntentRequest, RefundRequest } from "./payments-provider.ts";
 
 export interface StripeAdapterConfig {
   secretKey: string;
@@ -16,13 +12,13 @@ export interface StripeAdapterConfig {
 }
 
 export class StripeAdapter implements PaymentsProvider {
-  readonly providerName = 'Stripe';
+  readonly providerName = "Stripe";
   private readonly config: StripeAdapterConfig;
 
   constructor(
     config: StripeAdapterConfig = {
-      secretKey: 'sk_test_mock_stripe_key',
-      webhookSecret: 'whsec_mock_stripe_secret_123',
+      secretKey: "sk_test_mock_stripe_key",
+      webhookSecret: "whsec_mock_stripe_secret_123",
     }
   ) {
     this.config = config;
@@ -35,14 +31,14 @@ export class StripeAdapter implements PaymentsProvider {
     if (!header) return false;
 
     // Extract t and v1
-    const parts = header.split(',');
-    let timestamp = '';
-    let v1Signature = '';
+    const parts = header.split(",");
+    let timestamp = "";
+    let v1Signature = "";
 
     for (const part of parts) {
-      const [key, value] = part.trim().split('=');
-      if (key === 't') timestamp = value;
-      if (key === 'v1') v1Signature = value;
+      const [key, value] = part.trim().split("=");
+      if (key === "t") timestamp = value;
+      if (key === "v1") v1Signature = value;
     }
 
     if (!timestamp || !v1Signature) return false;
@@ -53,30 +49,30 @@ export class StripeAdapter implements PaymentsProvider {
       signedPayload,
       v1Signature,
       this.config.webhookSecret,
-      'hex'
+      "hex"
     );
   }
 
   async capturePayment(
-    request: PaymentIntentRequest
-  ): Promise<{ paymentId: string; status: 'succeeded' | 'failed' }> {
+    _request: PaymentIntentRequest
+  ): Promise<{ paymentId: string; status: "succeeded" | "failed" }> {
     return {
       paymentId: `pi_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-      status: 'succeeded',
+      status: "succeeded",
     };
   }
 
   async issueRefund(
-    request: RefundRequest
-  ): Promise<{ refundId: string; status: 'succeeded' | 'pending' | 'failed' }> {
+    _request: RefundRequest
+  ): Promise<{ refundId: string; status: "succeeded" | "pending" | "failed" }> {
     return {
       refundId: `re_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-      status: 'succeeded',
+      status: "succeeded",
     };
   }
 
   async fetchDisputes(
-    limit: number = 10
+    _limit: number = 10
   ): Promise<Array<{ disputeId: string; amountMinor: number; reason: string; dueBy: string }>> {
     return [];
   }

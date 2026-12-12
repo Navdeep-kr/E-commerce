@@ -4,7 +4,7 @@
  * outbound inventory updates across connected marketplaces & storefronts.
  */
 
-import type { ChannelPlatform } from './marketplace-adapter.ts';
+import type { ChannelPlatform } from "./marketplace-adapter.ts";
 
 export interface ChannelStockPushSpec {
   platform: ChannelPlatform;
@@ -13,27 +13,71 @@ export interface ChannelStockPushSpec {
 }
 
 export const CHANNEL_STOCK_PROTOCOLS: Record<ChannelPlatform, ChannelStockPushSpec> = {
-  amazon: { platform: 'amazon', apiProtocol: 'SP-API Feeds Inventory v2', supportsRealTimePush: true },
-  flipkart: { platform: 'flipkart', apiProtocol: 'Flipkart Seller Hub Listings v3', supportsRealTimePush: true },
-  meesho: { platform: 'meesho', apiProtocol: 'Meesho Supplier Stock Sync', supportsRealTimePush: true },
-  myntra: { platform: 'myntra', apiProtocol: 'Myntra PPMP Inventory API', supportsRealTimePush: true },
-  ajio: { platform: 'ajio', apiProtocol: 'AJIO Seller Inventory API', supportsRealTimePush: true },
-  nykaa: { platform: 'nykaa', apiProtocol: 'Nykaa Merchant Stock Feed', supportsRealTimePush: true },
-  ebay: { platform: 'ebay', apiProtocol: 'eBay Inventory API (bulkUpdate)', supportsRealTimePush: true },
-  etsy: { platform: 'etsy', apiProtocol: 'Etsy Open API v3 Listings', supportsRealTimePush: true },
-  walmart: { platform: 'walmart', apiProtocol: 'Walmart Marketplace Inventory v3', supportsRealTimePush: true },
-  tiktok_shop: { platform: 'tiktok_shop', apiProtocol: 'TikTok Shop Stock Sync API', supportsRealTimePush: true },
-  shopify: { platform: 'shopify', apiProtocol: 'Shopify InventoryLevel GraphQL', supportsRealTimePush: true },
-  woocommerce: { platform: 'woocommerce', apiProtocol: 'WooCommerce REST Products Batch', supportsRealTimePush: true },
-  stripe: { platform: 'stripe', apiProtocol: 'Payment Gateway (N/A)', supportsRealTimePush: false },
-  carrier: { platform: 'carrier', apiProtocol: 'Shipping Aggregator (N/A)', supportsRealTimePush: false },
+  amazon: {
+    platform: "amazon",
+    apiProtocol: "SP-API Feeds Inventory v2",
+    supportsRealTimePush: true,
+  },
+  flipkart: {
+    platform: "flipkart",
+    apiProtocol: "Flipkart Seller Hub Listings v3",
+    supportsRealTimePush: true,
+  },
+  meesho: {
+    platform: "meesho",
+    apiProtocol: "Meesho Supplier Stock Sync",
+    supportsRealTimePush: true,
+  },
+  myntra: {
+    platform: "myntra",
+    apiProtocol: "Myntra PPMP Inventory API",
+    supportsRealTimePush: true,
+  },
+  ajio: { platform: "ajio", apiProtocol: "AJIO Seller Inventory API", supportsRealTimePush: true },
+  nykaa: {
+    platform: "nykaa",
+    apiProtocol: "Nykaa Merchant Stock Feed",
+    supportsRealTimePush: true,
+  },
+  ebay: {
+    platform: "ebay",
+    apiProtocol: "eBay Inventory API (bulkUpdate)",
+    supportsRealTimePush: true,
+  },
+  etsy: { platform: "etsy", apiProtocol: "Etsy Open API v3 Listings", supportsRealTimePush: true },
+  walmart: {
+    platform: "walmart",
+    apiProtocol: "Walmart Marketplace Inventory v3",
+    supportsRealTimePush: true,
+  },
+  tiktok_shop: {
+    platform: "tiktok_shop",
+    apiProtocol: "TikTok Shop Stock Sync API",
+    supportsRealTimePush: true,
+  },
+  shopify: {
+    platform: "shopify",
+    apiProtocol: "Shopify InventoryLevel GraphQL",
+    supportsRealTimePush: true,
+  },
+  woocommerce: {
+    platform: "woocommerce",
+    apiProtocol: "WooCommerce REST Products Batch",
+    supportsRealTimePush: true,
+  },
+  stripe: { platform: "stripe", apiProtocol: "Payment Gateway (N/A)", supportsRealTimePush: false },
+  carrier: {
+    platform: "carrier",
+    apiProtocol: "Shipping Aggregator (N/A)",
+    supportsRealTimePush: false,
+  },
 };
 
 export interface TargetChannelConfig {
   storeId: string;
   storeName: string;
   platform: ChannelPlatform;
-  status: 'connected' | 'disconnected' | 'error';
+  status: "connected" | "disconnected" | "error";
   stockSyncEnabled?: boolean;
   safetyBuffer?: number;
 }
@@ -82,7 +126,7 @@ export class StockBroadcastEngine {
 
     const activeTargets = channels.filter(
       (ch) =>
-        ch.status === 'connected' &&
+        ch.status === "connected" &&
         ch.stockSyncEnabled !== false &&
         this.supportsStockSync(ch.platform)
     );

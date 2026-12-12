@@ -1,9 +1,9 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
-import { OrderEngine, IdempotencyGuard, type CartLineInput } from '../src/order-engine.ts';
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { OrderEngine, IdempotencyGuard, type CartLineInput } from "../src/order-engine.ts";
 
-describe('OrderEngine Core Calculations & Fraud Scoring (Step 8)', () => {
-  it('Property Test: 1,000 randomly generated carts match independent reference calculation to the cent', () => {
+describe("OrderEngine Core Calculations & Fraud Scoring (Step 8)", () => {
+  it("Property Test: 1,000 randomly generated carts match independent reference calculation to the cent", () => {
     // Deterministic pseudo-random seed
     let seed = 12345;
     function rand(min: number, max: number): number {
@@ -47,62 +47,72 @@ describe('OrderEngine Core Calculations & Fraud Scoring (Step 8)', () => {
     }
   });
 
-  it('guarantees idempotency: cannot place the same order twice with duplicate key', () => {
+  it("guarantees idempotency: cannot place the same order twice with duplicate key", () => {
     IdempotencyGuard.clear();
-    const idempotencyKey = 'req_idempotent_order_001';
+    const idempotencyKey = "req_idempotent_order_001";
 
     // First attempt succeeds
-    const firstAttempt = IdempotencyGuard.checkAndReserve(idempotencyKey, 'ord_1001');
+    const firstAttempt = IdempotencyGuard.checkAndReserve(idempotencyKey, "ord_1001");
     assert.equal(firstAttempt.isDuplicate, false);
 
     // Immediate second attempt (double click or webhook replay) is intercepted
-    const secondAttempt = IdempotencyGuard.checkAndReserve(idempotencyKey, 'ord_1001');
+    const secondAttempt = IdempotencyGuard.checkAndReserve(idempotencyKey, "ord_1001");
     assert.equal(secondAttempt.isDuplicate, true);
-    assert.equal(secondAttempt.existingOrderId, 'ord_1001');
+    assert.equal(secondAttempt.existingOrderId, "ord_1001");
   });
 
-  it('correctly assesses fraud risk score and triggers auto_hold for critical mismatch', () => {
+  it("correctly assesses fraud risk score and triggers auto_hold for critical mismatch", () => {
     const highRiskInput = {
       orderTotalMinor: 85000, // $850.00
       billingAddress: {
-        address1: '123 Fake St',
-        city: 'New York',
-        postalCode: '10001',
-        country: 'US',
+        address1: "123 Fake St",
+        city: "New York",
+        postalCode: "10001",
+        country: "US",
       },
       shippingAddress: {
-        address1: '456 Foreign Ave',
-        city: 'London',
-        postalCode: 'SW1A 1AA',
-        country: 'GB', // Country mismatch
+        address1: "456 Foreign Ave",
+        city: "London",
+        postalCode: "SW1A 1AA",
+        country: "GB", // Country mismatch
       },
       customerPreviousOrdersCount: 0,
       failedPaymentAttemptsCount: 2, // 2 prior failed attempts
-      email: 'fraudster@throwaway.email', // disposable domain
+      email: "fraudster@throwaway.email", // disposable domain
     };
 
     const risk = OrderEngine.evaluateRisk(highRiskInput);
 
-    assert.equal(risk.riskLevel, 'high');
-    assert.equal(risk.recommendation, 'auto_hold');
+    assert.equal(risk.riskLevel, "high");
+    assert.equal(risk.recommendation, "auto_hold");
     assert.ok(risk.score >= 60, `Risk score should exceed 60, was ${risk.score}`);
-    assert.ok(risk.flags.some((f) => f.includes('CRITICAL_MISMATCH')));
-    assert.ok(risk.flags.some((f) => f.includes('DISPOSABLE_EMAIL')));
+    assert.ok(risk.flags.some((f) => f.includes("CRITICAL_MISMATCH")));
+    assert.ok(risk.flags.some((f) => f.includes("DISPOSABLE_EMAIL")));
   });
 
-  it('marks low risk for domestic verified recurring customer', () => {
+  it("marks low risk for domestic verified recurring customer", () => {
     const lowRiskInput = {
       orderTotalMinor: 4500, // $45.00
-      billingAddress: { address1: '10 Main St', city: 'Boston', postalCode: '02108', country: 'US' },
-      shippingAddress: { address1: '10 Main St', city: 'Boston', postalCode: '02108', country: 'US' },
+      billingAddress: {
+        address1: "10 Main St",
+        city: "Boston",
+        postalCode: "02108",
+        country: "US",
+      },
+      shippingAddress: {
+        address1: "10 Main St",
+        city: "Boston",
+        postalCode: "02108",
+        country: "US",
+      },
       customerPreviousOrdersCount: 8,
       failedPaymentAttemptsCount: 0,
-      email: 'jane.smith@gmail.com',
+      email: "jane.smith@gmail.com",
     };
 
     const risk = OrderEngine.evaluateRisk(lowRiskInput);
-    assert.equal(risk.riskLevel, 'low');
-    assert.equal(risk.recommendation, 'accept');
+    assert.equal(risk.riskLevel, "low");
+    assert.equal(risk.recommendation, "accept");
     assert.equal(risk.flags.length, 0);
   });
 });

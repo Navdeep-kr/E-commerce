@@ -1,44 +1,37 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { KPICard as KpiCard } from "@/components/ui/kpi-card";
+import { type LedgerTransaction, type PnLStatement } from "@storefront-ops/core";
 import {
+  Calendar,
+  CheckCircle2,
+  CreditCard,
   DollarSign,
-  TrendingUp,
+  FileSpreadsheet,
   Percent,
   Receipt,
-  FileSpreadsheet,
-  CheckCircle2,
-  AlertTriangle,
-  ArrowRight,
-  Search,
-  Filter,
-  ExternalLink,
-  Layers,
   Scale,
-  Calendar,
+  TrendingUp,
   X,
-  CreditCard,
-  Building,
-} from 'lucide-react';
-import { KPICard as KpiCard } from '@/components/ui/kpi-card';
-import { StatusPill } from '@/components/ui/status-pill';
-import {
-  FinanceService,
-  type PnLStatement,
-  type LedgerTransaction,
-  type PayoutReconciliationInput,
-} from '@storefront-ops/core';
+} from "lucide-react";
+import { useEffect, useState } from "react";
+
+interface ReconciledPayoutRow {
+  payoutId: string;
+  grossSalesMinor: number;
+  refundsMinor: number;
+  processorFeesMinor: number;
+  bankDepositMinor: number;
+  reconciliation: {
+    expectedDepositMinor: number;
+  };
+}
 
 export default function FinancePage() {
-  const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
-
-  const [activeTab, setActiveTab] = useState<'pnl' | 'ledger' | 'payouts'>('pnl');
+  const [activeTab, setActiveTab] = useState<"pnl" | "ledger" | "payouts">("pnl");
   const [pnlData, setPnlData] = useState<PnLStatement | null>(null);
   const [transactions, setTransactions] = useState<LedgerTransaction[]>([]);
-  const [payouts, setPayouts] = useState<any[]>([]);
+  const [payouts, setPayouts] = useState<ReconciledPayoutRow[]>([]);
 
   // Drill-down modal state
   const [drillDownLine, setDrillDownLine] = useState<{
@@ -51,9 +44,9 @@ export default function FinancePage() {
     const fetchFinanceData = async () => {
       try {
         const [pnlRes, ledgerRes, payoutsRes] = await Promise.all([
-          fetch('/api/finance/pnl'),
-          fetch('/api/finance/ledger'),
-          fetch('/api/finance/payouts'),
+          fetch("/api/finance/pnl"),
+          fetch("/api/finance/ledger"),
+          fetch("/api/finance/payouts"),
         ]);
 
         const pnlJson = await pnlRes.json();
@@ -80,14 +73,19 @@ export default function FinancePage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-black">Finance & Accounting</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-black">
+              Finance & Accounting
+            </span>
             <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-black border border-zinc-300">
               Double-Entry Immutable Ledger
             </span>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">Financial Operations & P&L</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">
+            Financial Operations & P&L
+          </h1>
           <p className="mt-0.5 text-sm text-zinc-600">
-            Real-time Profit & Loss statement with transaction drill-down, double-entry ledger, and payout reconciliation.
+            Real-time Profit & Loss statement with transaction drill-down, double-entry ledger, and
+            payout reconciliation.
           </p>
         </div>
 
@@ -103,27 +101,39 @@ export default function FinancePage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           title="Gross Revenue"
-          value={pnlData ? `$${(pnlData.revenue.grossSalesMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '$173,500.00'}
+          value={
+            pnlData
+              ? `$${(pnlData.revenue.grossSalesMinor / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+              : "$173,500.00"
+          }
           trend={{ value: 18.5, isPositive: true }}
           description="E-commerce + Wholesale"
           icon={<DollarSign className="h-5 w-5 text-black" />}
         />
         <KpiCard
           title="Cost of Goods Sold"
-          value={pnlData ? `$${(pnlData.cogs.totalCogsMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '$62,500.00'}
+          value={
+            pnlData
+              ? `$${(pnlData.cogs.totalCogsMinor / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+              : "$62,500.00"
+          }
           description="Weighted average inventory cost"
           icon={<Receipt className="h-5 w-5 text-orange-600" />}
         />
         <KpiCard
           title="Gross Margin"
-          value={pnlData ? `${(pnlData.grossMarginBps / 100).toFixed(1)}%` : '62.5%'}
+          value={pnlData ? `${(pnlData.grossMarginBps / 100).toFixed(1)}%` : "62.5%"}
           trend={{ value: 2.1, isPositive: true }}
           description="Target > 60.0% achieved"
           icon={<Percent className="h-5 w-5 text-emerald-600" />}
         />
         <KpiCard
           title="Net Operating Income"
-          value={pnlData ? `$${(pnlData.netOperatingIncomeMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '$56,380.00'}
+          value={
+            pnlData
+              ? `$${(pnlData.netOperatingIncomeMinor / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+              : "$56,380.00"
+          }
           trend={{ value: 14.8, isPositive: true }}
           description="After shipping, ads & processor fees"
           icon={<TrendingUp className="h-5 w-5 text-emerald-600" />}
@@ -133,11 +143,11 @@ export default function FinancePage() {
       {/* Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-zinc-200">
         <button
-          onClick={() => setActiveTab('pnl')}
+          onClick={() => setActiveTab("pnl")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'pnl'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "pnl"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <FileSpreadsheet className="h-4 w-4" />
@@ -145,11 +155,11 @@ export default function FinancePage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('ledger')}
+          onClick={() => setActiveTab("ledger")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'ledger'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "ledger"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <Scale className="h-4 w-4" />
@@ -160,11 +170,11 @@ export default function FinancePage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('payouts')}
+          onClick={() => setActiveTab("payouts")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'payouts'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "payouts"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <CreditCard className="h-4 w-4" />
@@ -176,14 +186,17 @@ export default function FinancePage() {
       </div>
 
       {/* Tab 1: Real-Time P&L Statement */}
-      {activeTab === 'pnl' && pnlData && (
+      {activeTab === "pnl" && pnlData && (
         <div className="space-y-4">
           <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden shadow-sm">
             <div className="p-4 bg-white border-b border-zinc-200 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-black">Profit & Loss Statement ({pnlData.period})</h3>
+                <h3 className="text-base font-bold text-black">
+                  Profit & Loss Statement ({pnlData.period})
+                </h3>
                 <p className="text-xs text-zinc-600 mt-0.5 font-medium">
-                  Click &quot;Drill Down&quot; on any line item to inspect underlying double-entry ledger journal entries down to the exact cent.
+                  Click &quot;Drill Down&quot; on any line item to inspect underlying double-entry
+                  ledger journal entries down to the exact cent.
                 </p>
               </div>
               <span className="rounded bg-white text-black border border-zinc-300 px-2.5 py-1 text-xs font-mono font-bold">
@@ -204,18 +217,28 @@ export default function FinancePage() {
                   <button
                     onClick={() =>
                       setDrillDownLine({
-                        name: 'Gross Sales Revenue',
+                        name: "Gross Sales Revenue",
                         amountMinor: pnlData.revenue.grossSalesMinor,
-                        transactionIds: pnlData.lineItems.find((l) => l.key === 'gross_revenue')?.transactionIds || [],
+                        transactionIds:
+                          pnlData.lineItems.find((l) => l.key === "gross_revenue")
+                            ?.transactionIds || [],
                       })
                     }
                     className="text-xs text-black font-bold underline font-mono flex items-center gap-1"
                   >
-                    Drill Down ({pnlData.lineItems.find((l) => l.key === 'gross_revenue')?.transactionIds.length} tx)
+                    Drill Down (
+                    {
+                      pnlData.lineItems.find((l) => l.key === "gross_revenue")?.transactionIds
+                        .length
+                    }{" "}
+                    tx)
                   </button>
                 </div>
                 <span className="font-mono font-bold text-black">
-                  ${(pnlData.revenue.grossSalesMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  $
+                  {(pnlData.revenue.grossSalesMinor / 100).toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                  })}
                 </span>
               </div>
 
@@ -226,9 +249,11 @@ export default function FinancePage() {
                   <button
                     onClick={() =>
                       setDrillDownLine({
-                        name: 'Returns & Allowances',
+                        name: "Returns & Allowances",
                         amountMinor: pnlData.revenue.returnsAllowancesMinor,
-                        transactionIds: pnlData.lineItems.find((l) => l.key === 'returns_allowances')?.transactionIds || [],
+                        transactionIds:
+                          pnlData.lineItems.find((l) => l.key === "returns_allowances")
+                            ?.transactionIds || [],
                       })
                     }
                     className="text-xs text-black font-bold underline font-mono"
@@ -237,7 +262,10 @@ export default function FinancePage() {
                   </button>
                 </div>
                 <span className="font-mono font-bold text-red-600">
-                  -${(pnlData.revenue.returnsAllowancesMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  -$
+                  {(pnlData.revenue.returnsAllowancesMinor / 100).toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                  })}
                 </span>
               </div>
 
@@ -245,7 +273,10 @@ export default function FinancePage() {
               <div className="p-4 flex items-center justify-between bg-zinc-50 font-bold border-y border-zinc-200">
                 <span className="text-black">Net Sales</span>
                 <span className="font-mono font-bold text-emerald-600">
-                  ${(pnlData.revenue.netSalesMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  $
+                  {(pnlData.revenue.netSalesMinor / 100).toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                  })}
                 </span>
               </div>
 
@@ -255,13 +286,16 @@ export default function FinancePage() {
               </div>
               <div className="p-4 flex items-center justify-between hover:bg-zinc-50">
                 <div className="flex items-center gap-3">
-                  <span className="text-black font-medium">Product Inventory Costs (Weighted Average)</span>
+                  <span className="text-black font-medium">
+                    Product Inventory Costs (Weighted Average)
+                  </span>
                   <button
                     onClick={() =>
                       setDrillDownLine({
-                        name: 'Cost of Goods Sold (COGS)',
+                        name: "Cost of Goods Sold (COGS)",
                         amountMinor: pnlData.cogs.totalCogsMinor,
-                        transactionIds: pnlData.lineItems.find((l) => l.key === 'cogs')?.transactionIds || [],
+                        transactionIds:
+                          pnlData.lineItems.find((l) => l.key === "cogs")?.transactionIds || [],
                       })
                     }
                     className="text-xs text-black font-bold underline font-mono"
@@ -270,7 +304,10 @@ export default function FinancePage() {
                   </button>
                 </div>
                 <span className="font-mono font-bold text-black">
-                  -${(pnlData.cogs.totalCogsMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  -$
+                  {(pnlData.cogs.totalCogsMinor / 100).toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                  })}
                 </span>
               </div>
 
@@ -283,7 +320,10 @@ export default function FinancePage() {
                   </span>
                 </div>
                 <span className="font-mono font-bold text-emerald-600">
-                  ${(pnlData.grossProfitMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  $
+                  {(pnlData.grossProfitMinor / 100).toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                  })}
                 </span>
               </div>
 
@@ -293,13 +333,17 @@ export default function FinancePage() {
               </div>
               <div className="p-4 flex items-center justify-between hover:bg-zinc-50">
                 <div className="flex items-center gap-3">
-                  <span className="text-black font-medium">Outbound Shipping & Carrier Postage</span>
+                  <span className="text-black font-medium">
+                    Outbound Shipping & Carrier Postage
+                  </span>
                   <button
                     onClick={() =>
                       setDrillDownLine({
-                        name: 'Shipping & Fulfillment',
+                        name: "Shipping & Fulfillment",
                         amountMinor: pnlData.operatingExpenses.shippingFulfillmentMinor,
-                        transactionIds: pnlData.lineItems.find((l) => l.key === 'shipping_fulfillment')?.transactionIds || [],
+                        transactionIds:
+                          pnlData.lineItems.find((l) => l.key === "shipping_fulfillment")
+                            ?.transactionIds || [],
                       })
                     }
                     className="text-xs text-black font-bold underline font-mono"
@@ -308,19 +352,27 @@ export default function FinancePage() {
                   </button>
                 </div>
                 <span className="font-mono font-bold text-black">
-                  -${(pnlData.operatingExpenses.shippingFulfillmentMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  -$
+                  {(pnlData.operatingExpenses.shippingFulfillmentMinor / 100).toLocaleString(
+                    "en-US",
+                    { minimumFractionDigits: 2 }
+                  )}
                 </span>
               </div>
 
               <div className="p-4 flex items-center justify-between hover:bg-zinc-50">
                 <div className="flex items-center gap-3">
-                  <span className="text-black font-medium">Stripe & Merchant Payment Processor Fees</span>
+                  <span className="text-black font-medium">
+                    Stripe & Merchant Payment Processor Fees
+                  </span>
                   <button
                     onClick={() =>
                       setDrillDownLine({
-                        name: 'Merchant Fees',
+                        name: "Merchant Fees",
                         amountMinor: pnlData.operatingExpenses.paymentProcessorFeesMinor,
-                        transactionIds: pnlData.lineItems.find((l) => l.key === 'merchant_fees')?.transactionIds || [],
+                        transactionIds:
+                          pnlData.lineItems.find((l) => l.key === "merchant_fees")
+                            ?.transactionIds || [],
                       })
                     }
                     className="text-xs text-black font-bold underline font-mono"
@@ -329,19 +381,26 @@ export default function FinancePage() {
                   </button>
                 </div>
                 <span className="font-mono font-bold text-black">
-                  -${(pnlData.operatingExpenses.paymentProcessorFeesMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  -$
+                  {(pnlData.operatingExpenses.paymentProcessorFeesMinor / 100).toLocaleString(
+                    "en-US",
+                    { minimumFractionDigits: 2 }
+                  )}
                 </span>
               </div>
 
               <div className="p-4 flex items-center justify-between hover:bg-zinc-50">
                 <div className="flex items-center gap-3">
-                  <span className="text-black font-medium">Digital Advertising (Meta & Google Ads)</span>
+                  <span className="text-black font-medium">
+                    Digital Advertising (Meta & Google Ads)
+                  </span>
                   <button
                     onClick={() =>
                       setDrillDownLine({
-                        name: 'Advertising & Marketing',
+                        name: "Advertising & Marketing",
                         amountMinor: pnlData.operatingExpenses.advertisingSpendMinor,
-                        transactionIds: pnlData.lineItems.find((l) => l.key === 'ad_spend')?.transactionIds || [],
+                        transactionIds:
+                          pnlData.lineItems.find((l) => l.key === "ad_spend")?.transactionIds || [],
                       })
                     }
                     className="text-xs text-black font-bold underline font-mono"
@@ -350,7 +409,10 @@ export default function FinancePage() {
                   </button>
                 </div>
                 <span className="font-mono font-bold text-black">
-                  -${(pnlData.operatingExpenses.advertisingSpendMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  -$
+                  {(pnlData.operatingExpenses.advertisingSpendMinor / 100).toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                  })}
                 </span>
               </div>
 
@@ -363,7 +425,10 @@ export default function FinancePage() {
                   </span>
                 </div>
                 <span className="font-mono font-bold text-emerald-600 text-xl">
-                  ${(pnlData.netOperatingIncomeMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  $
+                  {(pnlData.netOperatingIncomeMinor / 100).toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                  })}
                 </span>
               </div>
             </div>
@@ -372,13 +437,14 @@ export default function FinancePage() {
       )}
 
       {/* Tab 2: Double-Entry Ledger */}
-      {activeTab === 'ledger' && (
+      {activeTab === "ledger" && (
         <div className="space-y-4">
           <div className="p-4 rounded-xl border border-zinc-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
             <div>
               <h3 className="text-base font-bold text-black">General Ledger Journal Entries</h3>
               <p className="text-xs text-zinc-600 mt-0.5 font-medium">
-                Immutable, append-only double-entry financial events. Sum of Debits strictly equals Sum of Credits down to the exact cent.
+                Immutable, append-only double-entry financial events. Sum of Debits strictly equals
+                Sum of Credits down to the exact cent.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -408,7 +474,9 @@ export default function FinancePage() {
                   const totalCr = tx.lines.reduce((acc, l) => acc + l.creditMinor, 0);
                   return (
                     <tr key={tx.id} className="hover:bg-zinc-50 transition-colors bg-white">
-                      <td className="py-3.5 px-4 font-mono font-bold text-black">{tx.entryNumber}</td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-black">
+                        {tx.entryNumber}
+                      </td>
                       <td className="py-3.5 px-4 font-mono text-xs text-zinc-600 font-medium">
                         {new Date(tx.occurredAtIso).toLocaleDateString()}
                       </td>
@@ -420,7 +488,7 @@ export default function FinancePage() {
                       <td className="py-3.5 px-4 text-black">
                         <p className="font-bold">{tx.description}</p>
                         <p className="text-[11px] font-mono text-zinc-500 font-medium mt-0.5">
-                          {tx.lines.map((l) => l.accountName).join(' &bull; ')}
+                          {tx.lines.map((l) => l.accountName).join(" &bull; ")}
                         </p>
                       </td>
                       <td className="py-3.5 px-4 font-mono font-bold text-emerald-600">
@@ -444,13 +512,16 @@ export default function FinancePage() {
       )}
 
       {/* Tab 3: Payout Reconciliation */}
-      {activeTab === 'payouts' && (
+      {activeTab === "payouts" && (
         <div className="space-y-4">
           <div className="p-4 rounded-xl border border-zinc-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
             <div>
-              <h3 className="text-base font-bold text-black">Bank Settlement Payout Reconciliation</h3>
+              <h3 className="text-base font-bold text-black">
+                Bank Settlement Payout Reconciliation
+              </h3>
               <p className="text-xs text-zinc-600 mt-0.5 font-medium">
-                Stripe and Shopify payout matching against gross sales, refunds, and merchant fees. Zero discrepancy verified.
+                Stripe and Shopify payout matching against gross sales, refunds, and merchant fees.
+                Zero discrepancy verified.
               </p>
             </div>
           </div>
@@ -523,7 +594,10 @@ export default function FinancePage() {
             <div className="rounded-lg bg-zinc-50 p-3 border border-zinc-200 text-xs flex justify-between">
               <span className="text-zinc-600 font-medium">Total Line Item Balance:</span>
               <span className="font-mono font-bold text-emerald-600 text-sm">
-                ${(drillDownLine.amountMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                $
+                {(drillDownLine.amountMinor / 100).toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                })}
               </span>
             </div>
 

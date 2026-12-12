@@ -1,43 +1,45 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useParams } from 'next/navigation';
 import {
-  GitCommit,
-  Rocket,
-  ShieldCheck,
-  RefreshCw,
-  Server,
-  Database,
-  ArrowRight,
-  CheckCircle2,
-  AlertTriangle,
-  Play,
-  RotateCcw,
   Check,
-  Cpu,
-  Layers,
+  CheckCircle2,
+  Clock,
+  Database,
+  Rocket,
+  RotateCcw,
+  Server,
   Terminal,
-  Clock
-} from 'lucide-react';
+} from "lucide-react";
+import { useParams } from "next/navigation";
+import { useState } from "react";
 
 interface DeploymentLog {
   timestamp: string;
   slot: string;
   message: string;
-  type: 'info' | 'warn' | 'success' | 'rollback';
+  type: "info" | "warn" | "success" | "rollback";
 }
 
 export default function DeploymentsPage() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
-  const [activeSlot, setActiveSlot] = useState<'primary' | 'canary'>('primary');
+  const [activeSlot, setActiveSlot] = useState<"primary" | "canary">("primary");
   const [canaryPercent, setCanaryPercent] = useState<number>(0);
   const [isDeploying, setIsDeploying] = useState<boolean>(false);
   const [logs, setLogs] = useState<DeploymentLog[]>([
-    { timestamp: '14:20:00', slot: 'SYSTEM', message: 'Current active production slot: PRIMARY (v2.4.0). STANDBY is ready.', type: 'info' },
-    { timestamp: '14:22:15', slot: 'DB-ENGINE', message: 'Database schema: Expand phase verified. 0 breaking DDL detected.', type: 'success' },
+    {
+      timestamp: "14:20:00",
+      slot: "SYSTEM",
+      message: "Current active production slot: PRIMARY (v2.4.0). STANDBY is ready.",
+      type: "info",
+    },
+    {
+      timestamp: "14:22:15",
+      slot: "DB-ENGINE",
+      message: "Database schema: Expand phase verified. 0 breaking DDL detected.",
+      type: "success",
+    },
   ]);
 
   const handleRunCanary = (percent: number) => {
@@ -48,11 +50,11 @@ export default function DeploymentsPage() {
       setLogs((prev) => [
         {
           timestamp: new Date().toLocaleTimeString(),
-          slot: 'CANARY',
+          slot: "CANARY",
           message: `Shifted ${percent}% of live customer traffic to STANDBY (v2.4.1-rc). Synthetic health probes passing.`,
-          type: 'info'
+          type: "info",
         },
-        ...prev
+        ...prev,
       ]);
       setIsDeploying(false);
     }, 400);
@@ -63,17 +65,17 @@ export default function DeploymentsPage() {
     setCanaryPercent(100);
 
     setTimeout(() => {
-      const nextActive = activeSlot === 'primary' ? 'canary' : 'primary';
+      const nextActive = activeSlot === "primary" ? "canary" : "primary";
       setActiveSlot(nextActive);
       setCanaryPercent(0);
       setLogs((prev) => [
         {
           timestamp: new Date().toLocaleTimeString(),
-          slot: 'DEPLOYER',
+          slot: "DEPLOYER",
           message: `Zero-downtime cutover complete! 100% traffic shifted to ${nextActive.toUpperCase()} (v2.4.1). Zero dropped requests.`,
-          type: 'success'
+          type: "success",
         },
-        ...prev
+        ...prev,
       ]);
       setIsDeploying(false);
     }, 500);
@@ -86,11 +88,11 @@ export default function DeploymentsPage() {
       setLogs((prev) => [
         {
           timestamp: new Date().toLocaleTimeString(),
-          slot: 'CIRCUIT-BREAKER',
+          slot: "CIRCUIT-BREAKER",
           message: `EMERGENCY ROLLBACK TRIGGERED: Shifted 100% traffic back to ${activeSlot.toUpperCase()} baseline. 0 customer transactions impacted.`,
-          type: 'rollback'
+          type: "rollback",
         },
-        ...prev
+        ...prev,
       ]);
       setIsDeploying(false);
     }, 300);
@@ -113,7 +115,8 @@ export default function DeploymentsPage() {
                 </span>
               </h1>
               <p className="text-sm text-zinc-600 mt-1">
-                Zero-downtime canary orchestrator, expand-contract database migrations, and instant automated rollbacks for {orgSlug}.
+                Zero-downtime canary orchestrator, expand-contract database migrations, and instant
+                automated rollbacks for {orgSlug}.
               </p>
             </div>
           </div>
@@ -125,8 +128,8 @@ export default function DeploymentsPage() {
             disabled={isDeploying || canaryPercent === 0}
             className={`px-4 py-2 text-xs font-bold rounded-lg flex items-center gap-2 transition-all shadow-xs ${
               canaryPercent > 0
-                ? 'bg-red-600 text-white hover:bg-red-700 cursor-pointer'
-                : 'bg-zinc-100 text-zinc-400 cursor-not-allowed border border-zinc-200'
+                ? "bg-red-600 text-white hover:bg-red-700 cursor-pointer"
+                : "bg-zinc-100 text-zinc-400 cursor-not-allowed border border-zinc-200"
             }`}
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -140,24 +143,24 @@ export default function DeploymentsPage() {
         {/* Primary Slot */}
         <div
           className={`p-5 rounded-xl border transition-all bg-white shadow-sm ${
-            activeSlot === 'primary'
-              ? 'border-2 border-black'
-              : 'border-zinc-200'
+            activeSlot === "primary" ? "border-2 border-black" : "border-zinc-200"
           }`}
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Server className={`w-5 h-5 ${activeSlot === 'primary' ? 'text-black' : 'text-zinc-400'}`} />
+              <Server
+                className={`w-5 h-5 ${activeSlot === "primary" ? "text-black" : "text-zinc-400"}`}
+              />
               <span className="font-bold text-sm text-black">Primary Cluster Slot</span>
             </div>
             <span
               className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-white border ${
-                activeSlot === 'primary'
-                  ? 'border-black text-black'
-                  : 'border-zinc-200 text-zinc-500'
+                activeSlot === "primary"
+                  ? "border-black text-black"
+                  : "border-zinc-200 text-zinc-500"
               }`}
             >
-              {activeSlot === 'primary' ? `${100 - canaryPercent}% TRAFFIC` : 'STANDBY'}
+              {activeSlot === "primary" ? `${100 - canaryPercent}% TRAFFIC` : "STANDBY"}
             </span>
           </div>
 
@@ -180,28 +183,34 @@ export default function DeploymentsPage() {
         {/* Standby / Canary Slot */}
         <div
           className={`p-5 rounded-xl border transition-all bg-white shadow-sm ${
-            activeSlot === 'canary'
-              ? 'border-2 border-green-600'
+            activeSlot === "canary"
+              ? "border-2 border-green-600"
               : canaryPercent > 0
-              ? 'border-2 border-orange-400'
-              : 'border-zinc-200'
+                ? "border-2 border-orange-400"
+                : "border-zinc-200"
           }`}
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Server className={`w-5 h-5 ${activeSlot === 'canary' ? 'text-green-600' : 'text-zinc-400'}`} />
+              <Server
+                className={`w-5 h-5 ${activeSlot === "canary" ? "text-green-600" : "text-zinc-400"}`}
+              />
               <span className="font-bold text-sm text-black">Canary Cluster Slot</span>
             </div>
             <span
               className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-white border ${
-                activeSlot === 'canary'
-                  ? 'border-green-300 text-green-700'
+                activeSlot === "canary"
+                  ? "border-green-300 text-green-700"
                   : canaryPercent > 0
-                  ? 'border-orange-300 text-orange-600'
-                  : 'border-zinc-200 text-zinc-500'
+                    ? "border-orange-300 text-orange-600"
+                    : "border-zinc-200 text-zinc-500"
               }`}
             >
-              {activeSlot === 'canary' ? '100% TRAFFIC' : canaryPercent > 0 ? `${canaryPercent}% CANARY` : 'STANDBY'}
+              {activeSlot === "canary"
+                ? "100% TRAFFIC"
+                : canaryPercent > 0
+                  ? `${canaryPercent}% CANARY`
+                  : "STANDBY"}
             </span>
           </div>
 
@@ -263,7 +272,8 @@ export default function DeploymentsPage() {
               </span>
             </h2>
             <p className="text-xs text-zinc-600 mt-1">
-              Test release candidate with live traffic fractions before full cutover. Zero in-flight orders are dropped.
+              Test release candidate with live traffic fractions before full cutover. Zero in-flight
+              orders are dropped.
             </p>
           </div>
 
@@ -273,8 +283,8 @@ export default function DeploymentsPage() {
               disabled={isDeploying}
               className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all ${
                 canaryPercent === 10
-                  ? 'bg-black text-white border-black shadow-xs'
-                  : 'bg-white text-black border-zinc-300 hover:border-black'
+                  ? "bg-black text-white border-black shadow-xs"
+                  : "bg-white text-black border-zinc-300 hover:border-black"
               }`}
             >
               10% Canary
@@ -284,8 +294,8 @@ export default function DeploymentsPage() {
               disabled={isDeploying}
               className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all ${
                 canaryPercent === 50
-                  ? 'bg-black text-white border-black shadow-xs'
-                  : 'bg-white text-black border-zinc-300 hover:border-black'
+                  ? "bg-black text-white border-black shadow-xs"
+                  : "bg-white text-black border-zinc-300 hover:border-black"
               }`}
             >
               50% Canary
@@ -338,22 +348,22 @@ export default function DeploymentsPage() {
               <span className="text-zinc-500 shrink-0">[{log.timestamp}]</span>
               <span
                 className={`px-1.5 py-0.2 rounded font-bold text-[10px] shrink-0 border ${
-                  log.type === 'success'
-                    ? 'bg-white text-green-700 border-green-300'
-                    : log.type === 'rollback'
-                    ? 'bg-white text-red-600 border-red-300'
-                    : 'bg-white text-black border-zinc-300'
+                  log.type === "success"
+                    ? "bg-white text-green-700 border-green-300"
+                    : log.type === "rollback"
+                      ? "bg-white text-red-600 border-red-300"
+                      : "bg-white text-black border-zinc-300"
                 }`}
               >
                 {log.slot}
               </span>
               <span
                 className={
-                  log.type === 'success'
-                    ? 'text-green-700 font-semibold'
-                    : log.type === 'rollback'
-                    ? 'text-red-600 font-bold'
-                    : 'text-zinc-700 font-normal'
+                  log.type === "success"
+                    ? "text-green-700 font-semibold"
+                    : log.type === "rollback"
+                      ? "text-red-600 font-bold"
+                      : "text-zinc-700 font-normal"
                 }
               >
                 {log.message}

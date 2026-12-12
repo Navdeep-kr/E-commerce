@@ -3,17 +3,17 @@
  * Transactional email/SMS templates, omnichannel message dispatching, order timeline logging, and cross-channel opt-out sync.
  */
 
-export type NotificationChannel = 'email' | 'sms' | 'in_app';
+export type NotificationChannel = "email" | "sms" | "in_app";
 
-export type NotificationCategory = 'transactional' | 'marketing' | 'internal_alert';
+export type NotificationCategory = "transactional" | "marketing" | "internal_alert";
 
 export type CommunicationTemplate =
-  | 'order_confirmed'
-  | 'order_shipped'
-  | 'out_for_delivery'
-  | 'order_delivered'
-  | 'return_approved'
-  | 'low_stock_internal_alert';
+  | "order_confirmed"
+  | "order_shipped"
+  | "out_for_delivery"
+  | "order_delivered"
+  | "return_approved"
+  | "low_stock_internal_alert";
 
 export interface CustomerPreferences {
   customerId: string;
@@ -37,14 +37,14 @@ export interface CommunicationLogEntry {
   subject?: string;
   body: string;
   trackingUrl?: string;
-  status: 'queued' | 'sent' | 'delivered' | 'bounced' | 'failed' | 'suppressed_opt_out';
+  status: "queued" | "sent" | "delivered" | "bounced" | "failed" | "suppressed_opt_out";
   dispatchedAt: string;
 }
 
 export interface OrderTimelineItem {
   id: string;
   orderId: string;
-  type: 'communication' | 'status_change' | 'payment' | 'fulfillment';
+  type: "communication" | "status_change" | "payment" | "fulfillment";
   title: string;
   description: string;
   metadata: Record<string, unknown>;
@@ -92,7 +92,7 @@ export class CommunicationService {
     optOut: boolean,
     now: Date = new Date()
   ): CustomerPreferences {
-    const prefs = this.getPreferences(customerId, '');
+    const prefs = this.getPreferences(customerId, "");
     prefs.emailMarketingOptOut = optOut;
     prefs.smsMarketingOptOut = optOut; // Omnichannel sync across all channels
     prefs.updatedAt = now.toISOString();
@@ -105,16 +105,16 @@ export class CommunicationService {
    */
   public renderTemplate(
     template: CommunicationTemplate,
-    data: Record<string, any>
+    data: Record<string, unknown>
   ): { subject?: string; body: string; trackingUrl?: string } {
     switch (template) {
-      case 'order_confirmed':
+      case "order_confirmed":
         return {
           subject: `Order Confirmed: ${data.orderNumber}`,
-          body: `Hi ${data.customerName},\n\nThank you for your order! We have received order ${data.orderNumber} for a total of $${(data.totalCents / 100).toFixed(2)}. We will notify you as soon as your items ship.\n\nShipping to: ${data.shippingAddress}`,
+          body: `Hi ${data.customerName},\n\nThank you for your order! We have received order ${data.orderNumber} for a total of $${(Number(data.totalCents || 0) / 100).toFixed(2)}. We will notify you as soon as your items ship.\n\nShipping to: ${data.shippingAddress}`,
         };
 
-      case 'order_shipped': {
+      case "order_shipped": {
         const trackingUrl = `https://track.storefrontops.com/${data.carrier}/${data.trackingNumber}`;
         return {
           subject: `Your order ${data.orderNumber} has shipped!`,
@@ -123,7 +123,7 @@ export class CommunicationService {
         };
       }
 
-      case 'out_for_delivery': {
+      case "out_for_delivery": {
         const trackingUrl = `https://track.storefrontops.com/${data.carrier}/${data.trackingNumber}`;
         return {
           subject: `Out for Delivery: Order ${data.orderNumber}`,
@@ -132,13 +132,13 @@ export class CommunicationService {
         };
       }
 
-      case 'order_delivered':
+      case "order_delivered":
         return {
           subject: `Delivered: Order ${data.orderNumber}`,
-          body: `Your order ${data.orderNumber} was delivered at ${data.deliveredAt || 'your door'}. We hope you love your items! If you have any questions, please reach out to our team.`,
+          body: `Your order ${data.orderNumber} was delivered at ${data.deliveredAt || "your door"}. We hope you love your items! If you have any questions, please reach out to our team.`,
         };
 
-      case 'return_approved': {
+      case "return_approved": {
         const returnLabelUrl = `https://returns.storefrontops.com/labels/${data.returnId}.pdf`;
         return {
           subject: `Return Request Approved for Order ${data.orderNumber}`,
@@ -147,7 +147,7 @@ export class CommunicationService {
         };
       }
 
-      case 'low_stock_internal_alert':
+      case "low_stock_internal_alert":
         return {
           subject: `[INVENTORY ALERT] Low Stock for SKU ${data.sku}`,
           body: `Attention Warehouse Team: SKU ${data.sku} (${data.productName}) has reached ${data.availableStock} units remaining (below reorder threshold of ${data.reorderThreshold}). Recommended PO: ${data.recommendedReorderQuantity} units.`,
@@ -165,7 +165,7 @@ export class CommunicationService {
     category: NotificationCategory;
     template: CommunicationTemplate;
     recipient: string;
-    data: Record<string, any>;
+    data: Record<string, unknown>;
     now?: Date;
   }): CommunicationLogEntry {
     const now = params.now || new Date();
@@ -175,11 +175,11 @@ export class CommunicationService {
     let isSuppressed = false;
     if (params.customerId) {
       const prefs = this.getPreferences(params.customerId, params.recipient);
-      if (params.category === 'marketing') {
-        if (params.channel === 'email' && prefs.emailMarketingOptOut) {
+      if (params.category === "marketing") {
+        if (params.channel === "email" && prefs.emailMarketingOptOut) {
           isSuppressed = true;
         }
-        if (params.channel === 'sms' && prefs.smsMarketingOptOut) {
+        if (params.channel === "sms" && prefs.smsMarketingOptOut) {
           isSuppressed = true;
         }
       }
@@ -198,7 +198,7 @@ export class CommunicationService {
       subject,
       body,
       trackingUrl,
-      status: isSuppressed ? 'suppressed_opt_out' : 'sent',
+      status: isSuppressed ? "suppressed_opt_out" : "sent",
       dispatchedAt: now.toISOString(),
     };
 
@@ -210,10 +210,10 @@ export class CommunicationService {
       timelineList.push({
         id: `tl-${messageId}`,
         orderId: params.orderId,
-        type: 'communication',
+        type: "communication",
         title: isSuppressed
           ? `Notification Suppressed: ${params.template} (${params.channel.toUpperCase()})`
-          : `Sent ${params.template.replace(/_/g, ' ')} via ${params.channel.toUpperCase()}`,
+          : `Sent ${params.template.replace(/_/g, " ")} via ${params.channel.toUpperCase()}`,
         description: isSuppressed
           ? `Suppressed because customer opted out of marketing updates.`
           : subject || body.substring(0, 80),
@@ -251,7 +251,7 @@ export class CommunicationService {
    */
   public handleDeliveryReceipt(
     messageId: string,
-    status: 'delivered' | 'bounced' | 'failed'
+    status: "delivered" | "bounced" | "failed"
   ): CommunicationLogEntry | null {
     const entry = this.communicationLogs.find((l) => l.messageId === messageId);
     if (entry) {

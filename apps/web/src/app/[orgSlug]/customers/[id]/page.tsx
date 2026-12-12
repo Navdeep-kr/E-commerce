@@ -1,39 +1,30 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { KPICard } from "@/components/ui/kpi-card";
+import { toast } from "@/components/ui/toast";
 import {
-  Users,
   ArrowLeft,
-  Mail,
-  Phone,
-  MapPin,
   Calendar,
-  Sparkles,
-  ShoppingBag,
-  RotateCcw,
-  Headphones,
-  DollarSign,
-  Clock,
-  ExternalLink,
-  Tag,
-  ShieldCheck,
-  Truck,
-  CheckCircle2,
-  AlertCircle,
   Copy,
   CreditCard,
-  Send,
-} from 'lucide-react';
-import { KPICard } from '@/components/ui/kpi-card';
-import { Sparkline } from '@/components/ui/sparkline';
-import { StatusPill } from '@/components/ui/status-pill';
-import { toast } from '@/components/ui/toast';
+  DollarSign,
+  ExternalLink,
+  Headphones,
+  Mail,
+  MapPin,
+  Phone,
+  RotateCcw,
+  ShoppingBag,
+  Sparkles,
+  Truck,
+} from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 interface TimelineEvent {
   id: string;
-  type: 'order' | 'fulfillment' | 'return' | 'ticket' | 'note';
+  type: "order" | "fulfillment" | "return" | "ticket" | "note";
   title: string;
   description: string;
   timestamp: string;
@@ -44,15 +35,15 @@ interface TimelineEvent {
 
 export default function CustomerProfile360Page() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
-  const customerId = (params?.id as string) || 'cust-101';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
+  const customerId = (params?.id as string) || "cust-101";
 
   const [customer, setCustomer] = useState({
     id: customerId,
-    name: 'Loading customer...',
-    email: '',
-    phone: '',
-    segment: 'Active',
+    name: "Loading customer...",
+    email: "",
+    phone: "",
+    segment: "Active",
     rfmScores: { r: 3, f: 1, m: 1 },
     totalSpentMinor: 0,
     ordersCount: 0,
@@ -101,22 +92,30 @@ export default function CustomerProfile360Page() {
 
   function copyToClipboard(text: string, label: string) {
     navigator.clipboard?.writeText(text);
-    toast.success('Copied to Clipboard', `Copied ${label} (${text})`);
+    toast.success("Copied to Clipboard", `Copied ${label} (${text})`);
   }
 
   function handleIssueStoreCredit() {
-    toast.success('Store Credit Issued', `Added $25.00 promotional store credit to ${customer.name}.`);
+    toast.success(
+      "Store Credit Issued",
+      `Added $25.00 promotional store credit to ${customer.name}.`
+    );
   }
 
   if (notFoundError) {
     return (
       <div className="p-8 bg-white text-black space-y-3">
-        <Link href={`/${orgSlug}/customers`} className="inline-flex items-center gap-1.5 text-xs font-bold text-black hover:underline">
+        <Link
+          href={`/${orgSlug}/customers`}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-black hover:underline"
+        >
           <ArrowLeft className="h-4 w-4" /> Back to Customers
         </Link>
         <div className="rounded-xl border border-zinc-200 p-6">
           <h2 className="text-base font-bold">Customer Not Found</h2>
-          <p className="text-xs text-zinc-600 mt-1">No customer record matched ID &ldquo;{customerId}&rdquo; in this workspace.</p>
+          <p className="text-xs text-zinc-600 mt-1">
+            No customer record matched ID &ldquo;{customerId}&rdquo; in this workspace.
+          </p>
         </div>
       </div>
     );
@@ -199,9 +198,7 @@ export default function CustomerProfile360Page() {
           sparklineColor="#000000"
           icon={<ShoppingBag className="h-4 w-4 text-black" />}
           footer={
-            <span className="text-[10px] text-zinc-400">
-              Last purchase placed 4 days ago
-            </span>
+            <span className="text-[10px] text-zinc-400">Last purchase placed 4 days ago</span>
           }
         />
         <KPICard
@@ -212,11 +209,7 @@ export default function CustomerProfile360Page() {
           sparkline={customer.aovSparkline}
           sparklineColor="#059669"
           icon={<Sparkles className="h-4 w-4 text-black" />}
-          footer={
-            <span className="text-[10px] text-zinc-400">
-              AOV: 2.6 items per purchase
-            </span>
-          }
+          footer={<span className="text-[10px] text-zinc-400">AOV: 2.6 items per purchase</span>}
         />
       </div>
 
@@ -234,7 +227,7 @@ export default function CustomerProfile360Page() {
                   <span className="font-semibold truncate">{customer.email}</span>
                 </div>
                 <button
-                  onClick={() => copyToClipboard(customer.email, 'email')}
+                  onClick={() => copyToClipboard(customer.email, "email")}
                   className="opacity-0 group-hover:opacity-100 text-zinc-400 hover:text-black p-1 transition-opacity"
                   title="Copy email"
                 >
@@ -248,7 +241,7 @@ export default function CustomerProfile360Page() {
                   <span className="font-semibold truncate">{customer.phone}</span>
                 </div>
                 <button
-                  onClick={() => copyToClipboard(customer.phone, 'phone')}
+                  onClick={() => copyToClipboard(customer.phone, "phone")}
                   className="opacity-0 group-hover:opacity-100 text-zinc-400 hover:text-black p-1 transition-opacity"
                   title="Copy phone"
                 >
@@ -352,7 +345,8 @@ export default function CustomerProfile360Page() {
                   Customer 360 Lifetime Timeline
                 </h3>
                 <p className="text-[11px] text-zinc-500 mt-0.5">
-                  Chronological unified log of order purchases, shipments, returns, and support interactions.
+                  Chronological unified log of order purchases, shipments, returns, and support
+                  interactions.
                 </p>
               </div>
               <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[10px] font-mono font-bold text-zinc-600 border border-black/[0.06]">
@@ -377,13 +371,13 @@ export default function CustomerProfile360Page() {
                     {/* Event Dot */}
                     <div
                       className={`absolute -left-6 top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 bg-white transition-transform group-hover:scale-110 ${
-                        ev.type === 'order'
-                          ? 'border-emerald-600 text-emerald-600'
-                          : ev.type === 'fulfillment'
-                          ? 'border-black text-black'
-                          : ev.type === 'return'
-                          ? 'border-rose-500 text-rose-500'
-                          : 'border-blue-600 text-blue-600'
+                        ev.type === "order"
+                          ? "border-emerald-600 text-emerald-600"
+                          : ev.type === "fulfillment"
+                            ? "border-black text-black"
+                            : ev.type === "return"
+                              ? "border-rose-500 text-rose-500"
+                              : "border-blue-600 text-blue-600"
                       }`}
                     >
                       <IconComp className="h-2.5 w-2.5" />
@@ -393,17 +387,15 @@ export default function CustomerProfile360Page() {
                     <div className="rounded-xl border border-black/[0.06] bg-zinc-50/50 p-4 transition-all hover:bg-white hover:border-black/20 hover:shadow-xs">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-xs font-bold text-black truncate">
-                            {ev.title}
-                          </span>
+                          <span className="text-xs font-bold text-black truncate">{ev.title}</span>
                           {ev.status && (
                             <span
                               className={`rounded-full px-2 py-0.2 text-[9px] font-mono font-bold uppercase ${
-                                ev.status === 'paid' || ev.status === 'delivered'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : ev.status === 'open'
-                                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                  : 'bg-zinc-100 text-zinc-700 border border-black/[0.06]'
+                                ev.status === "paid" || ev.status === "delivered"
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : ev.status === "open"
+                                    ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                    : "bg-zinc-100 text-zinc-700 border border-black/[0.06]"
                               }`}
                             >
                               {ev.status}
@@ -423,9 +415,7 @@ export default function CustomerProfile360Page() {
                         </div>
                       </div>
 
-                      <p className="mt-1 text-xs text-zinc-600 leading-relaxed">
-                        {ev.description}
-                      </p>
+                      <p className="mt-1 text-xs text-zinc-600 leading-relaxed">{ev.description}</p>
 
                       {ev.link && (
                         <div className="mt-2.5 pt-2 border-t border-black/[0.04] flex justify-end">

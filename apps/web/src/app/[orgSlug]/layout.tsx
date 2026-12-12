@@ -1,19 +1,23 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { Sidebar } from '@/components/shell/sidebar';
-import { Topbar } from '@/components/shell/topbar';
-import { CommandPalette } from '@/components/shell/command-palette';
-import { ShortcutHelpDialog } from '@/components/shell/shortcut-help-dialog';
-import { QuickCreateDialog } from '@/components/shell/quick-create-dialog';
-import { NotificationCenter } from '@/components/shell/notification-center';
-import { DEMO_USERS, type UserSession } from '@/lib/auth/session';
+import React, { useState, useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { Sidebar } from "@/components/shell/sidebar";
+import { Topbar } from "@/components/shell/topbar";
+import { CommandPalette } from "@/components/shell/command-palette";
+import { ShortcutHelpDialog } from "@/components/shell/shortcut-help-dialog";
+import { QuickCreateDialog } from "@/components/shell/quick-create-dialog";
+import { NotificationCenter } from "@/components/shell/notification-center";
+import { WorkspaceProvider, useWorkspace } from "@/components/shell/workspace-context";
 
-export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
-  const params = useParams();
+function WorkspaceShell({ orgSlug, children }: { orgSlug: string; children: React.ReactNode }) {
   const router = useRouter();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const workspace = useWorkspace();
+  const currentSession = workspace?.session ?? null;
+  const resolvedOrgName =
+    currentSession?.organizationName ||
+    (workspace?.orgData as { organization?: { name?: string } } | null)?.organization?.name ||
+    orgSlug;
 
   // State for modals
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -21,24 +25,21 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
-  // Active session context (dynamically retrieved from authenticated cookie)
-  const [currentSession, setCurrentSession] = useState<UserSession>(() => DEMO_USERS.admin);
-
   // Global Keyboard Shortcuts Dispatcher
   useEffect(() => {
-    let keyBuffer = '';
+    let keyBuffer = "";
     let lastKeyTime = Date.now();
 
     function handleKeyDown(e: KeyboardEvent) {
       // 1. Cmd+K or Ctrl+K -> Toggle Command Palette
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCommandPaletteOpen((prev) => !prev);
         return;
       }
 
       // 2. Escape -> Close any open modal or drawer
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         setCommandPaletteOpen(false);
         setShortcutsOpen(false);
         setQuickCreateOpen(false);
@@ -48,23 +49,28 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
 
       // If user is focused on an input/textarea/select or contentEditable, do not trigger chord or single-key shortcuts
       const activeEl = document.activeElement;
-      const tagName = (activeEl?.tagName || '').toLowerCase();
+      const tagName = (activeEl?.tagName || "").toLowerCase();
       const isInput =
-        tagName === 'input' ||
-        tagName === 'textarea' ||
-        tagName === 'select' ||
+        tagName === "input" ||
+        tagName === "textarea" ||
+        tagName === "select" ||
         (activeEl as HTMLElement)?.isContentEditable;
       if (isInput) return;
 
       // 3. '?' -> Open Shortcut Help Dialog
-      if (e.key === '?' && !commandPaletteOpen && !quickCreateOpen && !notificationsOpen) {
+      if (e.key === "?" && !commandPaletteOpen && !quickCreateOpen && !notificationsOpen) {
         e.preventDefault();
         setShortcutsOpen(true);
         return;
       }
 
       // 4. 'n' -> Open Quick Create Dialog
-      if (e.key.toLowerCase() === 'n' && !commandPaletteOpen && !shortcutsOpen && !notificationsOpen) {
+      if (
+        e.key.toLowerCase() === "n" &&
+        !commandPaletteOpen &&
+        !shortcutsOpen &&
+        !notificationsOpen
+      ) {
         e.preventDefault();
         setQuickCreateOpen(true);
         return;
@@ -73,7 +79,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
       // 5. Chord Navigation: 'g' followed by target letter within 1000ms
       const now = Date.now();
       if (now - lastKeyTime > 1000) {
-        keyBuffer = '';
+        keyBuffer = "";
       }
       lastKeyTime = now;
       keyBuffer += e.key.toLowerCase();
@@ -94,40 +100,26 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
       if (chordRoutes[keyBuffer]) {
         e.preventDefault();
         const target = chordRoutes[keyBuffer];
-        keyBuffer = '';
+        keyBuffer = "";
         router.push(target);
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [orgSlug, router, commandPaletteOpen, shortcutsOpen, quickCreateOpen, notificationsOpen]);
-
-  useEffect(() => {
-    let isMounted = true;
-    fetch('/api/auth/me')
-      .then((res) => res.json())
-      .then((data) => {
-        if (isMounted && data?.user) {
-          setCurrentSession(data.user);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      isMounted = false;
-    };
-  }, [orgSlug]);
 
   return (
     <div className="flex h-screen w-full min-w-full overflow-hidden bg-white text-black antialiased">
       {/* Collapsible Left Sidebar (15% screen width) */}
-      <Sidebar orgSlug={orgSlug} role={currentSession.role} orgName={currentSession.organizationName} />
+      <Sidebar orgSlug={orgSlug} role={currentSession?.role ?? null} orgName={resolvedOrgName} />
 
       {/* Main Workspace Column (85% screen width) */}
       <div className="flex flex-col overflow-hidden bg-white w-[85%] flex-1 min-w-0">
         {/* Top Header Bar */}
         <Topbar
           session={currentSession}
+          orgSlug={orgSlug}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
           onOpenNotifications={() => setNotificationsOpen(true)}
           onOpenQuickCreate={() => setQuickCreateOpen(true)}
@@ -147,10 +139,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
         onOpenShortcuts={() => setShortcutsOpen(true)}
       />
 
-      <ShortcutHelpDialog
-        isOpen={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-      />
+      <ShortcutHelpDialog isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
       <QuickCreateDialog
         isOpen={quickCreateOpen}
@@ -158,10 +147,18 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
         orgSlug={orgSlug}
       />
 
-      <NotificationCenter
-        isOpen={notificationsOpen}
-        onClose={() => setNotificationsOpen(false)}
-      />
+      <NotificationCenter isOpen={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
     </div>
+  );
+}
+
+export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
+  const params = useParams();
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
+
+  return (
+    <WorkspaceProvider orgSlug={orgSlug}>
+      <WorkspaceShell orgSlug={orgSlug}>{children}</WorkspaceShell>
+    </WorkspaceProvider>
   );
 }

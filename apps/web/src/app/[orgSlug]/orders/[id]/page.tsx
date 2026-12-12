@@ -1,76 +1,137 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { StatusPill } from "@/components/ui/status-pill";
+import { toast } from "@/components/ui/toast";
+import { MoneyMath, OrderStateMachine, type OrderStatus } from "@storefront-ops/core";
 import {
   ArrowLeft,
-  Truck,
-  Box,
-  CheckCircle2,
-  AlertTriangle,
-  RotateCcw,
-  Ban,
   Clock,
-  Printer,
-  ShieldAlert,
   CreditCard,
-  MessageSquare,
-  Send,
-  User,
   Edit3,
-  Split,
   MapPin,
+  MessageSquare,
+  Printer,
+  Send,
+  Split,
   X,
-  Package,
-} from 'lucide-react';
-import { StatusPill } from '@/components/ui/status-pill';
-import { MoneyMath, OrderStateMachine, type OrderStatus } from '@storefront-ops/core';
-import { toast } from '@/components/ui/toast';
+} from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import React, { useCallback, useEffect, useState } from "react";
+
+interface OrderDetailLine {
+  id: string;
+  sku: string;
+  title: string;
+  variantTitle?: string;
+  quantity: number;
+  unitPriceMinor: number;
+  totalPriceMinor: number;
+}
+
+interface OrderDetailTimelineEvent {
+  id: string;
+  event: string;
+  time: string;
+  user: string;
+}
+
+interface OrderDetailNote {
+  id: string;
+  author: string;
+  text: string;
+  time: string;
+}
+
+interface OrderDetailView {
+  id: string;
+  orderNumber: string;
+  channel: string;
+  locationName?: string;
+  paymentTerms?: string;
+  status: OrderStatus;
+  paymentStatus: string;
+  fulfillmentStatus: string;
+  riskLevel: string;
+  placedAt: string;
+  currency?: string;
+  subtotalMinor: number;
+  discountMinor: number;
+  shippingMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+  netProfitMinor?: number;
+  marginPct?: number;
+  cogsMinor?: number;
+  shippingCostMinor?: number;
+  paymentFeeMinor?: number;
+  trackingNumber?: string | null;
+  carrier?: string | null;
+  labelUrl?: string | null;
+  unitEconomics?: {
+    revenueMinor: number;
+    cogsMinor: number;
+    shippingCostMinor: number;
+    paymentFeeMinor: number;
+    refundedMinor: number;
+    netProfitMinor: number;
+    marginPct: number;
+  };
+  customer?: { id?: string; name?: string; email?: string; phone?: string };
+  shippingAddress?: {
+    address1?: string;
+    city?: string;
+    province?: string;
+    postalCode?: string;
+    country?: string;
+  };
+  lines: OrderDetailLine[];
+  timeline: OrderDetailTimelineEvent[];
+  internalNotes?: OrderDetailNote[];
+}
 
 export default function OrderDetailPage() {
   const params = useParams();
-  const router = useRouter();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
-  const orderId = (params?.id as string) || 'ord_1';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
+  const orderId = (params?.id as string) || "ord_1";
 
-  const [order, setOrder] = useState<any>(null);
+  const [order, setOrder] = useState<OrderDetailView | null>(null);
   const [loading, setLoading] = useState(true);
-  const [newComment, setNewComment] = useState('');
+  const [newComment, setNewComment] = useState("");
   const [transitionStatus, setTransitionStatus] = useState<string | null>(null);
 
   // Address Editor Modal State
   const [editAddressOpen, setEditAddressOpen] = useState(false);
-  const [editStreet, setEditStreet] = useState('');
-  const [editCity, setEditCity] = useState('');
-  const [editPostalCode, setEditPostalCode] = useState('');
-  const [editCountry, setEditCountry] = useState('');
+  const [editStreet, setEditStreet] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editPostalCode, setEditPostalCode] = useState("");
+  const [editCountry, setEditCountry] = useState("");
 
   // Split Shipment Modal State
   const [splitShipmentOpen, setSplitShipmentOpen] = useState(false);
   const [selectedLinesToSplit, setSelectedLinesToSplit] = useState<string[]>([]);
 
-  useEffect(() => {
-    fetchOrder();
-  }, [orderId]);
-
-  async function fetchOrder() {
+  const fetchOrder = useCallback(async () => {
     try {
       const res = await fetch(`/api/orders/${orderId}`);
       const data = await res.json();
       if (data.order) {
         setOrder(data.order);
-        setEditStreet(data.order.shippingAddress?.address1 || '');
-        setEditCity(data.order.shippingAddress?.city || '');
-        setEditPostalCode(data.order.shippingAddress?.postalCode || '');
-        setEditCountry(data.order.shippingAddress?.country || 'US');
+        setEditStreet(data.order.shippingAddress?.address1 || "");
+        setEditCity(data.order.shippingAddress?.city || "");
+        setEditPostalCode(data.order.shippingAddress?.postalCode || "");
+        setEditCountry(data.order.shippingAddress?.country || "US");
       }
     } catch {
       setOrder(null);
     } finally {
       setLoading(false);
     }
-  }
+  }, [orderId]);
+
+  useEffect(() => {
+    void fetchOrder();
+  }, [fetchOrder]);
 
   async function handleStatusTransition(toStatus: OrderStatus) {
     if (!order) return;
@@ -78,8 +139,8 @@ export default function OrderDetailPage() {
 
     try {
       const res = await fetch(`/api/orders/${orderId}/transition`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           currentStatus: order.status,
           toStatus,
@@ -88,28 +149,32 @@ export default function OrderDetailPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        toast.error('Transition Failed', data.error || 'Cannot transition order status.');
+        toast.error("Transition Failed", data.error || "Cannot transition order status.");
         setTransitionStatus(null);
         return;
       }
 
-      setOrder((prev: any) => ({
-        ...prev,
-        status: toStatus,
-        timeline: [
-          {
-            id: `ev-${Date.now()}`,
-            event: `Status transitioned to ${toStatus.replace(/_/g, ' ')}`,
-            time: 'Just now',
-            user: 'Admin',
-          },
-          ...(prev.timeline || []),
-        ],
-      }));
-      toast.success('Order Status Updated', `Order transitioned to ${toStatus.replace(/_/g, ' ')}`);
+      setOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: toStatus,
+              timeline: [
+                {
+                  id: `ev-${Date.now()}`,
+                  event: `Status transitioned to ${toStatus.replace(/_/g, " ")}`,
+                  time: "Just now",
+                  user: "Admin",
+                },
+                ...(prev.timeline || []),
+              ],
+            }
+          : prev
+      );
+      toast.success("Order Status Updated", `Order transitioned to ${toStatus.replace(/_/g, " ")}`);
       setTransitionStatus(null);
     } catch {
-      toast.error('Network Error', 'Failed to connect to order transition service.');
+      toast.error("Network Error", "Failed to connect to order transition service.");
       setTransitionStatus(null);
     }
   }
@@ -120,10 +185,10 @@ export default function OrderDetailPage() {
 
     try {
       const res = await fetch(`/api/orders/${orderId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: 'update_address',
+          action: "update_address",
           shippingAddress: {
             address1: editStreet,
             city: editCity,
@@ -134,34 +199,41 @@ export default function OrderDetailPage() {
       });
       if (!res.ok) {
         const d = await res.json();
-        toast.error('Save Failed', d.error || 'Unable to update shipping address.');
+        toast.error("Save Failed", d.error || "Unable to update shipping address.");
         return;
       }
 
-      setOrder((prev: any) => ({
-        ...prev,
-        shippingAddress: {
-          ...prev.shippingAddress,
-          address1: editStreet,
-          city: editCity,
-          postalCode: editPostalCode,
-          country: editCountry,
-        },
-        timeline: [
-          {
-            id: `ev-${Date.now()}`,
-            event: `Shipping destination updated to ${editStreet}, ${editCity}`,
-            time: 'Just now',
-            user: 'Admin (Address Fix)',
-          },
-          ...(prev.timeline || []),
-        ],
-      }));
+      setOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              shippingAddress: {
+                ...prev.shippingAddress,
+                address1: editStreet,
+                city: editCity,
+                postalCode: editPostalCode,
+                country: editCountry,
+              },
+              timeline: [
+                {
+                  id: `ev-${Date.now()}`,
+                  event: `Shipping destination updated to ${editStreet}, ${editCity}`,
+                  time: "Just now",
+                  user: "Admin (Address Fix)",
+                },
+                ...(prev.timeline || []),
+              ],
+            }
+          : prev
+      );
 
       setEditAddressOpen(false);
-      toast.success('Destination Address Saved', 'Updated recipient address in database prior to label generation.');
+      toast.success(
+        "Destination Address Saved",
+        "Updated recipient address in database prior to label generation."
+      );
     } catch {
-      toast.error('Network Error', 'Failed to persist address change.');
+      toast.error("Network Error", "Failed to persist address change.");
     }
   }
 
@@ -170,29 +242,33 @@ export default function OrderDetailPage() {
 
     try {
       await fetch(`/api/orders/${orderId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'split_shipment', lineIds: selectedLinesToSplit }),
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "split_shipment", lineIds: selectedLinesToSplit }),
       });
     } catch {}
 
-    setOrder((prev: any) => ({
-      ...prev,
-      timeline: [
-        {
-          id: `ev-${Date.now()}`,
-          event: `Order split into Shipment #1 (Immediate) and Shipment #2 (Backorder)`,
-          time: 'Just now',
-          user: 'Fulfillment Lead',
-        },
-        ...(prev.timeline || []),
-      ],
-    }));
+    setOrder((prev) =>
+      prev
+        ? {
+            ...prev,
+            timeline: [
+              {
+                id: `ev-${Date.now()}`,
+                event: `Order split into Shipment #1 (Immediate) and Shipment #2 (Backorder)`,
+                time: "Just now",
+                user: "Fulfillment Lead",
+              },
+              ...(prev.timeline || []),
+            ],
+          }
+        : prev
+    );
 
     setSplitShipmentOpen(false);
     toast.success(
-      'Order Split Into 2 Shipments',
-      'Shipment #1 dispatched to Pack Station. Shipment #2 scheduled on supplier PO receipt.'
+      "Order Split Into 2 Shipments",
+      "Shipment #1 dispatched to Pack Station. Shipment #2 scheduled on supplier PO receipt."
     );
   }
 
@@ -203,21 +279,25 @@ export default function OrderDetailPage() {
 
     try {
       await fetch(`/api/orders/${orderId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'add_note', text }),
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "add_note", text }),
       });
     } catch {}
 
-    setOrder((prev: any) => ({
-      ...prev,
-      internalNotes: [
-        { id: `note-${Date.now()}`, author: 'Fulfillment Lead', text, time: 'Just now' },
-        ...(prev.internalNotes || []),
-      ],
-    }));
-    setNewComment('');
-    toast.info('Internal Note Saved', 'Appended note to persistent audit timeline.');
+    setOrder((prev) =>
+      prev
+        ? {
+            ...prev,
+            internalNotes: [
+              { id: `note-${Date.now()}`, author: "Fulfillment Lead", text, time: "Just now" },
+              ...(prev.internalNotes || []),
+            ],
+          }
+        : prev
+    );
+    setNewComment("");
+    toast.info("Internal Note Saved", "Appended note to persistent audit timeline.");
   }
 
   if (loading) {
@@ -230,9 +310,7 @@ export default function OrderDetailPage() {
 
   if (!order) {
     return (
-      <div className="p-12 text-center text-xs text-zinc-500 font-medium">
-        Order not found.
-      </div>
+      <div className="p-12 text-center text-xs text-zinc-500 font-medium">Order not found.</div>
     );
   }
 
@@ -266,7 +344,7 @@ export default function OrderDetailPage() {
 
         {/* Action transition & split buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          {order.lines.length > 1 && order.status !== 'shipped' && (
+          {order.lines.length > 1 && order.status !== "shipped" && (
             <button
               onClick={() => setSplitShipmentOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.08] bg-white px-3.5 py-2 text-xs font-bold text-black hover:bg-zinc-50 transition-colors shadow-2xs"
@@ -283,7 +361,7 @@ export default function OrderDetailPage() {
               disabled={Boolean(transitionStatus)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-black px-4 py-2 text-xs font-bold text-white hover:bg-zinc-800 transition-colors shadow-xs disabled:opacity-50 capitalize active:scale-[0.99]"
             >
-              <span>Move to {nextSt.replace(/_/g, ' ')}</span>
+              <span>Move to {nextSt.replace(/_/g, " ")}</span>
             </button>
           ))}
 
@@ -313,7 +391,7 @@ export default function OrderDetailPage() {
             </div>
 
             <div className="divide-y divide-black/[0.05] text-xs">
-              {order.lines.map((line: any) => (
+              {order.lines.map((line) => (
                 <div key={line.id} className="flex items-center justify-between py-3.5">
                   <div className="space-y-0.5">
                     <span className="font-bold text-black text-sm block">{line.title}</span>
@@ -323,10 +401,11 @@ export default function OrderDetailPage() {
 
                   <div className="text-right font-mono">
                     <span className="text-zinc-500">
-                      {line.quantity} × {MoneyMath.format({ amount: line.unitPriceMinor, currency: 'USD' })}
+                      {line.quantity} ×{" "}
+                      {MoneyMath.format({ amount: line.unitPriceMinor, currency: "USD" })}
                     </span>
                     <span className="block font-black text-black text-sm mt-0.5">
-                      {MoneyMath.format({ amount: line.totalPriceMinor, currency: 'USD' })}
+                      {MoneyMath.format({ amount: line.totalPriceMinor, currency: "USD" })}
                     </span>
                   </div>
                 </div>
@@ -338,31 +417,31 @@ export default function OrderDetailPage() {
               <div className="flex justify-between text-zinc-600 font-medium">
                 <span>Subtotal</span>
                 <span className="font-mono font-bold text-black">
-                  {MoneyMath.format({ amount: order.subtotalMinor, currency: 'USD' })}
+                  {MoneyMath.format({ amount: order.subtotalMinor, currency: "USD" })}
                 </span>
               </div>
               <div className="flex justify-between text-zinc-600 font-medium">
                 <span>Promotional Discount</span>
                 <span className="font-mono font-bold text-emerald-600">
-                  -{MoneyMath.format({ amount: order.discountMinor, currency: 'USD' })}
+                  -{MoneyMath.format({ amount: order.discountMinor, currency: "USD" })}
                 </span>
               </div>
               <div className="flex justify-between text-zinc-600 font-medium">
                 <span>Shipping Fee</span>
                 <span className="font-mono font-bold text-black">
-                  {MoneyMath.format({ amount: order.shippingMinor, currency: 'USD' })}
+                  {MoneyMath.format({ amount: order.shippingMinor, currency: "USD" })}
                 </span>
               </div>
               <div className="flex justify-between text-zinc-600 font-medium">
                 <span>Sales Tax</span>
                 <span className="font-mono font-bold text-black">
-                  {MoneyMath.format({ amount: order.taxMinor, currency: 'USD' })}
+                  {MoneyMath.format({ amount: order.taxMinor, currency: "USD" })}
                 </span>
               </div>
               <div className="border-t border-black/[0.08] pt-3 flex justify-between font-black text-sm text-black">
                 <span>Total Amount Paid</span>
                 <span className="text-lg font-mono text-black">
-                  {MoneyMath.format({ amount: order.totalMinor, currency: 'USD' })}
+                  {MoneyMath.format({ amount: order.totalMinor, currency: "USD" })}
                 </span>
               </div>
             </div>
@@ -409,7 +488,7 @@ export default function OrderDetailPage() {
                   </span>
                   <span
                     className={`font-mono font-bold text-xs ${
-                      order.unitEconomics.netProfitMinor >= 0 ? 'text-green-600' : 'text-red-600'
+                      order.unitEconomics.netProfitMinor >= 0 ? "text-green-600" : "text-red-600"
                     }`}
                   >
                     {order.unitEconomics.marginPct}% Net Margin
@@ -419,31 +498,53 @@ export default function OrderDetailPage() {
                   <div className="rounded-lg border border-zinc-200 p-2">
                     <span className="text-zinc-500 block">Net Rev</span>
                     <strong className="text-black">
-                      {MoneyMath.format({ amount: order.unitEconomics.revenueMinor, currency: order.currency })}
+                      {MoneyMath.format({
+                        amount: order.unitEconomics.revenueMinor,
+                        currency: order.currency || "USD",
+                      })}
                     </strong>
                   </div>
                   <div className="rounded-lg border border-zinc-200 p-2">
                     <span className="text-zinc-500 block">COGS</span>
                     <strong className="text-red-600">
-                      -{MoneyMath.format({ amount: order.unitEconomics.cogsMinor, currency: order.currency })}
+                      -
+                      {MoneyMath.format({
+                        amount: order.unitEconomics.cogsMinor,
+                        currency: order.currency || "USD",
+                      })}
                     </strong>
                   </div>
                   <div className="rounded-lg border border-zinc-200 p-2">
                     <span className="text-zinc-500 block">Shipping</span>
                     <strong className="text-red-600">
-                      -{MoneyMath.format({ amount: order.unitEconomics.shippingCostMinor, currency: order.currency })}
+                      -
+                      {MoneyMath.format({
+                        amount: order.unitEconomics.shippingCostMinor,
+                        currency: order.currency || "USD",
+                      })}
                     </strong>
                   </div>
                   <div className="rounded-lg border border-zinc-200 p-2">
                     <span className="text-zinc-500 block">Card Fee</span>
                     <strong className="text-red-600">
-                      -{MoneyMath.format({ amount: order.unitEconomics.paymentFeeMinor, currency: order.currency })}
+                      -
+                      {MoneyMath.format({
+                        amount: order.unitEconomics.paymentFeeMinor,
+                        currency: order.currency || "USD",
+                      })}
                     </strong>
                   </div>
                   <div className="rounded-lg border border-black bg-zinc-50 p-2">
                     <span className="text-zinc-600 block font-sans font-bold">Net Profit</span>
-                    <strong className={order.unitEconomics.netProfitMinor >= 0 ? 'text-green-600' : 'text-red-600'}>
-                      {MoneyMath.format({ amount: order.unitEconomics.netProfitMinor, currency: order.currency })}
+                    <strong
+                      className={
+                        order.unitEconomics.netProfitMinor >= 0 ? "text-green-600" : "text-red-600"
+                      }
+                    >
+                      {MoneyMath.format({
+                        amount: order.unitEconomics.netProfitMinor,
+                        currency: order.currency || "USD",
+                      })}
                     </strong>
                   </div>
                 </div>
@@ -471,9 +572,13 @@ export default function OrderDetailPage() {
             </div>
 
             <div>
-              <span className="font-bold text-black text-sm block">{order.customer.name}</span>
-              <span className="text-zinc-500 block">{order.customer.email}</span>
-              <span className="text-zinc-500 block">{order.customer.phone}</span>
+              <span className="font-bold text-black text-sm block">
+                {order.customer?.name || "Customer"}
+              </span>
+              <span className="text-zinc-500 block">{order.customer?.email || ""}</span>
+              {order.customer?.phone && (
+                <span className="text-zinc-500 block">{order.customer.phone}</span>
+              )}
             </div>
 
             <div className="border-t border-black/[0.06] pt-3">
@@ -481,12 +586,12 @@ export default function OrderDetailPage() {
                 Shipping Destination
               </span>
               <p className="text-black font-semibold mt-1 leading-relaxed">
-                {order.shippingAddress.address1}
+                {order.shippingAddress?.address1 || ""}
                 <br />
-                {order.shippingAddress.city}, {order.shippingAddress.province || ''}{' '}
-                {order.shippingAddress.postalCode}
+                {order.shippingAddress?.city || ""}, {order.shippingAddress?.province || ""}{" "}
+                {order.shippingAddress?.postalCode || ""}
                 <br />
-                {order.shippingAddress.country}
+                {order.shippingAddress?.country || ""}
               </p>
             </div>
           </div>
@@ -499,7 +604,7 @@ export default function OrderDetailPage() {
             </h2>
 
             <div className="space-y-3">
-              {order.timeline.map((ev: any) => (
+              {order.timeline.map((ev) => (
                 <div
                   key={ev.id}
                   className="relative pl-3.5 border-l-2 border-black/10 text-xs space-y-0.5"
@@ -537,8 +642,11 @@ export default function OrderDetailPage() {
             </form>
 
             <div className="space-y-2 pt-1">
-              {order.internalNotes?.map((note: any) => (
-                <div key={note.id} className="rounded-xl bg-zinc-50/70 p-2.5 space-y-1 border border-black/[0.05]">
+              {order.internalNotes?.map((note) => (
+                <div
+                  key={note.id}
+                  className="rounded-xl bg-zinc-50/70 p-2.5 space-y-1 border border-black/[0.05]"
+                >
                   <div className="flex justify-between text-[10px] text-zinc-400 font-mono">
                     <span className="font-bold text-black">{note.author}</span>
                     <span>{note.time}</span>
@@ -662,11 +770,12 @@ export default function OrderDetailPage() {
             </div>
 
             <p className="text-xs text-zinc-500">
-              Select which line items to dispatch now in <strong>Shipment #1</strong>. Remaining items will stay in backorder queue for <strong>Shipment #2</strong>.
+              Select which line items to dispatch now in <strong>Shipment #1</strong>. Remaining
+              items will stay in backorder queue for <strong>Shipment #2</strong>.
             </p>
 
             <div className="space-y-2 border border-black/[0.08] rounded-xl p-3 bg-zinc-50/60 divide-y divide-black/[0.05]">
-              {order.lines.map((l: any) => (
+              {order.lines.map((l) => (
                 <label
                   key={l.id}
                   className="flex items-center justify-between py-2 text-xs cursor-pointer select-none"

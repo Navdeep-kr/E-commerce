@@ -14,7 +14,9 @@ export class MoneyMath {
    */
   static validate(money: Money): void {
     if (!Number.isInteger(money.amount)) {
-      throw new TypeError(`Money amount must be an integer (minor units). Received: ${money.amount}`);
+      throw new TypeError(
+        `Money amount must be an integer (minor units). Received: ${money.amount}`
+      );
     }
     if (!money.currency || money.currency.length !== 3) {
       throw new Error(`Currency must be a 3-letter ISO code. Received: ${money.currency}`);
@@ -79,11 +81,11 @@ export class MoneyMath {
   /**
    * Format money into standard display string (e.g. 1250 USD -> "$12.50")
    */
-  static format(money: Money, locale: string = 'en-US'): string {
+  static format(money: Money, locale: string = "en-US"): string {
     this.validate(money);
     const decimalValue = money.amount / 100;
     return new Intl.NumberFormat(locale, {
-      style: 'currency',
+      style: "currency",
       currency: money.currency,
     }).format(decimalValue);
   }

@@ -3,7 +3,7 @@
  * Playbook Step 7: Pure algorithms for valuation, bundles, reordering, and CSV import validation
  */
 
-import { MoneyMath, type Money } from './money.ts';
+import { type Money } from "./money.ts";
 
 export interface BundleComponentRequirement {
   sku: string;
@@ -55,9 +55,13 @@ export class InventoryService {
     let minAvailable = Infinity;
     for (const comp of components) {
       if (comp.quantityRequiredPerBundle <= 0) {
-        throw new RangeError(`Bundle component ${comp.sku} required quantity must be greater than zero`);
+        throw new RangeError(
+          `Bundle component ${comp.sku} required quantity must be greater than zero`
+        );
       }
-      const componentCapacity = Math.floor(Math.max(0, comp.availableStock) / comp.quantityRequiredPerBundle);
+      const componentCapacity = Math.floor(
+        Math.max(0, comp.availableStock) / comp.quantityRequiredPerBundle
+      );
       if (componentCapacity < minAvailable) {
         minAvailable = componentCapacity;
       }
@@ -71,10 +75,10 @@ export class InventoryService {
    */
   static calculateValuation(
     items: InventoryValuationItem[],
-    costMethod: 'weighted_average' | 'fifo' = 'weighted_average'
+    _costMethod: "weighted_average" | "fifo" = "weighted_average"
   ): Money {
     if (items.length === 0) {
-      return { amount: 0, currency: 'USD' };
+      return { amount: 0, currency: "USD" };
     }
 
     const currency = items[0].currency;
@@ -82,7 +86,9 @@ export class InventoryService {
 
     for (const item of items) {
       if (item.currency !== currency) {
-        throw new Error(`Valuation error: multi-currency items (${item.currency} vs ${currency}) cannot be summed without exchange rate`);
+        throw new Error(
+          `Valuation error: multi-currency items (${item.currency} vs ${currency}) cannot be summed without exchange rate`
+        );
       }
       if (item.onHand > 0 && item.unitCostMinor > 0) {
         totalValueMinor += item.onHand * item.unitCostMinor;
@@ -105,42 +111,47 @@ export class InventoryService {
         valid: false,
         totalRows: 0,
         validRowsCount: 0,
-        errors: [{ row: 0, message: 'CSV file is empty or missing headers' }],
+        errors: [{ row: 0, message: "CSV file is empty or missing headers" }],
         parsedProducts: [],
       };
     }
 
-    const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
-    const skuIdx = headers.indexOf('sku');
-    const titleIdx = headers.indexOf('title');
-    const priceIdx = headers.indexOf('price');
-    const costIdx = headers.indexOf('cost');
-    const stockIdx = headers.indexOf('stock');
-    const vendorIdx = headers.indexOf('vendor');
+    const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
+    const skuIdx = headers.indexOf("sku");
+    const titleIdx = headers.indexOf("title");
+    const priceIdx = headers.indexOf("price");
+    const costIdx = headers.indexOf("cost");
+    const stockIdx = headers.indexOf("stock");
+    const vendorIdx = headers.indexOf("vendor");
 
     if (skuIdx === -1 || titleIdx === -1 || priceIdx === -1) {
       return {
         valid: false,
         totalRows: lines.length - 1,
         validRowsCount: 0,
-        errors: [{ row: 1, message: 'Required columns missing: CSV must include "sku", "title", and "price"' }],
+        errors: [
+          {
+            row: 1,
+            message: 'Required columns missing: CSV must include "sku", "title", and "price"',
+          },
+        ],
         parsedProducts: [],
       };
     }
 
     const seenSkus = new Set<string>();
     const errors: Array<{ row: number; sku?: string; message: string }> = [];
-    const parsedProducts: CsvValidationResult['parsedProducts'] = [];
+    const parsedProducts: CsvValidationResult["parsedProducts"] = [];
 
     for (let i = 1; i < lines.length; i++) {
-      const parts = lines[i].split(',').map((p) => p.trim());
+      const parts = lines[i].split(",").map((p) => p.trim());
       const rowNumber = i + 1;
       const sku = parts[skuIdx];
       const title = parts[titleIdx];
       const priceStr = parts[priceIdx];
 
       if (!sku) {
-        errors.push({ row: rowNumber, message: 'SKU cannot be empty' });
+        errors.push({ row: rowNumber, message: "SKU cannot be empty" });
         continue;
       }
 
@@ -151,13 +162,17 @@ export class InventoryService {
       seenSkus.add(sku.toLowerCase());
 
       if (!title) {
-        errors.push({ row: rowNumber, sku, message: 'Title cannot be empty' });
+        errors.push({ row: rowNumber, sku, message: "Title cannot be empty" });
         continue;
       }
 
       const priceNum = parseFloat(priceStr);
       if (isNaN(priceNum) || priceNum < 0) {
-        errors.push({ row: rowNumber, sku, message: `Invalid price "${priceStr}": must be a positive number` });
+        errors.push({
+          row: rowNumber,
+          sku,
+          message: `Invalid price "${priceStr}": must be a positive number`,
+        });
         continue;
       }
 

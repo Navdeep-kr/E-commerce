@@ -19,7 +19,7 @@ export interface CustomerDataExportPackage {
 export interface ErasureAuditRecord {
   id: string;
   organizationId: string;
-  action: 'gdpr_erasure_completed';
+  action: "gdpr_erasure_completed";
   customerId: string;
   scrubbedOrdersCount: number;
   scrubbedTicketsCount: number;
@@ -35,7 +35,7 @@ export interface MutablePrivacyDatasets {
     name: string;
     email: string;
     phone?: string | null;
-    addresses?: any[];
+    addresses?: Array<Record<string, unknown>>;
     tags?: string[];
   }>;
   orders: Array<{
@@ -148,20 +148,20 @@ export class PrivacyComplianceService {
     );
 
     if (customer) {
-      customer.name = 'Anonymized Customer';
+      customer.name = "Anonymized Customer";
       customer.email = `anonymized_${customerId}@deleted.storefrontops.com`;
       customer.phone = null;
       customer.addresses = [];
-      customer.tags = ['gdpr_erased'];
+      customer.tags = ["gdpr_erased"];
       customerAnonymized = true;
     }
 
     // 2. Scrub orders: redact shipping addresses and names while keeping minor-unit financial totals
     for (const order of data.orders) {
       if (order.organizationId === organizationId && order.customerId === customerId) {
-        order.customerName = 'Anonymized Customer';
+        order.customerName = "Anonymized Customer";
         order.customerEmail = null;
-        order.shippingAddress = '[REDACTED PURSUANT TO GDPR ERASURE]';
+        order.shippingAddress = "[REDACTED PURSUANT TO GDPR ERASURE]";
         // Note: order.totalCents MUST NOT be modified or set to null, retaining statutory tax audit integrity!
         ordersScrubbed++;
       }
@@ -170,9 +170,9 @@ export class PrivacyComplianceService {
     // 3. Scrub support tickets
     for (const ticket of data.tickets) {
       if (ticket.organizationId === organizationId && ticket.customerId === customerId) {
-        ticket.requesterName = 'Anonymized Customer';
+        ticket.requesterName = "Anonymized Customer";
         for (const msg of ticket.messages) {
-          msg.body = '[MESSAGE REDACTED PURSUANT TO GDPR ERASURE]';
+          msg.body = "[MESSAGE REDACTED PURSUANT TO GDPR ERASURE]";
         }
         ticketsScrubbed++;
       }
@@ -181,8 +181,8 @@ export class PrivacyComplianceService {
     // 4. Scrub communication logs
     for (const comm of data.communications) {
       if (comm.customerId === customerId) {
-        comm.recipient = 'redacted@privacy.local';
-        comm.body = '[COMMUNICATION LOG PURGED PURSUANT TO GDPR ERASURE]';
+        comm.recipient = "redacted@privacy.local";
+        comm.body = "[COMMUNICATION LOG PURGED PURSUANT TO GDPR ERASURE]";
         communicationsScrubbed++;
       }
     }
@@ -191,7 +191,7 @@ export class PrivacyComplianceService {
     const auditRecord: ErasureAuditRecord = {
       id: `audit-gdpr-${customerId}-${now.getTime()}`,
       organizationId,
-      action: 'gdpr_erasure_completed',
+      action: "gdpr_erasure_completed",
       customerId,
       scrubbedOrdersCount: ordersScrubbed,
       scrubbedTicketsCount: ticketsScrubbed,

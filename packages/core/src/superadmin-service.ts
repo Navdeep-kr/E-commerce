@@ -7,7 +7,7 @@ import {
   type TenantSubscription,
   type SubscriptionPlanId,
   SUBSCRIPTION_PLANS,
-} from './billing-service.ts';
+} from "./billing-service.ts";
 
 export interface TenantSummary {
   organizationId: string;
@@ -15,7 +15,7 @@ export interface TenantSummary {
   slug: string;
   ownerEmail: string;
   planId: SubscriptionPlanId;
-  status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'frozen';
+  status: "active" | "trialing" | "past_due" | "canceled" | "frozen";
   monthlyOrderVolume: number;
   totalSeats: number;
   createdAt: string;
@@ -54,27 +54,25 @@ export class SuperadminService {
       }
 
       switch (t.status) {
-        case 'active':
+        case "active":
           activeTenants++;
           totalMrrCents += t.mrrCents;
           break;
-        case 'trialing':
+        case "trialing":
           trialingTenants++;
           break;
-        case 'past_due':
+        case "past_due":
           pastDueTenants++;
           totalMrrCents += t.mrrCents; // Still counted in MRR until canceled
           break;
-        case 'canceled':
+        case "canceled":
           canceledTenants++;
           break;
       }
     }
 
     const churnRatePercentage =
-      totalTenants > 0
-        ? Number(((canceledTenants / totalTenants) * 100).toFixed(1))
-        : 0;
+      totalTenants > 0 ? Number(((canceledTenants / totalTenants) * 100).toFixed(1)) : 0;
 
     return {
       totalTenants,
@@ -105,7 +103,7 @@ export class SuperadminService {
     const updated: TenantSubscription = {
       ...sub,
       planId: newPlanId,
-      status: 'active',
+      status: "active",
       isReadOnly: false,
     };
 
@@ -127,7 +125,7 @@ export class SuperadminService {
     };
 
     const auditLog = `[SUPERADMIN] Tenant ${sub.organizationId} ${
-      frozen ? 'FROZEN (read-only enforced)' : 'UNFROZEN (write access restored)'
+      frozen ? "FROZEN (read-only enforced)" : "UNFROZEN (write access restored)"
     }. Reason: ${reason}`;
 
     return { subscription: updated, auditLog };

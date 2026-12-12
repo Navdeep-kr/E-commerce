@@ -1,26 +1,15 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import {
-  ShoppingCart,
-  Plus,
-  Filter,
-  Download,
-  Printer,
-  Ban,
-  CheckCircle2,
-  AlertTriangle,
-  ArrowRight,
-  Eye,
-} from 'lucide-react';
-import { DataTable, type Column } from '@/components/ui/data-table';
-import { StatusPill } from '@/components/ui/status-pill';
-import { EmptyState } from '@/components/ui/empty-state';
-import { OrderDetailDrawer } from '@/components/orders/order-drawer';
-import { toast } from '@/components/ui/toast';
-import { MoneyMath } from '@storefront-ops/core';
+import { OrderDetailDrawer } from "@/components/orders/order-drawer";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusPill } from "@/components/ui/status-pill";
+import { toast } from "@/components/ui/toast";
+import { MoneyMath } from "@storefront-ops/core";
+import { AlertTriangle, Eye, Plus, ShoppingCart } from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 
 interface OrderRow {
   id: string;
@@ -40,21 +29,19 @@ interface OrderRow {
 
 export default function OrdersPage() {
   const params = useParams();
-  const router = useRouter();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
   const [orders, setOrders] = useState<OrderRow[]>([]);
-  const [activeTab, setActiveTab] = useState<'all' | 'unfulfilled' | 'on_hold' | 'shipped'>('all');
-  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<"all" | "unfulfilled" | "on_hold" | "shipped">("all");
+  const [, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<OrderRow | null>(null);
 
-  useEffect(() => {
-    fetchOrders();
-  }, [activeTab]);
-
-  async function fetchOrders() {
+  const fetchOrders = useCallback(async () => {
     try {
-      const statusParam = activeTab === 'all' ? '' : `status=${activeTab === 'unfulfilled' ? 'ready_to_pack' : activeTab}`;
+      const statusParam =
+        activeTab === "all"
+          ? ""
+          : `status=${activeTab === "unfulfilled" ? "ready_to_pack" : activeTab}`;
       const res = await fetch(`/api/orders?${statusParam}`);
       const data = await res.json();
       setOrders(data.items || []);
@@ -63,12 +50,16 @@ export default function OrdersPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [activeTab]);
+
+  useEffect(() => {
+    void fetchOrders();
+  }, [fetchOrders]);
 
   const columns: Column<OrderRow>[] = [
     {
-      key: 'orderNumber',
-      header: 'Order #',
+      key: "orderNumber",
+      header: "Order #",
       sortable: true,
       render: (row) => (
         <Link
@@ -81,18 +72,23 @@ export default function OrdersPage() {
       ),
     },
     {
-      key: 'placedAt',
-      header: 'Date',
+      key: "placedAt",
+      header: "Date",
       sortable: true,
       render: (row) => (
         <span className="text-muted-foreground text-[11px] font-mono">
-          {new Date(row.placedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+          {new Date(row.placedAt).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
         </span>
       ),
     },
     {
-      key: 'customerName',
-      header: 'Customer',
+      key: "customerName",
+      header: "Customer",
       sortable: true,
       render: (row) => (
         <div>
@@ -102,48 +98,48 @@ export default function OrdersPage() {
       ),
     },
     {
-      key: 'channel',
-      header: 'Channel',
+      key: "channel",
+      header: "Channel",
       sortable: true,
     },
     {
-      key: 'status',
-      header: 'Fulfillment Status',
+      key: "status",
+      header: "Fulfillment Status",
       sortable: true,
       render: (row) => <StatusPill status={row.status} type="order" />,
     },
     {
-      key: 'riskLevel',
-      header: 'Risk',
+      key: "riskLevel",
+      header: "Risk",
       sortable: true,
       render: (row) => (
         <span
           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-            row.riskLevel === 'high'
-              ? 'bg-rose-500/10 text-rose-500'
-              : row.riskLevel === 'medium'
-              ? 'bg-amber-500/10 text-amber-500'
-              : 'bg-emerald-500/10 text-emerald-500'
+            row.riskLevel === "high"
+              ? "bg-rose-500/10 text-rose-500"
+              : row.riskLevel === "medium"
+                ? "bg-amber-500/10 text-amber-500"
+                : "bg-emerald-500/10 text-emerald-500"
           }`}
         >
-          {row.riskLevel === 'high' && <AlertTriangle className="h-2.5 w-2.5" />}
+          {row.riskLevel === "high" && <AlertTriangle className="h-2.5 w-2.5" />}
           {row.riskLevel}
         </span>
       ),
     },
     {
-      key: 'itemsCount',
-      header: 'Items',
+      key: "itemsCount",
+      header: "Items",
       sortable: true,
       render: (row) => <span className="font-mono font-medium">{row.itemsCount}</span>,
     },
     {
-      key: 'totalMinor',
-      header: 'Total',
+      key: "totalMinor",
+      header: "Total",
       sortable: true,
       render: (row) => (
         <span className="font-mono font-bold text-foreground">
-          {MoneyMath.format({ amount: row.totalMinor, currency: 'USD' })}
+          {MoneyMath.format({ amount: row.totalMinor, currency: "USD" })}
         </span>
       ),
     },
@@ -155,14 +151,17 @@ export default function OrdersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-zinc-200 pb-4 gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-orange-600">Omnichannel Sales</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-orange-600">
+              Omnichannel Sales
+            </span>
             <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-green-700 border border-green-300">
               Live Ingest Active
             </span>
           </div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">Orders Management</h1>
           <p className="text-xs text-zinc-600">
-            Move every order from placed to delivered with live tracking, stock reservation, and zero dropped steps.
+            Move every order from placed to delivered with live tracking, stock reservation, and
+            zero dropped steps.
           </p>
         </div>
 
@@ -178,41 +177,41 @@ export default function OrdersPage() {
       {/* Saved Views Filter Tabs */}
       <div className="flex items-center gap-2 border-b border-zinc-200 pb-2 text-xs overflow-x-auto">
         <button
-          onClick={() => setActiveTab('all')}
+          onClick={() => setActiveTab("all")}
           className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
-            activeTab === 'all'
-              ? 'bg-black text-white'
-              : 'bg-white text-black border border-zinc-200 hover:bg-zinc-50'
+            activeTab === "all"
+              ? "bg-black text-white"
+              : "bg-white text-black border border-zinc-200 hover:bg-zinc-50"
           }`}
         >
           All Orders
         </button>
         <button
-          onClick={() => setActiveTab('unfulfilled')}
+          onClick={() => setActiveTab("unfulfilled")}
           className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
-            activeTab === 'unfulfilled'
-              ? 'bg-black text-white'
-              : 'bg-white text-black border border-zinc-200 hover:bg-zinc-50'
+            activeTab === "unfulfilled"
+              ? "bg-black text-white"
+              : "bg-white text-black border border-zinc-200 hover:bg-zinc-50"
           }`}
         >
           Ready to Pack (12)
         </button>
         <button
-          onClick={() => setActiveTab('on_hold')}
+          onClick={() => setActiveTab("on_hold")}
           className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
-            activeTab === 'on_hold'
-              ? 'bg-black text-white'
-              : 'bg-white text-black border border-zinc-200 hover:bg-zinc-50'
+            activeTab === "on_hold"
+              ? "bg-black text-white"
+              : "bg-white text-black border border-zinc-200 hover:bg-zinc-50"
           }`}
         >
           Fraud Holds (4)
         </button>
         <button
-          onClick={() => setActiveTab('shipped')}
+          onClick={() => setActiveTab("shipped")}
           className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
-            activeTab === 'shipped'
-              ? 'bg-black text-white'
-              : 'bg-white text-black border border-zinc-200 hover:bg-zinc-50'
+            activeTab === "shipped"
+              ? "bg-black text-white"
+              : "bg-white text-black border border-zinc-200 hover:bg-zinc-50"
           }`}
         >
           Shipped &amp; Delivered
@@ -232,27 +231,36 @@ export default function OrdersPage() {
             title="No Orders Found"
             description="Your store hasn't received any orders matching this view. Connect your Shopify or WooCommerce store to ingest live orders automatically, or create a manual order."
             primaryAction={{
-              label: 'Create Manual Order',
+              label: "Create Manual Order",
               href: `/${orgSlug}/orders/new`,
             }}
             secondaryAction={{
-              label: 'Connect Sales Channel',
+              label: "Connect Sales Channel",
               href: `/${orgSlug}/integrations`,
             }}
           />
         }
         bulkActions={[
           {
-            label: 'Print Packing Slips',
-            action: (rows) => toast.success('Print Job Dispatched', `Generating thermal packing slips for ${rows.length} orders`),
+            label: "Print Packing Slips",
+            action: (rows) =>
+              toast.success(
+                "Print Job Dispatched",
+                `Generating thermal packing slips for ${rows.length} orders`
+              ),
           },
           {
-            label: 'Mark Packed',
-            action: (rows) => toast.success('Orders Updated', `Marked ${rows.length} orders as packed`),
+            label: "Mark Packed",
+            action: (rows) =>
+              toast.success("Orders Updated", `Marked ${rows.length} orders as packed`),
           },
           {
-            label: 'Cancel Orders',
-            action: (rows) => toast.error('Orders Cancelled', `Cancelled ${rows.length} orders and restored inventory`),
+            label: "Cancel Orders",
+            action: (rows) =>
+              toast.error(
+                "Orders Cancelled",
+                `Cancelled ${rows.length} orders and restored inventory`
+              ),
             destructive: true,
           },
         ]}

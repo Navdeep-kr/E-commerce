@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { X, ShoppingCart, Package, Headphones, Kanban, Plus, ArrowRight } from 'lucide-react';
+import React, { useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { X, ShoppingCart, Package, Headphones, Kanban, Plus, ArrowRight } from "lucide-react";
 
 interface QuickCreateDialogProps {
   isOpen: boolean;
@@ -13,43 +13,46 @@ interface QuickCreateDialogProps {
 export function QuickCreateDialog({ isOpen, onClose, orgSlug }: QuickCreateDialogProps) {
   const router = useRouter();
 
-  const items = [
-    {
-      keyDigit: '1',
-      title: 'Manual Phone / B2B Order',
-      description: 'Draft custom order with customer lookup and immediate stock reservation',
-      icon: ShoppingCart,
-      href: `/${orgSlug}/orders/new`,
-    },
-    {
-      keyDigit: '2',
-      title: 'New Product / Variant SKU',
-      description: 'Add title, price, cost of goods, and initial warehouse bin location',
-      icon: Package,
-      href: `/${orgSlug}/catalog`,
-    },
-    {
-      keyDigit: '3',
-      title: 'Inbound Support Ticket',
-      description: 'Log customer email, phone inquiry, or return resolution request',
-      icon: Headphones,
-      href: `/${orgSlug}/support`,
-    },
-    {
-      keyDigit: '4',
-      title: 'Warehouse Task or Recount',
-      description: 'Assign picking priority, stock discrepancy audit, or restock task',
-      icon: Kanban,
-      href: `/${orgSlug}/tasks`,
-    },
-  ];
+  const items = useMemo(
+    () => [
+      {
+        keyDigit: "1",
+        title: "Manual Phone / B2B Order",
+        description: "Draft custom order with customer lookup and immediate stock reservation",
+        icon: ShoppingCart,
+        href: `/${orgSlug}/orders/new`,
+      },
+      {
+        keyDigit: "2",
+        title: "New Product / Variant SKU",
+        description: "Add title, price, cost of goods, and initial warehouse bin location",
+        icon: Package,
+        href: `/${orgSlug}/catalog`,
+      },
+      {
+        keyDigit: "3",
+        title: "Inbound Support Ticket",
+        description: "Log customer email, phone inquiry, or return resolution request",
+        icon: Headphones,
+        href: `/${orgSlug}/support`,
+      },
+      {
+        keyDigit: "4",
+        title: "Warehouse Task or Recount",
+        description: "Assign picking priority, stock discrepancy audit, or restock task",
+        icon: Kanban,
+        href: `/${orgSlug}/tasks`,
+      },
+    ],
+    [orgSlug]
+  );
 
   // Number shortcut listener inside modal
   useEffect(() => {
     if (!isOpen) return;
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         onClose();
         return;
       }
@@ -61,8 +64,8 @@ export function QuickCreateDialog({ isOpen, onClose, orgSlug }: QuickCreateDialo
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose, router, items]);
 
   if (!isOpen) return null;
@@ -89,7 +92,8 @@ export function QuickCreateDialog({ isOpen, onClose, orgSlug }: QuickCreateDialo
             <div>
               <h2 className="text-sm font-bold text-black">Quick Create</h2>
               <p className="text-[11px] text-zinc-500">
-                Choose an action or press a number key <kbd className="font-mono font-bold">1–4</kbd>
+                Choose an action or press a number key{" "}
+                <kbd className="font-mono font-bold">1–4</kbd>
               </p>
             </div>
           </div>
@@ -117,7 +121,9 @@ export function QuickCreateDialog({ isOpen, onClose, orgSlug }: QuickCreateDialo
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-black">{it.title}</div>
-                    <div className="text-[11px] text-zinc-500 mt-0.5 truncate">{it.description}</div>
+                    <div className="text-[11px] text-zinc-500 mt-0.5 truncate">
+                      {it.description}
+                    </div>
                   </div>
                 </div>
 

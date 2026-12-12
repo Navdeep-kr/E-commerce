@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
-import { PrivacyComplianceService, type MutablePrivacyDatasets } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { PrivacyComplianceService, type MutablePrivacyDatasets } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 const privacyService = new PrivacyComplianceService();
 
@@ -12,8 +12,8 @@ const exportSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const auth = await requireApiSession('settings', 'export');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("settings", "export");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
 
   try {
@@ -22,24 +22,24 @@ export async function POST(req: NextRequest) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Invalid export request payload', details: parsed.error.issues },
+        { error: "Invalid export request payload", details: parsed.error.issues },
         { status: 400 }
       );
     }
 
     const cust = db.getCustomerById(orgId, parsed.data.customerId);
     if (!cust) {
-      return NextResponse.json({ error: 'Customer not found in this workspace' }, { status: 404 });
+      return NextResponse.json({ error: "Customer not found in this workspace" }, { status: 404 });
     }
 
     const email = cust.email.toLowerCase();
     const orgOrders = db.getOrders(orgId, 500).filter((o) => {
-      const sAddr = (o.shipping_address || {}) as Record<string, any>;
-      const bAddr = (o.billing_address || {}) as Record<string, any>;
+      const sAddr = (o.shipping_address || {}) as Record<string, unknown>;
+      const bAddr = (o.billing_address || {}) as Record<string, unknown>;
       return (
         o.customer_id === cust.id ||
-        String(sAddr.email || '').toLowerCase() === email ||
-        String(bAddr.email || '').toLowerCase() === email
+        String(sAddr.email || "").toLowerCase() === email ||
+        String(bAddr.email || "").toLowerCase() === email
       );
     });
 
@@ -54,20 +54,20 @@ export async function POST(req: NextRequest) {
           organizationId: orgId,
           name: `${cust.first_name} ${cust.last_name}`.trim() || cust.email,
           email: cust.email,
-          phone: cust.phone || '',
+          phone: cust.phone || "",
           addresses: cust.addresses || [],
           tags: cust.tags || [],
         },
       ],
       orders: orgOrders.map((o) => {
-        const sAddr = (o.shipping_address || {}) as Record<string, any>;
+        const sAddr = (o.shipping_address || {}) as Record<string, unknown>;
         return {
           id: o.id,
           organizationId: orgId,
           customerId: cust.id,
           customerName: `${cust.first_name} ${cust.last_name}`.trim(),
           customerEmail: cust.email,
-          shippingAddress: [sAddr.address1, sAddr.city, sAddr.country].filter(Boolean).join(', '),
+          shippingAddress: [sAddr.address1, sAddr.city, sAddr.country].filter(Boolean).join(", "),
           totalCents: o.total_minor,
           financialStatus: o.payment_status,
         };
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
 
     const exportPackage = privacyService.generateCustomerDataExport(orgId, cust.id, dataset);
     if (!exportPackage) {
-      return NextResponse.json({ error: 'Customer export failed' }, { status: 404 });
+      return NextResponse.json({ error: "Customer export failed" }, { status: 404 });
     }
 
     return NextResponse.json({
@@ -92,9 +92,9 @@ export async function POST(req: NextRequest) {
       exportPackage,
       generatedAt: new Date().toISOString(),
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || 'Failed to export customer data' },
+      { error: err instanceof Error ? err.message : "Failed to export customer data" },
       { status: 500 }
     );
   }

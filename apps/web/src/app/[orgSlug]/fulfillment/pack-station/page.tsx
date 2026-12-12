@@ -1,28 +1,24 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
-import { useParams, useSearchParams } from 'next/navigation';
+import { BarcodeScannerModal } from "@/components/ui/barcode-scanner-modal";
+import { toast } from "@/components/ui/toast";
+import { FulfillmentService, type PackVerificationLine } from "@storefront-ops/core";
 import {
-  Barcode,
-  Package,
-  CheckCircle2,
   AlertOctagon,
   ArrowLeft,
+  Barcode,
+  Camera,
+  CheckCircle2,
+  Clock,
+  Package,
   Printer,
+  RotateCcw,
   Scale,
   Truck,
-  RotateCcw,
-  Sparkles,
-  Volume2,
-  Clock,
-  ExternalLink,
-  Camera,
-  ScanBarcode,
-} from 'lucide-react';
-import { FulfillmentService, type PackVerificationLine } from '@storefront-ops/core';
-import { BarcodeScannerModal } from '@/components/ui/barcode-scanner-modal';
-import { toast } from '@/components/ui/toast';
+} from "lucide-react";
+import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
+import React, { useEffect, useRef, useState } from "react";
 
 interface OrderPackage {
   id: string;
@@ -32,10 +28,10 @@ interface OrderPackage {
 }
 
 const BOX_PRESETS: OrderPackage[] = [
-  { id: 'box-sm', name: 'Box Small', dimensions: '8" x 6" x 4"', tareWeightOz: 3 },
-  { id: 'box-md', name: 'Box Medium', dimensions: '12" x 9" x 6"', tareWeightOz: 6 },
-  { id: 'box-lg', name: 'Box Large', dimensions: '16" x 12" x 8"', tareWeightOz: 10 },
-  { id: 'poly-10', name: 'Polybag Mailer', dimensions: '10" x 13"', tareWeightOz: 1 },
+  { id: "box-sm", name: "Box Small", dimensions: '8" x 6" x 4"', tareWeightOz: 3 },
+  { id: "box-md", name: "Box Medium", dimensions: '12" x 9" x 6"', tareWeightOz: 6 },
+  { id: "box-lg", name: "Box Large", dimensions: '16" x 12" x 8"', tareWeightOz: 10 },
+  { id: "poly-10", name: "Polybag Mailer", dimensions: '10" x 13"', tareWeightOz: 1 },
 ];
 
 interface CarrierRate {
@@ -50,41 +46,41 @@ interface CarrierRate {
 export default function PackStationPage() {
   const params = useParams();
   const searchParams = useSearchParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
-  const orderParam = searchParams.get('order');
+  const orderParam = searchParams.get("order");
 
   // Station State
-  const [activeOrderNumber, setActiveOrderNumber] = useState<string>(orderParam || 'ORD-10892');
+  const [activeOrderNumber, setActiveOrderNumber] = useState<string>(orderParam || "ORD-10892");
   const [recipient, setRecipient] = useState({
-    name: 'Alex Mercer',
-    street: '142 Grand Street, Apt 4B',
-    city: 'Brooklyn',
-    state: 'NY',
-    zip: '11249',
-    country: 'US',
+    name: "Alex Mercer",
+    street: "142 Grand Street, Apt 4B",
+    city: "Brooklyn",
+    state: "NY",
+    zip: "11249",
+    country: "US",
   });
 
   const [lines, setLines] = useState<PackVerificationLine[]>([
     {
-      sku: 'HOODIE-BLK-M',
-      barcode: '890123456789',
-      variantTitle: 'Heavyweight Fleece Hoodie (Black / M)',
+      sku: "HOODIE-BLK-M",
+      barcode: "890123456789",
+      variantTitle: "Heavyweight Fleece Hoodie (Black / M)",
       quantityOrdered: 1,
       quantityScanned: 0,
     },
     {
-      sku: 'TEE-WHT-L',
-      barcode: '890123456790',
-      variantTitle: 'Classic Cotton Tee (White / L)',
+      sku: "TEE-WHT-L",
+      barcode: "890123456790",
+      variantTitle: "Classic Cotton Tee (White / L)",
       quantityOrdered: 2,
       quantityScanned: 0,
     },
   ]);
 
-  const [scanInput, setScanInput] = useState('');
+  const [scanInput, setScanInput] = useState("");
   const [alertError, setAlertError] = useState<string | null>(null);
-  const [selectedBox, setSelectedBox] = useState<string>('box-md');
+  const [selectedBox, setSelectedBox] = useState<string>("box-md");
   const [packageWeightLbs, setPackageWeightLbs] = useState<number>(2.4);
   const [scannerModalOpen, setScannerModalOpen] = useState(false);
   const [justScannedSku, setJustScannedSku] = useState<string | null>(null);
@@ -92,31 +88,31 @@ export default function PackStationPage() {
   // Carrier Rates
   const [rates, setRates] = useState<CarrierRate[]>([
     {
-      rateId: 'rate_usps_priority',
-      carrier: 'USPS',
-      serviceName: 'Priority Mail 2-Day',
+      rateId: "rate_usps_priority",
+      carrier: "USPS",
+      serviceName: "Priority Mail 2-Day",
       amountMinor: 750,
-      currency: 'USD',
+      currency: "USD",
       estimatedDeliveryDays: 2,
     },
     {
-      rateId: 'rate_ups_ground',
-      carrier: 'UPS',
-      serviceName: 'UPS Ground',
+      rateId: "rate_ups_ground",
+      carrier: "UPS",
+      serviceName: "UPS Ground",
       amountMinor: 890,
-      currency: 'USD',
+      currency: "USD",
       estimatedDeliveryDays: 3,
     },
     {
-      rateId: 'rate_fedex_2day',
-      carrier: 'FedEx',
-      serviceName: 'FedEx 2Day Air',
+      rateId: "rate_fedex_2day",
+      carrier: "FedEx",
+      serviceName: "FedEx 2Day Air",
       amountMinor: 1420,
-      currency: 'USD',
+      currency: "USD",
       estimatedDeliveryDays: 2,
     },
   ]);
-  const [selectedRateId, setSelectedRateId] = useState<string>('rate_usps_priority');
+  const [selectedRateId, setSelectedRateId] = useState<string>("rate_usps_priority");
 
   // Shipment Completion State
   const [isProcessing, setIsProcessing] = useState(false);
@@ -131,19 +127,21 @@ export default function PackStationPage() {
   // Packing stopwatch & address validation
   const [startTime, setStartTime] = useState<number>(Date.now());
   const [addressWarnings, setAddressWarnings] = useState<string[]>([]);
-  const [quickOrders, setQuickOrders] = useState<string[]>(['ORD-10892', 'ORD-10893', 'ORD-10894']);
+  const [quickOrders, setQuickOrders] = useState<string[]>(["ORD-10892", "ORD-10893", "ORD-10894"]);
   const scanInputRef = useRef<HTMLInputElement>(null);
+  const packageWeightRef = useRef<number>(packageWeightLbs);
+  packageWeightRef.current = packageWeightLbs;
 
   // Load unfulfilled queue numbers once
   useEffect(() => {
-    fetch('/api/orders?pageSize=10')
+    fetch("/api/orders?pageSize=10")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (Array.isArray(d?.items) && d.items.length > 0) {
-          const openList = d.items
-            .filter((o: any) => !['shipped', 'delivered', 'cancelled'].includes(o.status))
+          const openList = (d.items as Array<{ status: string; orderNumber: string }>)
+            .filter((o) => !["shipped", "delivered", "cancelled"].includes(o.status))
             .slice(0, 4)
-            .map((o: any) => o.orderNumber);
+            .map((o) => o.orderNumber);
           if (openList.length > 0) {
             setQuickOrders(openList);
             if (!orderParam) setActiveOrderNumber(openList[0]);
@@ -165,21 +163,32 @@ export default function PackStationPage() {
         const ord = data.order;
         const addr = ord.shippingAddress || {};
         const nextRecipient = {
-          name: ord.customer?.name || `${addr.firstName || ''} ${addr.lastName || ''}`.trim() || 'Customer',
-          street: addr.address1 || '742 Evergreen Terrace',
-          city: addr.city || 'Springfield',
-          state: addr.province || 'OR',
-          zip: addr.postalCode || '97477',
-          country: addr.country || 'US',
+          name:
+            ord.customer?.name ||
+            `${addr.firstName || ""} ${addr.lastName || ""}`.trim() ||
+            "Customer",
+          street: addr.address1 || "742 Evergreen Terrace",
+          city: addr.city || "Springfield",
+          state: addr.province || "OR",
+          zip: addr.postalCode || "97477",
+          country: addr.country || "US",
         };
         setRecipient(nextRecipient);
 
         if (Array.isArray(ord.lines) && ord.lines.length > 0) {
           setLines(
-            ord.lines.map((l: any) => ({
+            (
+              ord.lines as Array<{
+                sku: string;
+                barcode?: string;
+                title: string;
+                variantTitle?: string;
+                quantity?: number;
+              }>
+            ).map((l) => ({
               sku: l.sku,
               barcode: l.barcode || `890${l.sku.slice(0, 6)}`,
-              variantTitle: `${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ''}`,
+              variantTitle: `${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ""}`,
               quantityOrdered: l.quantity || 1,
               quantityScanned: 0,
             }))
@@ -187,17 +196,17 @@ export default function PackStationPage() {
         }
 
         // Fetch live rates + validate address
-        fetch('/api/fulfillment/rates', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        fetch("/api/fulfillment/rates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             from: {
-              name: 'East Coast DC',
-              street1: '100 Warehouse Way',
-              city: 'Philadelphia',
-              state: 'PA',
-              zip: '19104',
-              country: 'US',
+              name: "East Coast DC",
+              street1: "100 Warehouse Way",
+              city: "Philadelphia",
+              state: "PA",
+              zip: "19104",
+              country: "US",
             },
             to: {
               name: nextRecipient.name,
@@ -211,7 +220,7 @@ export default function PackStationPage() {
               lengthInches: 12,
               widthInches: 9,
               heightInches: 6,
-              weightOunces: Math.round((packageWeightLbs || 2) * 16),
+              weightOunces: Math.round((packageWeightRef.current || 2) * 16),
             },
           }),
         })
@@ -231,16 +240,18 @@ export default function PackStationPage() {
   }, [activeOrderNumber]);
 
   // Audio synthesizer cues (Zero-network Web Audio API)
-  const playSound = (type: 'success' | 'complete' | 'error') => {
+  const playSound = (type: "success" | "complete" | "error") => {
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
 
-      if (type === 'success') {
+      if (type === "success") {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'sine';
+        osc.type = "sine";
         osc.frequency.setValueAtTime(880, ctx.currentTime); // A5
         osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.1);
         gain.gain.setValueAtTime(0.2, ctx.currentTime);
@@ -249,11 +260,11 @@ export default function PackStationPage() {
         gain.connect(ctx.destination);
         osc.start();
         osc.stop(ctx.currentTime + 0.15);
-      } else if (type === 'complete') {
+      } else if (type === "complete") {
         [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          osc.type = 'triangle';
+          osc.type = "triangle";
           osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.08);
           gain.gain.setValueAtTime(0.2, ctx.currentTime + i * 0.08);
           gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.08 + 0.3);
@@ -265,7 +276,7 @@ export default function PackStationPage() {
       } else {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'sawtooth';
+        osc.type = "sawtooth";
         osc.frequency.setValueAtTime(140, ctx.currentTime);
         osc.frequency.setValueAtTime(110, ctx.currentTime + 0.1);
         gain.gain.setValueAtTime(0.3, ctx.currentTime);
@@ -286,13 +297,13 @@ export default function PackStationPage() {
     if (!rawCode.trim()) return;
 
     const code = rawCode.trim();
-    setScanInput('');
+    setScanInput("");
     setAlertError(null);
 
     // If scanning order barcode to switch orders
-    if (code.toUpperCase().startsWith('ORD-')) {
+    if (code.toUpperCase().startsWith("ORD-")) {
       setActiveOrderNumber(code.toUpperCase());
-      toast.info('Switched Order Queue', `Active pack terminal moved to ${code.toUpperCase()}`);
+      toast.info("Switched Order Queue", `Active pack terminal moved to ${code.toUpperCase()}`);
       return;
     }
 
@@ -300,9 +311,9 @@ export default function PackStationPage() {
     const result = FulfillmentService.verifyScannedItem(lines, code);
 
     if (result.mismatch) {
-      playSound('error');
+      playSound("error");
       setAlertError(result.message);
-      toast.error('Scan Mismatch', result.message);
+      toast.error("Scan Mismatch", result.message);
     } else {
       setLines(result.lines);
       const matched = lines.find((l) => l.sku === code || l.barcode === code);
@@ -312,11 +323,14 @@ export default function PackStationPage() {
       }
 
       if (result.isComplete) {
-        playSound('complete');
-        toast.success('All Items Verified!', 'Order is packed and ready for shipping label generation.');
+        playSound("complete");
+        toast.success(
+          "All Items Verified!",
+          "Order is packed and ready for shipping label generation."
+        );
       } else {
-        playSound('success');
-        toast.success('Item Verified', `Scanned ${matched?.variantTitle || code}`);
+        playSound("success");
+        toast.success("Item Verified", `Scanned ${matched?.variantTitle || code}`);
       }
     }
   };
@@ -330,9 +344,9 @@ export default function PackStationPage() {
     setAlertError(null);
 
     try {
-      const res = await fetch('/api/fulfillment/ship', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/fulfillment/ship", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderId: activeOrderNumber,
           rateId: selectedRateId,
@@ -350,17 +364,20 @@ export default function PackStationPage() {
           packedAt: new Date().toLocaleTimeString(),
           elapsedSeconds: elapsed,
         });
-        playSound('complete');
-        toast.success('Shipping Label Dispatched', `Tracking #${data.shipment.trackingNumber} via ${data.shipment.carrier}`);
+        playSound("complete");
+        toast.success(
+          "Shipping Label Dispatched",
+          `Tracking #${data.shipment.trackingNumber} via ${data.shipment.carrier}`
+        );
       } else {
-        setAlertError(data.error || 'Failed to purchase shipping label.');
-        playSound('error');
-        toast.error('Dispatch Failed', data.error || 'Could not purchase carrier label.');
+        setAlertError(data.error || "Failed to purchase shipping label.");
+        playSound("error");
+        toast.error("Dispatch Failed", data.error || "Could not purchase carrier label.");
       }
     } catch {
-      setAlertError('Network error connecting to shipping service.');
-      playSound('error');
-      toast.error('Network Error', 'Could not reach carrier fulfillment service.');
+      setAlertError("Network error connecting to shipping service.");
+      playSound("error");
+      toast.error("Network Error", "Could not reach carrier fulfillment service.");
     } finally {
       setIsProcessing(false);
     }
@@ -368,20 +385,20 @@ export default function PackStationPage() {
 
   const handleResetForNextOrder = () => {
     setCompletedShipment(null);
-    setActiveOrderNumber('ORD-10893');
+    setActiveOrderNumber("ORD-10893");
     setRecipient({
-      name: 'Brianna Hayes',
-      street: '882 Sunset Blvd',
-      city: 'Portland',
-      state: 'OR',
-      zip: '97201',
-      country: 'US',
+      name: "Brianna Hayes",
+      street: "882 Sunset Blvd",
+      city: "Portland",
+      state: "OR",
+      zip: "97201",
+      country: "US",
     });
     setLines([
       {
-        sku: 'CAP-NAVY-OS',
-        barcode: '890123456795',
-        variantTitle: 'Signature Logo Cap (Navy / OS)',
+        sku: "CAP-NAVY-OS",
+        barcode: "890123456795",
+        variantTitle: "Signature Logo Cap (Navy / OS)",
         quantityOrdered: 1,
         quantityScanned: 0,
       },
@@ -404,9 +421,13 @@ export default function PackStationPage() {
           </Link>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold uppercase tracking-wider text-black">Station #02</span>
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-black">
+                Station #02
+              </span>
               <span className="h-2 w-2 rounded-full bg-emerald-600" />
-              <span className="text-xs text-zinc-600 font-medium">East Coast DC &bull; Live Barcode Scanner Active</span>
+              <span className="text-xs text-zinc-600 font-medium">
+                East Coast DC &bull; Live Barcode Scanner Active
+              </span>
             </div>
             <h1 className="text-xl font-bold tracking-tight text-black flex items-center gap-2">
               Pack Station Touch Terminal
@@ -432,11 +453,11 @@ export default function PackStationPage() {
                 }}
                 className={`px-2.5 py-1 text-xs font-mono font-bold rounded border transition-colors ${
                   activeOrderNumber === ord
-                    ? 'bg-black text-white border-black shadow-sm'
-                    : 'bg-white text-black border-zinc-300 hover:bg-zinc-100'
+                    ? "bg-black text-white border-black shadow-sm"
+                    : "bg-white text-black border-zinc-300 hover:bg-zinc-100"
                 }`}
               >
-                <span className={activeOrderNumber === ord ? 'text-white font-bold' : 'text-black'}>
+                <span className={activeOrderNumber === ord ? "text-white font-bold" : "text-black"}>
                   {ord}
                 </span>
               </button>
@@ -448,7 +469,7 @@ export default function PackStationPage() {
       {addressWarnings.length > 0 && (
         <div className="rounded-xl border border-orange-300 bg-white px-4 py-3 text-xs text-orange-700 font-semibold flex items-center gap-2">
           <AlertOctagon className="h-4 w-4 text-orange-600 shrink-0" />
-          <span>Address Check: {addressWarnings.join(' ')}</span>
+          <span>Address Check: {addressWarnings.join(" ")}</span>
         </div>
       )}
 
@@ -477,10 +498,16 @@ export default function PackStationPage() {
           </div>
 
           <div>
-            <h2 className="text-2xl font-black tracking-tight text-black">ORDER {activeOrderNumber} PACKED & LABELED!</h2>
+            <h2 className="text-2xl font-black tracking-tight text-black">
+              ORDER {activeOrderNumber} PACKED & LABELED!
+            </h2>
             <p className="mt-1 text-sm text-zinc-600 font-medium">
-              Shipped via <span className="font-bold text-black">{completedShipment.carrier}</span> &bull; Processed in{' '}
-              <span className="font-bold text-emerald-600">{completedShipment.elapsedSeconds} seconds</span> (Target met &lt; 30s)
+              Shipped via <span className="font-bold text-black">{completedShipment.carrier}</span>{" "}
+              &bull; Processed in{" "}
+              <span className="font-bold text-emerald-600">
+                {completedShipment.elapsedSeconds} seconds
+              </span>{" "}
+              (Target met &lt; 30s)
             </p>
           </div>
 
@@ -488,8 +515,12 @@ export default function PackStationPage() {
           <div className="w-full max-w-sm rounded-xl border-2 border-black bg-white p-5 text-left text-black shadow-lg font-mono">
             <div className="flex justify-between items-start border-b-2 border-black pb-2">
               <div>
-                <p className="font-black text-xl leading-none text-black">{completedShipment.carrier}</p>
-                <p className="text-[10px] uppercase font-bold tracking-wider mt-0.5 text-zinc-600">PRIORITY MAIL 2-DAY</p>
+                <p className="font-black text-xl leading-none text-black">
+                  {completedShipment.carrier}
+                </p>
+                <p className="text-[10px] uppercase font-bold tracking-wider mt-0.5 text-zinc-600">
+                  PRIORITY MAIL 2-DAY
+                </p>
               </div>
               <div className="border border-black px-1.5 py-0.5 text-right font-black text-[10px]">
                 ZONE 4
@@ -510,7 +541,9 @@ export default function PackStationPage() {
               <div className="h-14 w-full flex items-center justify-center bg-zinc-50 border border-zinc-400 rounded font-mono text-xs tracking-[4px] font-black text-black">
                 ||| | |||| || ||| |||| | ||| ||||
               </div>
-              <p className="mt-1 text-[11px] font-bold tracking-wider text-black">{completedShipment.trackingNumber}</p>
+              <p className="mt-1 text-[11px] font-bold tracking-wider text-black">
+                {completedShipment.trackingNumber}
+              </p>
             </div>
           </div>
 
@@ -570,7 +603,9 @@ export default function PackStationPage() {
 
               {/* Quick Click-to-Scan Simulator Chips */}
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-zinc-600 font-semibold text-[11px]">Simulate physical scanner:</span>
+                <span className="text-zinc-600 font-semibold text-[11px]">
+                  Simulate physical scanner:
+                </span>
                 {lines.map((l) => (
                   <button
                     key={l.sku}
@@ -579,14 +614,14 @@ export default function PackStationPage() {
                       setScanInput(l.sku);
                       const result = FulfillmentService.verifyScannedItem(lines, l.sku);
                       if (result.mismatch) {
-                        playSound('error');
+                        playSound("error");
                         setAlertError(result.message);
                       } else {
                         setLines(result.lines);
-                        if (result.isComplete) playSound('complete');
-                        else playSound('success');
+                        if (result.isComplete) playSound("complete");
+                        else playSound("success");
                       }
-                      setScanInput('');
+                      setScanInput("");
                     }}
                     className="font-mono bg-white hover:bg-zinc-100 text-black border border-zinc-300 px-2.5 py-1 rounded-md font-bold shadow-xs"
                   >
@@ -597,8 +632,8 @@ export default function PackStationPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    const result = FulfillmentService.verifyScannedItem(lines, 'WRONG-BARCODE-999');
-                    playSound('error');
+                    const result = FulfillmentService.verifyScannedItem(lines, "WRONG-BARCODE-999");
+                    playSound("error");
                     setAlertError(result.message);
                   }}
                   className="font-mono bg-white hover:bg-red-50 text-red-600 border border-red-300 px-2.5 py-1 rounded-md font-bold shadow-xs"
@@ -633,9 +668,11 @@ export default function PackStationPage() {
               <div className="h-2.5 w-full rounded-full bg-zinc-100 border border-zinc-200 overflow-hidden">
                 <div
                   className={`h-full transition-all duration-300 ${
-                    isAllVerified ? 'bg-emerald-600' : 'bg-black'
+                    isAllVerified ? "bg-emerald-600" : "bg-black"
                   }`}
-                  style={{ width: `${Math.min(100, (totalItemsScanned / totalItemsRequired) * 100)}%` }}
+                  style={{
+                    width: `${Math.min(100, (totalItemsScanned / totalItemsRequired) * 100)}%`,
+                  }}
                 />
               </div>
 
@@ -649,21 +686,25 @@ export default function PackStationPage() {
                       key={item.sku}
                       className={`py-3.5 px-3 rounded-xl transition-all duration-300 flex items-center justify-between ${
                         isJustScanned
-                          ? 'bg-emerald-50 ring-2 ring-emerald-500 shadow-sm'
+                          ? "bg-emerald-50 ring-2 ring-emerald-500 shadow-sm"
                           : isLineDone
-                          ? 'bg-zinc-50/50 opacity-80'
-                          : 'bg-white'
+                            ? "bg-zinc-50/50 opacity-80"
+                            : "bg-white"
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <div
                           className={`flex h-8 w-8 items-center justify-center rounded-full border ${
                             isLineDone
-                              ? 'border-emerald-500 bg-white text-emerald-600'
-                              : 'border-zinc-300 bg-white text-zinc-600'
+                              ? "border-emerald-500 bg-white text-emerald-600"
+                              : "border-zinc-300 bg-white text-zinc-600"
                           }`}
                         >
-                          {isLineDone ? <CheckCircle2 className="h-5 w-5" /> : <Package className="h-4 w-4" />}
+                          {isLineDone ? (
+                            <CheckCircle2 className="h-5 w-5" />
+                          ) : (
+                            <Package className="h-4 w-4" />
+                          )}
                         </div>
                         <div>
                           <p className="text-sm font-bold text-black">{item.variantTitle}</p>
@@ -677,13 +718,16 @@ export default function PackStationPage() {
 
                       <div className="text-right">
                         <div className="font-mono text-lg font-bold">
-                          <span className={isLineDone ? 'text-emerald-600' : 'text-black'}>
+                          <span className={isLineDone ? "text-emerald-600" : "text-black"}>
                             {item.quantityScanned}
                           </span>
-                          <span className="text-zinc-500 font-normal"> / {item.quantityOrdered}</span>
+                          <span className="text-zinc-500 font-normal">
+                            {" "}
+                            / {item.quantityOrdered}
+                          </span>
                         </div>
                         <span className="text-[10px] uppercase font-bold text-zinc-500">
-                          {isLineDone ? 'Complete' : 'Pending Scan'}
+                          {isLineDone ? "Complete" : "Pending Scan"}
                         </span>
                       </div>
                     </div>
@@ -710,8 +754,8 @@ export default function PackStationPage() {
                     onClick={() => setSelectedBox(box.id)}
                     className={`p-3 rounded-lg border text-left transition-all ${
                       selectedBox === box.id
-                        ? 'border-2 border-black bg-white text-black shadow-sm'
-                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 hover:text-black'
+                        ? "border-2 border-black bg-white text-black shadow-sm"
+                        : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 hover:text-black"
                     }`}
                   >
                     <p className="text-xs font-bold text-black">{box.name}</p>
@@ -758,8 +802,8 @@ export default function PackStationPage() {
                     onClick={() => setSelectedRateId(rate.rateId)}
                     className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-all ${
                       selectedRateId === rate.rateId
-                        ? 'border-2 border-emerald-600 bg-white text-black shadow-sm'
-                        : 'border-zinc-200 bg-white text-black hover:border-zinc-300'
+                        ? "border-2 border-emerald-600 bg-white text-black shadow-sm"
+                        : "border-zinc-200 bg-white text-black hover:border-zinc-300"
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
@@ -771,8 +815,12 @@ export default function PackStationPage() {
                         className="text-black focus:ring-0"
                       />
                       <div>
-                        <p className="text-xs font-bold text-black">{rate.carrier} &bull; {rate.serviceName}</p>
-                        <p className="text-[11px] text-zinc-600 font-medium">{rate.estimatedDeliveryDays} business days</p>
+                        <p className="text-xs font-bold text-black">
+                          {rate.carrier} &bull; {rate.serviceName}
+                        </p>
+                        <p className="text-[11px] text-zinc-600 font-medium">
+                          {rate.estimatedDeliveryDays} business days
+                        </p>
                       </div>
                     </div>
                     <div className="text-right">
@@ -793,8 +841,8 @@ export default function PackStationPage() {
                 onClick={handlePrintAndShip}
                 className={`w-full py-4 rounded-xl font-bold text-base shadow-lg flex items-center justify-center gap-2 transition-all ${
                   isAllVerified && !isProcessing
-                    ? 'bg-black hover:bg-zinc-800 text-white cursor-pointer active:scale-[0.99]'
-                    : 'bg-zinc-100 text-zinc-400 border border-zinc-300 cursor-not-allowed opacity-70'
+                    ? "bg-black hover:bg-zinc-800 text-white cursor-pointer active:scale-[0.99]"
+                    : "bg-zinc-100 text-zinc-400 border border-zinc-300 cursor-not-allowed opacity-70"
                 }`}
               >
                 {isProcessing ? (

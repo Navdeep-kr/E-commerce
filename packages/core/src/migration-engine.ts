@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from "fs";
+import path from "path";
 
 /**
  * Expand-Contract Database Migration Engine
@@ -8,7 +8,7 @@ import path from 'path';
  * Prevents table lockups and breaking DDL during deployments.
  */
 
-export type MigrationPhase = 'expand' | 'transition' | 'contract';
+export type MigrationPhase = "expand" | "transition" | "contract";
 
 export interface MigrationViolation {
   file?: string;
@@ -43,31 +43,35 @@ export class MigrationEngine {
     allowedInContract?: boolean;
   }> = [
     {
-      rule: 'NO_RAW_DROP_COLUMN',
+      rule: "NO_RAW_DROP_COLUMN",
       regex: /ALTER\s+TABLE\s+\w+\s+DROP\s+COLUMN\s+(\w+)/i,
-      reason: 'Dropping a column immediately breaks running application instances reading that column. Must be deferred to Phase 3 (Contract).',
-      allowedInContract: true
+      reason:
+        "Dropping a column immediately breaks running application instances reading that column. Must be deferred to Phase 3 (Contract).",
+      allowedInContract: true,
     },
     {
-      rule: 'NO_RAW_RENAME_COLUMN',
+      rule: "NO_RAW_RENAME_COLUMN",
       regex: /ALTER\s+TABLE\s+\w+\s+RENAME\s+COLUMN\s+(\w+)\s+TO\s+(\w+)/i,
-      reason: 'Renaming a column immediately breaks running application instances. Use Add Column + Dual-Write Trigger instead.'
+      reason:
+        "Renaming a column immediately breaks running application instances. Use Add Column + Dual-Write Trigger instead.",
     },
     {
-      rule: 'NO_RAW_RENAME_TABLE',
+      rule: "NO_RAW_RENAME_TABLE",
       regex: /ALTER\s+TABLE\s+\w+\s+RENAME\s+TO\s+(\w+)/i,
-      reason: 'Renaming a table causes immediate query failures for active application nodes.'
+      reason: "Renaming a table causes immediate query failures for active application nodes.",
     },
     {
-      rule: 'NO_UNSAFE_NOT_NULL',
+      rule: "NO_UNSAFE_NOT_NULL",
       regex: /ALTER\s+TABLE\s+\w+\s+ALTER\s+COLUMN\s+\w+\s+SET\s+NOT\s+NULL/i,
-      reason: 'Adding NOT NULL without a default or backfill will fail if NULL rows exist or if older app versions write NULL.'
+      reason:
+        "Adding NOT NULL without a default or backfill will fail if NULL rows exist or if older app versions write NULL.",
     },
     {
-      rule: 'REQUIRE_CONCURRENT_INDEX',
+      rule: "REQUIRE_CONCURRENT_INDEX",
       regex: /CREATE\s+INDEX\s+(?!CONCURRENTLY\b)(?!.*IF\s+NOT\s+EXISTS\b)/i,
-      reason: 'CREATE INDEX without CONCURRENTLY takes an exclusive table lock blocking concurrent writes in production.'
-    }
+      reason:
+        "CREATE INDEX without CONCURRENTLY takes an exclusive table lock blocking concurrent writes in production.",
+    },
   ];
 
   constructor() {}
@@ -75,14 +79,18 @@ export class MigrationEngine {
   /**
    * Audits raw SQL migration string against expand-contract safety rules.
    */
-  public auditMigrationSql(sql: string, fileName?: string): { safe: boolean; violations: MigrationViolation[] } {
-    const isContractPhase = sql.toLowerCase().includes('-- phase: contract') || sql.toLowerCase().includes('[contract]');
-    const lines = sql.split('\n');
+  public auditMigrationSql(
+    sql: string,
+    fileName?: string
+  ): { safe: boolean; violations: MigrationViolation[] } {
+    const isContractPhase =
+      sql.toLowerCase().includes("-- phase: contract") || sql.toLowerCase().includes("[contract]");
+    const lines = sql.split("\n");
     const violations: MigrationViolation[] = [];
 
     for (let i = 0; i < lines.length; i++) {
       const lineText = lines[i]!.trim();
-      if (!lineText || lineText.startsWith('--') || lineText.startsWith('/*')) {
+      if (!lineText || lineText.startsWith("--") || lineText.startsWith("/*")) {
         continue;
       }
 
@@ -98,7 +106,7 @@ export class MigrationEngine {
             line: i + 1,
             rule: pattern.rule,
             statement: lineText,
-            reason: pattern.reason
+            reason: pattern.reason,
           });
         }
       }
@@ -106,7 +114,7 @@ export class MigrationEngine {
 
     return {
       safe: violations.length === 0,
-      violations
+      violations,
     };
   }
 
@@ -121,12 +129,12 @@ export class MigrationEngine {
       return { safe: true, checkedFiles: 0, violations: [] };
     }
 
-    const files = fs.readdirSync(migrationsDirPath).filter(f => f.endsWith('.sql'));
+    const files = fs.readdirSync(migrationsDirPath).filter((f) => f.endsWith(".sql"));
 
     for (const file of files) {
       checkedFiles++;
       const fullPath = path.join(migrationsDirPath, file);
-      const sql = fs.readFileSync(fullPath, 'utf-8');
+      const sql = fs.readFileSync(fullPath, "utf-8");
       const result = this.auditMigrationSql(sql, file);
       if (!result.safe) {
         violations.push(...result.violations);
@@ -136,7 +144,7 @@ export class MigrationEngine {
     return {
       safe: violations.length === 0,
       checkedFiles,
-      violations
+      violations,
     };
   }
 
@@ -167,7 +175,7 @@ export class MigrationEngine {
       batchesCompleted: batches,
       remainingRows: totalRows - processed,
       isComplete: processed === totalRows,
-      durationMs: Date.now() - startTime
+      durationMs: Date.now() - startTime,
     };
   }
 
@@ -188,18 +196,18 @@ export class MigrationEngine {
       if (!columnSet.has(col)) {
         return {
           compatible: false,
-          reason: `V_old required column "${col}" is missing from schema during phase ${phase}`
+          reason: `V_old required column "${col}" is missing from schema during phase ${phase}`,
         };
       }
     }
 
     // In Phase 1 (Expand) and Phase 2 (Transition), new version must also have all its required columns
-    if (phase === 'expand' || phase === 'transition') {
+    if (phase === "expand" || phase === "transition") {
       for (const col of vNewRequiredColumns) {
         if (!columnSet.has(col)) {
           return {
             compatible: false,
-            reason: `V_new required column "${col}" is missing from schema during phase ${phase}`
+            reason: `V_new required column "${col}" is missing from schema during phase ${phase}`,
           };
         }
       }
@@ -207,7 +215,7 @@ export class MigrationEngine {
 
     return {
       compatible: true,
-      reason: `Zero-downtime dual-version compatibility confirmed for phase: ${phase}`
+      reason: `Zero-downtime dual-version compatibility confirmed for phase: ${phase}`,
     };
   }
 }

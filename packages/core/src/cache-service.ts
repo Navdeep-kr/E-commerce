@@ -16,8 +16,8 @@ export interface CacheTelemetry {
 }
 
 export class CacheService {
-  private readonly store: Map<string, CacheEntry<any>>;
-  private readonly inflightLoaders: Map<string, Promise<any>>;
+  private readonly store: Map<string, CacheEntry<unknown>>;
+  private readonly inflightLoaders: Map<string, Promise<unknown>>;
   private hits: number;
   private misses: number;
 
@@ -96,7 +96,7 @@ export class CacheService {
       this.inflightLoaders.set(key, loaderPromise);
     }
 
-    return loaderPromise;
+    return loaderPromise as Promise<T>;
   }
 
   /**

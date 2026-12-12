@@ -3,7 +3,7 @@
  * Playbook Step 15 (Spec Part 4): Outbound webhook delivery and cryptographic signature generation
  */
 
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHmac, timingSafeEqual } from "crypto";
 
 export interface OutboundWebhookSubscription {
   id: string;
@@ -29,7 +29,7 @@ export class OutboundWebhookService {
     signature: string;
   } {
     const signedPayload = `${timestampSeconds}.${payloadString}`;
-    const signature = createHmac('sha256', secret).update(signedPayload, 'utf8').digest('hex');
+    const signature = createHmac("sha256", secret).update(signedPayload, "utf8").digest("hex");
     const headerValue = `t=${timestampSeconds},v1=${signature}`;
 
     return {
@@ -51,14 +51,14 @@ export class OutboundWebhookService {
   ): boolean {
     if (!signatureHeader) return false;
 
-    const parts = signatureHeader.split(',');
+    const parts = signatureHeader.split(",");
     let timestamp = 0;
-    let v1Signature = '';
+    let v1Signature = "";
 
     for (const part of parts) {
-      const [key, value] = part.trim().split('=');
-      if (key === 't') timestamp = parseInt(value, 10);
-      if (key === 'v1') v1Signature = value;
+      const [key, value] = part.trim().split("=");
+      if (key === "t") timestamp = parseInt(value, 10);
+      if (key === "v1") v1Signature = value;
     }
 
     if (!timestamp || !v1Signature || isNaN(timestamp)) return false;
@@ -71,8 +71,8 @@ export class OutboundWebhookService {
     const expected = this.signPayload(payloadString, secret, timestamp);
 
     try {
-      const expectedBuf = Buffer.from(expected.signature, 'utf8');
-      const actualBuf = Buffer.from(v1Signature, 'utf8');
+      const expectedBuf = Buffer.from(expected.signature, "utf8");
+      const actualBuf = Buffer.from(v1Signature, "utf8");
 
       if (expectedBuf.length !== actualBuf.length) return false;
       return timingSafeEqual(expectedBuf, actualBuf);

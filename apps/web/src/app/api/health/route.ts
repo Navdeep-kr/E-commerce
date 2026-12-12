@@ -1,5 +1,5 @@
-import { NextResponse } from 'next/server';
-import { db } from '@storefront-ops/db';
+import { NextResponse } from "next/server";
+import { db } from "@storefront-ops/db";
 
 export async function GET() {
   try {
@@ -7,20 +7,20 @@ export async function GET() {
     const uptimeSec = Math.floor(process.uptime());
 
     // Database connectivity probe
-    const defaultOrg = db.getOrganizationBySlug('acme-commerce');
+    const defaultOrg = db.getOrganizationBySlug("acme-commerce");
     const pgConfigured = db.isPostgresConfigured();
     const pgCheck = pgConfigured ? await db.testPostgresConnection() : null;
 
     return NextResponse.json(
       {
-        status: 'healthy',
+        status: "healthy",
         timestamp: new Date().toISOString(),
-        version: '0.1.0',
+        version: "0.1.0",
         uptimeSeconds: uptimeSec,
         database: {
-          status: defaultOrg ? 'connected' : 'degraded',
+          status: defaultOrg ? "connected" : "degraded",
           primaryOrg: defaultOrg?.name,
-          engine: pgConfigured ? 'supabase_postgresql' : 'file_persistent_store',
+          engine: pgConfigured ? "supabase_postgresql" : "file_persistent_store",
           postgres: pgConfigured
             ? {
                 connected: pgCheck?.connected ?? false,
@@ -29,7 +29,7 @@ export async function GET() {
               }
             : {
                 configured: false,
-                mode: 'offline_local_store',
+                mode: "offline_local_store",
               },
         },
         memory: {
@@ -41,15 +41,15 @@ export async function GET() {
       {
         status: 200,
         headers: {
-          'Cache-Control': 'no-store, max-age=0',
+          "Cache-Control": "no-store, max-age=0",
         },
       }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
-        status: 'unhealthy',
-        error: error.message || 'Health check failed',
+        status: "unhealthy",
+        error: error instanceof Error ? error.message : "Health check failed",
         timestamp: new Date().toISOString(),
       },
       { status: 503 }

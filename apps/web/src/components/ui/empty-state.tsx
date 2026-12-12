@@ -1,8 +1,7 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { LucideIcon, ArrowRight, Plus } from 'lucide-react';
+import { LucideIcon, Plus } from "lucide-react";
+import Link from "next/link";
 
 interface EmptyStateProps {
   icon: LucideIcon;
@@ -36,9 +35,7 @@ export function EmptyState({
 
       <div className="space-y-1">
         <h3 className="text-base font-bold text-black tracking-tight">{title}</h3>
-        <p className="text-xs text-zinc-600 leading-relaxed max-w-sm mx-auto">
-          {description}
-        </p>
+        <p className="text-xs text-zinc-600 leading-relaxed max-w-sm mx-auto">{description}</p>
       </div>
 
       {(primaryAction || secondaryAction) && (
@@ -49,7 +46,11 @@ export function EmptyState({
                 href={primaryAction.href}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg bg-black px-4 py-2 text-xs font-bold text-white hover:bg-zinc-800 transition-colors shadow-sm"
               >
-                {primaryAction.icon ? <primaryAction.icon className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                {primaryAction.icon ? (
+                  <primaryAction.icon className="h-3.5 w-3.5" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
                 <span>{primaryAction.label}</span>
               </Link>
             ) : (
@@ -58,7 +59,11 @@ export function EmptyState({
                 onClick={primaryAction.onClick}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg bg-black px-4 py-2 text-xs font-bold text-white hover:bg-zinc-800 transition-colors shadow-sm"
               >
-                {primaryAction.icon ? <primaryAction.icon className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                {primaryAction.icon ? (
+                  <primaryAction.icon className="h-3.5 w-3.5" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
                 <span>{primaryAction.label}</span>
               </button>
             ))}

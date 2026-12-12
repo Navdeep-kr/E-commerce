@@ -1,45 +1,41 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
 import {
-  CreditCard,
-  CheckCircle2,
-  AlertTriangle,
-  Zap,
   ArrowUpRight,
-  ShieldCheck,
-  Receipt,
-  Users,
+  CheckCircle2,
+  CreditCard,
   Package,
+  Receipt,
   ShoppingCart,
-  Calendar,
-  Sparkles,
-} from 'lucide-react';
+  Users,
+} from "lucide-react";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 export default function BillingPage() {
   const routeParams = useParams();
-  const orgSlug = (routeParams?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (routeParams?.orgSlug as string) || "acme-commerce";
 
-  const [currentPlanId, setCurrentPlanId] = useState<'starter' | 'growth' | 'scale'>('growth');
-  const [subscriptionStatus, setSubscriptionStatus] = useState<string>('active');
-  const [periodEndIso, setPeriodEndIso] = useState<string>('');
+  const [currentPlanId, setCurrentPlanId] = useState<"starter" | "growth" | "scale">("growth");
+  const [subscriptionStatus, setSubscriptionStatus] = useState<string>("active");
+  const [periodEndIso, setPeriodEndIso] = useState<string>("");
   const [usageStats, setUsageStats] = useState({
     monthlyOrdersUsed: 0,
     activeSkusCount: 0,
     teamSeatsUsed: 1,
   });
-  const [billingCadence, setBillingCadence] = useState<'monthly' | 'annual'>('monthly');
+  const [billingCadence, setBillingCadence] = useState<"monthly" | "annual">("monthly");
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/billing/subscription')
+    fetch("/api/billing/subscription")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.subscription?.planId) setCurrentPlanId(data.subscription.planId);
         if (data?.subscription?.status) setSubscriptionStatus(data.subscription.status);
-        if (data?.subscription?.currentPeriodEnd) setPeriodEndIso(data.subscription.currentPeriodEnd);
+        if (data?.subscription?.currentPeriodEnd)
+          setPeriodEndIso(data.subscription.currentPeriodEnd);
         if (data?.usage) {
           setUsageStats({
             monthlyOrdersUsed: Number(data.usage.monthlyOrdersUsed || 0),
@@ -51,19 +47,24 @@ export default function BillingPage() {
       .catch(() => {});
   }, [orgSlug]);
 
-  const downloadInvoiceReceipt = (invoiceNo: string, dateStr: string, amountStr: string, desc: string) => {
+  const downloadInvoiceReceipt = (
+    invoiceNo: string,
+    dateStr: string,
+    amountStr: string,
+    desc: string
+  ) => {
     const content = [
-      'STOREFRONT OPS - BILLING RECEIPT',
+      "STOREFRONT OPS - BILLING RECEIPT",
       `Organization: ${orgSlug}`,
       `Invoice #: ${invoiceNo}`,
       `Date: ${dateStr}`,
       `Description: ${desc}`,
       `Amount Paid: ${amountStr}`,
       `Status: PAID`,
-    ].join('\n');
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    ].join("\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
+    const link = document.createElement("a");
     link.href = url;
     link.download = `${invoiceNo}.txt`;
     link.click();
@@ -72,57 +73,59 @@ export default function BillingPage() {
 
   const plans = [
     {
-      id: 'starter' as const,
-      name: 'Starter',
-      description: 'Essential operations for growing direct-to-consumer brands.',
+      id: "starter" as const,
+      name: "Starter",
+      description: "Essential operations for growing direct-to-consumer brands.",
       monthlyPrice: 49,
       annualPrice: 490,
       limits: {
-        orders: '500 orders/mo',
-        skus: '100 SKUs',
-        seats: '2 team seats',
+        orders: "500 orders/mo",
+        skus: "100 SKUs",
+        seats: "2 team seats",
         apiKeys: false,
         customReports: false,
       },
     },
     {
-      id: 'growth' as const,
-      name: 'Growth',
-      description: 'High-velocity operations with automated wave picking and carrier rate shopping.',
+      id: "growth" as const,
+      name: "Growth",
+      description:
+        "High-velocity operations with automated wave picking and carrier rate shopping.",
       monthlyPrice: 149,
       annualPrice: 1490,
       limits: {
-        orders: '2,500 orders/mo',
-        skus: '1,000 SKUs',
-        seats: '5 team seats',
+        orders: "2,500 orders/mo",
+        skus: "1,000 SKUs",
+        seats: "5 team seats",
         apiKeys: true,
         customReports: true,
       },
       popular: true,
     },
     {
-      id: 'scale' as const,
-      name: 'Scale',
-      description: 'Enterprise omnichannel operations with unlimited throughput and dedicated support.',
+      id: "scale" as const,
+      name: "Scale",
+      description:
+        "Enterprise omnichannel operations with unlimited throughput and dedicated support.",
       monthlyPrice: 399,
       annualPrice: 3990,
       limits: {
-        orders: 'Unlimited orders',
-        skus: 'Unlimited SKUs',
-        seats: '20 team seats',
+        orders: "Unlimited orders",
+        skus: "Unlimited SKUs",
+        seats: "20 team seats",
         apiKeys: true,
         customReports: true,
       },
     },
   ];
 
-  const handleUpgrade = async (planId: 'starter' | 'growth' | 'scale') => {
+  const handleUpgrade = async (planId: "starter" | "growth" | "scale") => {
     setIsUpgrading(true);
     setSuccessMessage(null);
     try {
-      const res = await fetch('/api/billing/upgrade', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/billing/upgrade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ planId, cadence: billingCadence }),
       });
       const data = await res.json();
@@ -151,13 +154,15 @@ export default function BillingPage() {
             </h1>
           </div>
           <p className="text-sm text-zinc-600 mt-1">
-            Manage your store plan, monitor real-time monthly usage quotas, and view invoice history.
+            Manage your store plan, monitor real-time monthly usage quotas, and view invoice
+            history.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-white text-green-700 border border-green-300 flex items-center gap-1.5 shadow-xs capitalize">
-            <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Subscription {subscriptionStatus}
+            <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Subscription{" "}
+            {subscriptionStatus}
           </span>
         </div>
       </div>
@@ -168,7 +173,10 @@ export default function BillingPage() {
             <CheckCircle2 className="h-4 w-4 text-green-600" />
             <span className="font-semibold text-black">{successMessage}</span>
           </div>
-          <button onClick={() => setSuccessMessage(null)} className="text-xs text-black font-bold hover:underline">
+          <button
+            onClick={() => setSuccessMessage(null)}
+            className="text-xs text-black font-bold hover:underline"
+          >
             Dismiss
           </button>
         </div>
@@ -176,15 +184,23 @@ export default function BillingPage() {
 
       {/* Usage Metering Row */}
       {(() => {
-        const orderLimit = currentPlanId === 'scale' ? Infinity : currentPlanId === 'growth' ? 2500 : 500;
-        const skuLimit = currentPlanId === 'scale' ? Infinity : currentPlanId === 'growth' ? 1000 : 100;
-        const seatLimit = currentPlanId === 'scale' ? 20 : currentPlanId === 'growth' ? 5 : 2;
-        const orderPct = orderLimit === Infinity ? 15 : Math.min(100, Math.round((usageStats.monthlyOrdersUsed / orderLimit) * 100));
-        const skuPct = skuLimit === Infinity ? 15 : Math.min(100, Math.round((usageStats.activeSkusCount / skuLimit) * 100));
+        const orderLimit =
+          currentPlanId === "scale" ? Infinity : currentPlanId === "growth" ? 2500 : 500;
+        const skuLimit =
+          currentPlanId === "scale" ? Infinity : currentPlanId === "growth" ? 1000 : 100;
+        const seatLimit = currentPlanId === "scale" ? 20 : currentPlanId === "growth" ? 5 : 2;
+        const orderPct =
+          orderLimit === Infinity
+            ? 15
+            : Math.min(100, Math.round((usageStats.monthlyOrdersUsed / orderLimit) * 100));
+        const skuPct =
+          skuLimit === Infinity
+            ? 15
+            : Math.min(100, Math.round((usageStats.activeSkusCount / skuLimit) * 100));
         const seatPct = Math.min(100, Math.round((usageStats.teamSeatsUsed / seatLimit) * 100));
         const resetLabel = periodEndIso
-          ? `Resets ${new Date(periodEndIso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
-          : 'Active billing cycle';
+          ? `Resets ${new Date(periodEndIso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+          : "Active billing cycle";
 
         return (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -195,17 +211,18 @@ export default function BillingPage() {
                   <ShoppingCart className="h-4 w-4 text-black" /> Monthly Orders
                 </span>
                 <span className="font-bold text-black">
-                  {usageStats.monthlyOrdersUsed.toLocaleString()} / {orderLimit === Infinity ? '∞' : orderLimit.toLocaleString()}
+                  {usageStats.monthlyOrdersUsed.toLocaleString()} /{" "}
+                  {orderLimit === Infinity ? "∞" : orderLimit.toLocaleString()}
                 </span>
               </div>
               <div className="w-full bg-zinc-100 h-2.5 rounded-full overflow-hidden">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${orderPct >= 90 ? 'bg-red-600' : 'bg-black'}`}
+                  className={`h-full rounded-full transition-all duration-500 ${orderPct >= 90 ? "bg-red-600" : "bg-black"}`}
                   style={{ width: `${orderPct}%` }}
                 />
               </div>
               <div className="flex justify-between text-xs text-zinc-500 font-medium">
-                <span>{orderLimit === Infinity ? 'Unlimited tier' : `${orderPct}% consumed`}</span>
+                <span>{orderLimit === Infinity ? "Unlimited tier" : `${orderPct}% consumed`}</span>
                 <span>{resetLabel}</span>
               </div>
             </div>
@@ -217,17 +234,18 @@ export default function BillingPage() {
                   <Package className="h-4 w-4 text-black" /> Catalog SKUs
                 </span>
                 <span className="font-bold text-black">
-                  {usageStats.activeSkusCount.toLocaleString()} / {skuLimit === Infinity ? '∞' : skuLimit.toLocaleString()}
+                  {usageStats.activeSkusCount.toLocaleString()} /{" "}
+                  {skuLimit === Infinity ? "∞" : skuLimit.toLocaleString()}
                 </span>
               </div>
               <div className="w-full bg-zinc-100 h-2.5 rounded-full overflow-hidden">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${skuPct >= 90 ? 'bg-red-600' : 'bg-green-600'}`}
+                  className={`h-full rounded-full transition-all duration-500 ${skuPct >= 90 ? "bg-red-600" : "bg-green-600"}`}
                   style={{ width: `${skuPct}%` }}
                 />
               </div>
               <div className="flex justify-between text-xs text-zinc-500 font-medium">
-                <span>{skuLimit === Infinity ? 'Unlimited tier' : `${skuPct}% capacity`}</span>
+                <span>{skuLimit === Infinity ? "Unlimited tier" : `${skuPct}% capacity`}</span>
                 <span>All locations tracked</span>
               </div>
             </div>
@@ -244,7 +262,7 @@ export default function BillingPage() {
               </div>
               <div className="w-full bg-zinc-100 h-2.5 rounded-full overflow-hidden">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${seatPct >= 90 ? 'bg-red-600' : 'bg-orange-600'}`}
+                  className={`h-full rounded-full transition-all duration-500 ${seatPct >= 90 ? "bg-red-600" : "bg-orange-600"}`}
                   style={{ width: `${seatPct}%` }}
                 />
               </div>
@@ -261,24 +279,27 @@ export default function BillingPage() {
       <div className="flex flex-col items-center justify-center space-y-3">
         <div className="inline-flex items-center p-1 bg-white border border-zinc-200 rounded-xl shadow-xs">
           <button
-            onClick={() => setBillingCadence('monthly')}
+            onClick={() => setBillingCadence("monthly")}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold transition ${
-              billingCadence === 'monthly'
-                ? 'bg-black text-white shadow-sm'
-                : 'text-zinc-600 hover:text-black'
+              billingCadence === "monthly"
+                ? "bg-black text-white shadow-sm"
+                : "text-zinc-600 hover:text-black"
             }`}
           >
             Monthly Billing
           </button>
           <button
-            onClick={() => setBillingCadence('annual')}
+            onClick={() => setBillingCadence("annual")}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-              billingCadence === 'annual'
-                ? 'bg-black text-white shadow-sm'
-                : 'text-zinc-600 hover:text-black'
+              billingCadence === "annual"
+                ? "bg-black text-white shadow-sm"
+                : "text-zinc-600 hover:text-black"
             }`}
           >
-            Annual Billing <span className="text-[10px] bg-white text-green-700 border border-green-300 px-1.5 py-0.5 rounded font-bold">2 Months Free</span>
+            Annual Billing{" "}
+            <span className="text-[10px] bg-white text-green-700 border border-green-300 px-1.5 py-0.5 rounded font-bold">
+              2 Months Free
+            </span>
           </button>
         </div>
       </div>
@@ -287,15 +308,16 @@ export default function BillingPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {plans.map((p) => {
           const isCurrent = currentPlanId === p.id;
-          const price = billingCadence === 'monthly' ? p.monthlyPrice : Math.round(p.annualPrice / 12);
+          const price =
+            billingCadence === "monthly" ? p.monthlyPrice : Math.round(p.annualPrice / 12);
 
           return (
             <div
               key={p.id}
               className={`relative rounded-2xl border p-6 flex flex-col justify-between transition shadow-sm bg-white ${
                 isCurrent
-                  ? 'border-2 border-green-600 ring-2 ring-green-600/20'
-                  : 'border-zinc-200 hover:border-black'
+                  ? "border-2 border-green-600 ring-2 ring-green-600/20"
+                  : "border-zinc-200 hover:border-black"
               }`}
             >
               {p.popular && !isCurrent && (
@@ -363,11 +385,11 @@ export default function BillingPage() {
                   disabled={isCurrent || isUpgrading}
                   className={`w-full py-2.5 rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5 ${
                     isCurrent
-                      ? 'bg-zinc-100 text-zinc-400 cursor-not-allowed border border-zinc-200'
-                      : 'bg-black hover:bg-zinc-800 text-white'
+                      ? "bg-zinc-100 text-zinc-400 cursor-not-allowed border border-zinc-200"
+                      : "bg-black hover:bg-zinc-800 text-white"
                   }`}
                 >
-                  {isCurrent ? 'Current Plan' : `Upgrade to ${p.name}`}
+                  {isCurrent ? "Current Plan" : `Upgrade to ${p.name}`}
                   {!isCurrent && <ArrowUpRight className="h-3.5 w-3.5" />}
                 </button>
               </div>
@@ -413,8 +435,8 @@ export default function BillingPage() {
                     type="button"
                     onClick={() =>
                       downloadInvoiceReceipt(
-                        'INV-2026-11',
-                        'Nov 1, 2026',
+                        "INV-2026-11",
+                        "Nov 1, 2026",
                         `$${(plans.find((p) => p.id === currentPlanId)?.monthlyPrice || 149).toFixed(2)}`,
                         `${currentPlanId.toUpperCase()} Monthly Subscription`
                       )
@@ -440,10 +462,10 @@ export default function BillingPage() {
                     type="button"
                     onClick={() =>
                       downloadInvoiceReceipt(
-                        'INV-2026-10',
-                        'Oct 1, 2026',
-                        '$149.00',
-                        'Growth Monthly Subscription'
+                        "INV-2026-10",
+                        "Oct 1, 2026",
+                        "$149.00",
+                        "Growth Monthly Subscription"
                       )
                     }
                     className="text-black font-bold hover:underline"

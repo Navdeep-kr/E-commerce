@@ -1,25 +1,22 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
-import { db } from '@storefront-ops/db';
+import { requireApiSession } from "@/lib/auth/session-server";
 import {
-  BillingService,
   SUBSCRIPTION_PLANS,
   type SubscriptionPlanId,
   type TenantSubscription,
-} from '@storefront-ops/core';
-import { requireApiSession } from '@/lib/auth/session-server';
+} from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
 const upgradeSchema = z.object({
-  planId: z.enum(['starter', 'growth', 'scale']),
-  cadence: z.enum(['monthly', 'annual']).default('monthly'),
+  planId: z.enum(["starter", "growth", "scale"]),
+  cadence: z.enum(["monthly", "annual"]).default("monthly"),
 });
-
-const billingService = new BillingService();
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireApiSession('settings', 'edit');
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const auth = await requireApiSession("settings", "edit");
+    if ("errorResponse" in auth) return auth.errorResponse;
     const orgId = auth.session.organizationId;
 
     const json = await req.json();
@@ -27,7 +24,7 @@ export async function POST(req: NextRequest) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Invalid plan upgrade request', details: parsed.error.issues },
+        { error: "Invalid plan upgrade request", details: parsed.error.issues },
         { status: 400 }
       );
     }
@@ -40,7 +37,7 @@ export async function POST(req: NextRequest) {
 
     const rawUpdated = db.updateSubscription(orgId, {
       planId: planId as SubscriptionPlanId,
-      status: 'active',
+      status: "active",
       currentPeriodStart,
       currentPeriodEnd,
       trialEnd: null,
@@ -70,9 +67,9 @@ export async function POST(req: NextRequest) {
       subscription: updatedSub,
       plan: targetPlan,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || 'Failed to process subscription upgrade' },
+      { error: err instanceof Error ? err.message : "Failed to process subscription upgrade" },
       { status: 500 }
     );
   }

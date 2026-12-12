@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { requireApiSession } from "@/lib/auth/session-server";
+import { db } from "@storefront-ops/db";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
 const markReadSchema = z.object({
   notificationId: z.string().optional(),
@@ -10,7 +10,7 @@ const markReadSchema = z.object({
 
 export async function GET(_req: NextRequest) {
   const auth = await requireApiSession();
-  if ('errorResponse' in auth) return auth.errorResponse;
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
   const slug = auth.session.organizationSlug;
 
@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const auth = await requireApiSession();
-    if ('errorResponse' in auth) return auth.errorResponse;
+    if ("errorResponse" in auth) return auth.errorResponse;
     const orgId = auth.session.organizationId;
     const slug = auth.session.organizationSlug;
 
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Invalid input', details: parsed.error.issues },
+        { error: "Invalid input", details: parsed.error.issues },
         { status: 400 }
       );
     }
@@ -51,9 +51,9 @@ export async function POST(req: NextRequest) {
       notifications,
       unreadCount,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || 'Failed to update notification state' },
+      { error: err instanceof Error ? err.message : "Failed to update notification state" },
       { status: 500 }
     );
   }

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from "next/link";
 
 export default function NotFound() {
   return (
@@ -10,7 +10,9 @@ export default function NotFound() {
         </div>
         <div>
           <span className="font-extrabold text-xl tracking-tight text-black">Storefront Ops</span>
-          <span className="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-black text-white">404</span>
+          <span className="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-black text-white">
+            404
+          </span>
         </div>
       </div>
 
@@ -23,7 +25,8 @@ export default function NotFound() {
           Page or Route Not Found
         </h1>
         <p className="text-black/60 text-sm leading-relaxed mb-8">
-          The operational workspace, order record, or tenant endpoint you requested does not exist or may have been relocated.
+          The operational workspace, order record, or tenant endpoint you requested does not exist
+          or may have been relocated.
         </p>
 
         {/* Action Buttons */}

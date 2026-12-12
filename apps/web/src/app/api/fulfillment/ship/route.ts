@@ -1,8 +1,8 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { createShippingAdapter, EmailMessagingAdapter } from '@storefront-ops/integrations';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { createShippingAdapter, EmailMessagingAdapter } from "@storefront-ops/integrations";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 const shipSchema = z.object({
   orderId: z.string().min(1),
@@ -10,15 +10,18 @@ const shipSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const auth = await requireApiSession('fulfillment', 'edit');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("fulfillment", "edit");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
 
   try {
     const body = await request.json();
     const parsed = shipSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid ship payload', details: parsed.error.format() }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid ship payload", details: parsed.error.format() },
+        { status: 400 }
+      );
     }
 
     const { orderId, rateId } = parsed.data;
@@ -41,13 +44,13 @@ export async function POST(request: Request) {
 
     // 3. Dispatch customer shipping confirmation email
     const customerEmail = updated?.order?.billing_address
-      ? ((updated.order.billing_address as Record<string, string>).email ||
-        (updated.order.shipping_address as Record<string, string>)?.email)
+      ? (updated.order.billing_address as Record<string, string>).email ||
+        (updated.order.shipping_address as Record<string, string>)?.email
       : undefined;
 
     if (customerEmail) {
       const mailer = new EmailMessagingAdapter(process.env.RESEND_API_KEY);
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
       const trackUrl = `${appUrl}/${auth.session.organizationSlug}/track?order=${encodeURIComponent(
         updated?.order.order_number || orderId
       )}`;
@@ -62,7 +65,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       orderId: updated?.order.order_number || orderId,
-      status: 'shipped',
+      status: "shipped",
       closedLoopSynced: Boolean(updated),
       shipment: {
         id: label.shipmentId,
@@ -75,7 +78,7 @@ export async function POST(request: Request) {
       message: `Order ${updated?.order.order_number || orderId} packed, inventory deducted, ledger posted, and marked SHIPPED (${label.trackingNumber}).`,
     });
   } catch (error) {
-    console.error('Ship error:', error);
-    return NextResponse.json({ error: 'Failed to purchase label and ship' }, { status: 500 });
+    console.error("Ship error:", error);
+    return NextResponse.json({ error: "Failed to purchase label and ship" }, { status: 500 });
   }
 }

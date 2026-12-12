@@ -21,7 +21,7 @@ export class InventoryMath {
   /**
    * Available to Promise (ATP) = On Hand - Committed
    */
-  static calculateAvailable(level: Pick<StockLevel, 'onHand' | 'committed'>): number {
+  static calculateAvailable(level: Pick<StockLevel, "onHand" | "committed">): number {
     if (level.onHand < 0) {
       throw new RangeError(`On hand quantity cannot be negative: ${level.onHand}`);
     }
@@ -34,7 +34,10 @@ export class InventoryMath {
   /**
    * Validate stock reservation request
    */
-  static canReserve(level: Pick<StockLevel, 'onHand' | 'committed'>, requestedQuantity: number): boolean {
+  static canReserve(
+    level: Pick<StockLevel, "onHand" | "committed">,
+    requestedQuantity: number
+  ): boolean {
     if (requestedQuantity <= 0) {
       throw new RangeError(`Requested reservation quantity must be positive: ${requestedQuantity}`);
     }
@@ -50,7 +53,7 @@ export class InventoryMath {
    */
   static calculateReorderPoint(params: ReorderParams): number {
     if (params.averageDailySales < 0 || params.leadTimeDays < 0 || params.safetyStockDays < 0) {
-      throw new RangeError('Reorder calculation parameters cannot be negative');
+      throw new RangeError("Reorder calculation parameters cannot be negative");
     }
     const leadTimeDemand = params.averageDailySales * params.leadTimeDays;
     const safetyStock = params.averageDailySales * params.safetyStockDays;

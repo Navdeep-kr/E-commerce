@@ -20,7 +20,7 @@ export interface PaginatedResult<T> {
 export class PaginationService {
   private readonly secret: string;
 
-  constructor(secret: string = 'sf_cursor_integrity_salt') {
+  constructor(secret: string = "sf_cursor_integrity_salt") {
     this.secret = secret;
   }
 
@@ -44,7 +44,7 @@ export class PaginationService {
     const checksum = this.generateChecksum(timestamp, id);
     const payload: CursorPayload = { timestamp, id, checksum };
     const jsonStr = JSON.stringify(payload);
-    return Buffer.from(jsonStr, 'utf-8').toString('base64url');
+    return Buffer.from(jsonStr, "utf-8").toString("base64url");
   }
 
   /**
@@ -52,7 +52,7 @@ export class PaginationService {
    */
   public decodeCursor(cursor: string): { timestamp: string; id: string } | null {
     try {
-      const jsonStr = Buffer.from(cursor, 'base64url').toString('utf-8');
+      const jsonStr = Buffer.from(cursor, "base64url").toString("utf-8");
       const payload: CursorPayload = JSON.parse(jsonStr);
 
       if (!payload.timestamp || !payload.id || !payload.checksum) {

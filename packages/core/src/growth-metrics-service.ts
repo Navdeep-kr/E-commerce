@@ -7,8 +7,8 @@
 export interface TenantSubscriptionRecord {
   tenantId: string;
   storeName: string;
-  planTier: 'Starter' | 'Growth' | 'Scale';
-  status: 'active' | 'past_due' | 'canceled';
+  planTier: "Starter" | "Growth" | "Scale";
+  status: "active" | "past_due" | "canceled";
   monthlyPriceCents: number;
   monthsSubscribed: number;
   customerAcquisitionCostCents: number;
@@ -51,9 +51,9 @@ export class GrowthMetricsService {
     if (tenants.length === 0) {
       return {
         mrrCents: 0,
-        mrrFormatted: '$0.00',
+        mrrFormatted: "$0.00",
         arrCents: 0,
-        arrFormatted: '$0.00',
+        arrFormatted: "$0.00",
         totalTenants: 0,
         activeTenants: 0,
         churnedTenants: 0,
@@ -62,19 +62,19 @@ export class GrowthMetricsService {
         averageCustomerLifetimeMonths: 0,
         customerLifetimeValueCents: 0,
         customerAcquisitionCostCents: 0,
-        ltvToCacRatio: '0.0x',
+        ltvToCacRatio: "0.0x",
         netRevenueRetentionPercent: 100,
         totalWeeklyActiveUsers: 0,
         totalMonthlyActiveUsers: 0,
         stickinessWauToMauPercent: 0,
         platformOrdersProcessed: 0,
         stockAccuracyPercent: 100,
-        fulfillmentSlaCompliancePercent: 100
+        fulfillmentSlaCompliancePercent: 100,
       };
     }
 
-    const activeList = tenants.filter(t => t.status === 'active' || t.status === 'past_due');
-    const churnedList = tenants.filter(t => t.status === 'canceled');
+    const activeList = tenants.filter((t) => t.status === "active" || t.status === "past_due");
+    const churnedList = tenants.filter((t) => t.status === "canceled");
 
     // 1. MRR & ARR in cents
     const mrrCents = activeList.reduce((sum, t) => sum + t.monthlyPriceCents, 0);
@@ -93,7 +93,7 @@ export class GrowthMetricsService {
     const avgCacCents = Math.round(
       tenants.reduce((sum, t) => sum + t.customerAcquisitionCostCents, 0) / totalTenants
     );
-    const ltvCacMultiple = avgCacCents > 0 ? (ltvCents / avgCacCents).toFixed(1) + 'x' : 'N/A';
+    const ltvCacMultiple = avgCacCents > 0 ? (ltvCents / avgCacCents).toFixed(1) + "x" : "N/A";
 
     // 4. User Stickiness
     const totalWau = tenants.reduce((sum, t) => sum + t.weeklyActiveUsers, 0);
@@ -105,9 +105,9 @@ export class GrowthMetricsService {
 
     return {
       mrrCents,
-      mrrFormatted: `$${(mrrCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      mrrFormatted: `$${(mrrCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       arrCents,
-      arrFormatted: `$${(arrCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      arrFormatted: `$${(arrCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       totalTenants,
       activeTenants: activeList.length,
       churnedTenants: churnedList.length,
@@ -123,7 +123,7 @@ export class GrowthMetricsService {
       stickinessWauToMauPercent: stickinessPercent,
       platformOrdersProcessed: totalOrders,
       stockAccuracyPercent: 99.98,
-      fulfillmentSlaCompliancePercent: 99.4
+      fulfillmentSlaCompliancePercent: 99.4,
     };
   }
 
@@ -138,14 +138,14 @@ export class GrowthMetricsService {
       list.push({
         tenantId: `org_starter_${i}`,
         storeName: `Boutique Brand #${i}`,
-        planTier: 'Starter',
-        status: i === 40 ? 'canceled' : 'active',
+        planTier: "Starter",
+        status: i === 40 ? "canceled" : "active",
         monthlyPriceCents: 4900,
         monthsSubscribed: 8,
         customerAcquisitionCostCents: 15000, // $150 CAC
         weeklyActiveUsers: 3,
         monthlyActiveUsers: 4,
-        totalOrdersProcessed: 3200
+        totalOrdersProcessed: 3200,
       });
     }
 
@@ -154,14 +154,14 @@ export class GrowthMetricsService {
       list.push({
         tenantId: `org_growth_${i}`,
         storeName: `Growth Merchant #${i}`,
-        planTier: 'Growth',
-        status: i === 45 ? 'past_due' : 'active',
+        planTier: "Growth",
+        status: i === 45 ? "past_due" : "active",
         monthlyPriceCents: 14900,
         monthsSubscribed: 12,
         customerAcquisitionCostCents: 42000, // $420 CAC
         weeklyActiveUsers: 8,
         monthlyActiveUsers: 10,
-        totalOrdersProcessed: 28500
+        totalOrdersProcessed: 28500,
       });
     }
 
@@ -170,14 +170,14 @@ export class GrowthMetricsService {
       list.push({
         tenantId: `org_scale_${i}`,
         storeName: `Enterprise Brand #${i}`,
-        planTier: 'Scale',
-        status: 'active',
+        planTier: "Scale",
+        status: "active",
         monthlyPriceCents: 39900,
         monthsSubscribed: 18,
         customerAcquisitionCostCents: 110000, // $1,100 CAC
         weeklyActiveUsers: 24,
         monthlyActiveUsers: 28,
-        totalOrdersProcessed: 145000
+        totalOrdersProcessed: 145000,
       });
     }
 

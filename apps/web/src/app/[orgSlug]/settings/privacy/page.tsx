@@ -1,53 +1,55 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useParams } from 'next/navigation';
-import {
-  Shield,
-  FileText,
-  Trash2,
-  Download,
-  AlertTriangle,
-  CheckCircle2,
-  Server,
-  ExternalLink,
-  Lock,
-  UserX,
-  FileCheck,
-} from 'lucide-react';
+import { CheckCircle2, Download, FileCheck, Server, Shield, UserX } from "lucide-react";
+import { useState } from "react";
+
+interface PrivacyExportPackage {
+  exportId: string;
+  checksum: string;
+  [key: string]: unknown;
+}
+
+interface PrivacyErasureResult {
+  erasureSummary: {
+    ordersScrubbed: number;
+    ticketsScrubbed: number;
+  };
+  auditLog: {
+    id: string;
+  };
+}
 
 export default function PrivacySettingsPage() {
-  const routeParams = useParams();
-  const orgSlug = (routeParams?.orgSlug as string) || 'acme-commerce';
-
-  const [exportCustomerId, setExportCustomerId] = useState('cust-101');
+  const [exportCustomerId, setExportCustomerId] = useState("cust-101");
   const [isExporting, setIsExporting] = useState(false);
-  const [exportData, setExportData] = useState<any>(null);
+  const [exportData, setExportData] = useState<PrivacyExportPackage | null>(null);
   const [privacyError, setPrivacyError] = useState<string | null>(null);
 
-  const [erasureCustomerId, setErasureCustomerId] = useState('cust-101');
-  const [erasureReason, setErasureReason] = useState('Customer invoked GDPR Article 17 right to erasure');
+  const [erasureCustomerId, setErasureCustomerId] = useState("cust-101");
+  const [erasureReason, setErasureReason] = useState(
+    "Customer invoked GDPR Article 17 right to erasure"
+  );
   const [isErasing, setIsErasing] = useState(false);
-  const [erasureResult, setErasureResult] = useState<any>(null);
+  const [erasureResult, setErasureResult] = useState<PrivacyErasureResult | null>(null);
 
   const handleExport = async () => {
     setIsExporting(true);
     setExportData(null);
     setPrivacyError(null);
     try {
-      const res = await fetch('/api/privacy/export', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/privacy/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ customerId: exportCustomerId }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
         setExportData(data.exportPackage);
       } else {
-        setPrivacyError(data.error || 'Customer not found for GDPR export.');
+        setPrivacyError(data.error || "Customer not found for GDPR export.");
       }
     } catch {
-      setPrivacyError('Network error exporting customer data.');
+      setPrivacyError("Network error exporting customer data.");
     } finally {
       setIsExporting(false);
     }
@@ -58,9 +60,9 @@ export default function PrivacySettingsPage() {
     setErasureResult(null);
     setPrivacyError(null);
     try {
-      const res = await fetch('/api/privacy/erasure', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/privacy/erasure", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customerId: erasureCustomerId,
           reason: erasureReason,
@@ -70,21 +72,46 @@ export default function PrivacySettingsPage() {
       if (res.ok && data.success) {
         setErasureResult(data);
       } else {
-        setPrivacyError(data.error || 'Customer not found for GDPR erasure.');
+        setPrivacyError(data.error || "Customer not found for GDPR erasure.");
       }
     } catch {
-      setPrivacyError('Network error executing GDPR erasure.');
+      setPrivacyError("Network error executing GDPR erasure.");
     } finally {
       setIsErasing(false);
     }
   };
 
   const subProcessors = [
-    { name: 'Supabase (PostgreSQL / AWS)', role: 'Database & Secure Storage', location: 'USA / EU', compliance: 'AES-256, RLS' },
-    { name: 'Stripe Inc.', role: 'Subscription Billing & Payments', location: 'USA', compliance: 'PCI-DSS Level 1' },
-    { name: 'Inngest Inc.', role: 'Asynchronous Workflow Queue', location: 'USA', compliance: 'TLS 1.3, Ephemeral' },
-    { name: 'Resend Inc.', role: 'Transactional Email Service', location: 'USA', compliance: 'SOC 2 Type II, DPA' },
-    { name: 'Twilio Inc.', role: 'Transactional SMS Carrier Gateway', location: 'USA', compliance: 'ISO 27001' },
+    {
+      name: "Supabase (PostgreSQL / AWS)",
+      role: "Database & Secure Storage",
+      location: "USA / EU",
+      compliance: "AES-256, RLS",
+    },
+    {
+      name: "Stripe Inc.",
+      role: "Subscription Billing & Payments",
+      location: "USA",
+      compliance: "PCI-DSS Level 1",
+    },
+    {
+      name: "Inngest Inc.",
+      role: "Asynchronous Workflow Queue",
+      location: "USA",
+      compliance: "TLS 1.3, Ephemeral",
+    },
+    {
+      name: "Resend Inc.",
+      role: "Transactional Email Service",
+      location: "USA",
+      compliance: "SOC 2 Type II, DPA",
+    },
+    {
+      name: "Twilio Inc.",
+      role: "Transactional SMS Carrier Gateway",
+      location: "USA",
+      compliance: "ISO 27001",
+    },
   ];
 
   return (
@@ -106,7 +133,8 @@ export default function PrivacySettingsPage() {
             </h1>
           </div>
           <p className="text-sm text-zinc-600 mt-1">
-            Manage data subject access requests (DSAR), execute GDPR Article 17 erasure pipelines, and inspect sub-processor registries.
+            Manage data subject access requests (DSAR), execute GDPR Article 17 erasure pipelines,
+            and inspect sub-processor registries.
           </p>
         </div>
 
@@ -129,7 +157,8 @@ export default function PrivacySettingsPage() {
               <Download className="h-5 w-5 text-black" /> Subject Access Request (DSAR) Export
             </div>
             <p className="text-xs text-zinc-600 leading-relaxed">
-              Compile all personal data, orders, tickets, and communications for a customer into an encrypted machine-readable JSON package.
+              Compile all personal data, orders, tickets, and communications for a customer into an
+              encrypted machine-readable JSON package.
             </p>
 
             <div className="space-y-1.5">
@@ -150,7 +179,7 @@ export default function PrivacySettingsPage() {
               disabled={isExporting || !exportCustomerId}
               className="w-full py-2.5 rounded-xl bg-black hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-bold transition shadow-sm flex items-center justify-center gap-2"
             >
-              {isExporting ? 'Compiling Export...' : 'Generate Customer Data Export'}
+              {isExporting ? "Compiling Export..." : "Generate Customer Data Export"}
             </button>
           </div>
 
@@ -160,9 +189,7 @@ export default function PrivacySettingsPage() {
                 <span>Export ID: {exportData.exportId}</span>
                 <span className="text-green-700 font-bold">Checksum: {exportData.checksum}</span>
               </div>
-              <pre className="text-[10px] text-zinc-800">
-                {JSON.stringify(exportData, null, 2)}
-              </pre>
+              <pre className="text-[10px] text-zinc-800">{JSON.stringify(exportData, null, 2)}</pre>
             </div>
           )}
         </div>
@@ -174,7 +201,9 @@ export default function PrivacySettingsPage() {
               <UserX className="h-5 w-5 text-red-600" /> Right to be Forgotten (GDPR Art. 17)
             </div>
             <p className="text-xs text-zinc-600 leading-relaxed">
-              Permanently scrubs customer PII across customer profiles, order shipping addresses, and support tickets while preserving immutable integer financial totals for tax compliance.
+              Permanently scrubs customer PII across customer profiles, order shipping addresses,
+              and support tickets while preserving immutable integer financial totals for tax
+              compliance.
             </p>
 
             <div className="space-y-1.5">
@@ -205,7 +234,7 @@ export default function PrivacySettingsPage() {
               disabled={isErasing || !erasureCustomerId}
               className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-bold transition shadow-sm flex items-center justify-center gap-2"
             >
-              {isErasing ? 'Scrubbing PII Across Tables...' : 'Execute Permanent PII Erasure'}
+              {isErasing ? "Scrubbing PII Across Tables..." : "Execute Permanent PII Erasure"}
             </button>
           </div>
 
@@ -216,9 +245,16 @@ export default function PrivacySettingsPage() {
               </div>
               <div className="text-[11px] text-zinc-700 space-y-0.5 font-medium">
                 <div>• Customer Record: Anonymized</div>
-                <div>• Orders Scrubbed: {erasureResult.erasureSummary.ordersScrubbed} (financial amounts preserved)</div>
-                <div>• Support Tickets Scrubbed: {erasureResult.erasureSummary.ticketsScrubbed}</div>
-                <div>• Audit Log ID: <span className="font-mono">{erasureResult.auditLog.id}</span></div>
+                <div>
+                  • Orders Scrubbed: {erasureResult.erasureSummary.ordersScrubbed} (financial
+                  amounts preserved)
+                </div>
+                <div>
+                  • Support Tickets Scrubbed: {erasureResult.erasureSummary.ticketsScrubbed}
+                </div>
+                <div>
+                  • Audit Log ID: <span className="font-mono">{erasureResult.auditLog.id}</span>
+                </div>
               </div>
             </div>
           )}
@@ -233,7 +269,8 @@ export default function PrivacySettingsPage() {
               <Server className="h-4 w-4 text-black" /> Authorized Third-Party Sub-Processors
             </h2>
             <p className="text-xs text-zinc-600 mt-0.5">
-              Infrastructure partners authorized under the Storefront Ops Data Processing Addendum (DPA Article 28).
+              Infrastructure partners authorized under the Storefront Ops Data Processing Addendum
+              (DPA Article 28).
             </p>
           </div>
           <span className="text-xs text-green-700 font-bold">5 Active Sub-Processors</span>

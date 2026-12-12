@@ -1,34 +1,33 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { KPICard as KpiCard } from "@/components/ui/kpi-card";
+import { DiscountsTab, UtmBuilderTab } from "@/components/marketing/discounts-and-utm-tabs";
 import {
-  Megaphone,
-  Ticket,
-  TrendingUp,
-  DollarSign,
-  Users,
-  Percent,
-  CheckCircle2,
-  Link2,
-  Copy,
-  Plus,
-  X,
-  Radio,
-  Plug,
-  RefreshCw,
-  Trash2,
-  Search,
-  ShieldCheck,
-} from 'lucide-react';
-import { KPICard as KpiCard } from '@/components/ui/kpi-card';
-import {
-  MarketingService,
   MARKETING_CHANNEL_CATALOG,
+  MarketingService,
   type DiscountRule,
   type MarketingChannelDefinition,
-  type MarketingChannelPlatform,
-} from '@storefront-ops/core';
+} from "@storefront-ops/core";
+import {
+  CheckCircle2,
+  DollarSign,
+  Link2,
+  Megaphone,
+  Percent,
+  Plug,
+  Plus,
+  Radio,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Ticket,
+  Trash2,
+  TrendingUp,
+  Users,
+  X,
+} from "lucide-react";
+import { useParams } from "next/navigation";
+import React, { useEffect, useState } from "react";
 
 interface CampaignSummary {
   totalAdSpendMinor: number;
@@ -40,17 +39,46 @@ interface CampaignSummary {
   avgRoas: number;
 }
 
+interface ConnectedMarketingChannelView {
+  id: string;
+  platform?: string;
+  platformName?: string;
+  shortName: string;
+  trackingMode: string;
+  name: string;
+  accountId: string;
+  lastSyncAt: string;
+  adSpendSyncedMinor?: number;
+  attributedRevenueMinor?: number;
+  utmSource: string;
+  utmMedium: string;
+}
+
+interface MarketingCampaignView {
+  id: string;
+  name: string;
+  channel: string;
+  status: string;
+  adSpendMinor: number;
+  attributedRevenueMinor: number;
+  roas: number;
+  cacMinor: number;
+  newCustomersCount: number;
+}
+
 export default function MarketingPage() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
-  const [activeTab, setActiveTab] = useState<'channels' | 'connected' | 'campaigns' | 'discounts' | 'utm'>('channels');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [channelSearch, setChannelSearch] = useState('');
+  const [activeTab, setActiveTab] = useState<
+    "channels" | "connected" | "campaigns" | "discounts" | "utm"
+  >("channels");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [channelSearch, setChannelSearch] = useState("");
 
   const [catalog, setCatalog] = useState<MarketingChannelDefinition[]>(MARKETING_CHANNEL_CATALOG);
-  const [connectedChannels, setConnectedChannels] = useState<any[]>([]);
-  const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [connectedChannels, setConnectedChannels] = useState<ConnectedMarketingChannelView[]>([]);
+  const [campaigns, setCampaigns] = useState<MarketingCampaignView[]>([]);
   const [summary, setSummary] = useState<CampaignSummary>({
     totalAdSpendMinor: 0,
     totalAttributedRevenueMinor: 0,
@@ -65,17 +93,19 @@ export default function MarketingPage() {
   const [syncingChannelId, setSyncingChannelId] = useState<string | null>(null);
 
   // Dedicated Single-Channel Connect Modal State
-  const [connectModalChannel, setConnectModalChannel] = useState<MarketingChannelDefinition | null>(null);
-  const [channelAccountName, setChannelAccountName] = useState('');
-  const [channelAccountId, setChannelAccountId] = useState('');
-  const [channelTrackingMode, setChannelTrackingMode] = useState('');
-  const [channelToken, setChannelToken] = useState('');
+  const [connectModalChannel, setConnectModalChannel] = useState<MarketingChannelDefinition | null>(
+    null
+  );
+  const [channelAccountName, setChannelAccountName] = useState("");
+  const [channelAccountId, setChannelAccountId] = useState("");
+  const [channelTrackingMode, setChannelTrackingMode] = useState("");
+  const [channelToken, setChannelToken] = useState("");
   const [isConnectingChannel, setIsConnectingChannel] = useState(false);
 
   // New Campaign Modal State
   const [createCampaignOpen, setCreateCampaignOpen] = useState(false);
-  const [cmpName, setCmpName] = useState('');
-  const [cmpChannel, setCmpChannel] = useState('Meta Ads (Instagram & Facebook)');
+  const [cmpName, setCmpName] = useState("");
+  const [cmpChannel, setCmpChannel] = useState("Meta Ads (Instagram & Facebook)");
   const [cmpSpendDollars, setCmpSpendDollars] = useState(1200);
   const [cmpRevenueDollars, setCmpRevenueDollars] = useState(5400);
   const [cmpNewCustomers, setCmpNewCustomers] = useState(110);
@@ -83,17 +113,21 @@ export default function MarketingPage() {
 
   // New Discount Modal State
   const [createDiscountOpen, setCreateDiscountOpen] = useState(false);
-  const [newCode, setNewCode] = useState('');
-  const [newType, setNewType] = useState<'percentage' | 'fixed_amount' | 'free_shipping'>('percentage');
+  const [newCode, setNewCode] = useState("");
+  const [newType, setNewType] = useState<"percentage" | "fixed_amount" | "free_shipping">(
+    "percentage"
+  );
   const [newValue, setNewValue] = useState(15);
-  const [newStacking, setNewStacking] = useState<'exclusive' | 'stackable_with_shipping' | 'unrestricted'>('stackable_with_shipping');
+  const [newStacking, setNewStacking] = useState<
+    "exclusive" | "stackable_with_shipping" | "unrestricted"
+  >("stackable_with_shipping");
 
   // UTM Builder State
-  const [utmBaseUrl, setUtmBaseUrl] = useState('https://storefront.example.com/products/hoodie');
-  const [utmSource, setUtmSource] = useState('instagram');
-  const [utmMedium, setUtmMedium] = useState('paid_social');
-  const [utmCampaign, setUtmCampaign] = useState('fall_collection_2026');
-  const [utmGenerated, setUtmGenerated] = useState('');
+  const [utmBaseUrl, setUtmBaseUrl] = useState("https://storefront.example.com/products/hoodie");
+  const [utmSource, setUtmSource] = useState("instagram");
+  const [utmMedium, setUtmMedium] = useState("paid_social");
+  const [utmCampaign, setUtmCampaign] = useState("fall_collection_2026");
+  const [utmGenerated, setUtmGenerated] = useState("");
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -103,9 +137,9 @@ export default function MarketingPage() {
   const fetchData = async () => {
     try {
       const [chRes, cmpRes, discRes] = await Promise.all([
-        fetch('/api/marketing/channels'),
-        fetch('/api/marketing/campaigns'),
-        fetch('/api/marketing/discounts'),
+        fetch("/api/marketing/channels"),
+        fetch("/api/marketing/campaigns"),
+        fetch("/api/marketing/discounts"),
       ]);
       const chData = await chRes.json();
       const cmpData = await cmpRes.json();
@@ -134,16 +168,16 @@ export default function MarketingPage() {
       });
       setUtmGenerated(link);
     } catch {
-      setUtmGenerated('');
+      setUtmGenerated("");
     }
   }, [utmBaseUrl, utmSource, utmMedium, utmCampaign]);
 
   const openConnectModal = (def: MarketingChannelDefinition) => {
     setConnectModalChannel(def);
-    setChannelAccountName('');
-    setChannelAccountId('');
-    setChannelToken('');
-    setChannelTrackingMode(def.trackingModes[0] || 'Standard');
+    setChannelAccountName("");
+    setChannelAccountId("");
+    setChannelToken("");
+    setChannelTrackingMode(def.trackingModes[0] || "Standard");
   };
 
   const handleConnectChannel = async (e: React.FormEvent) => {
@@ -151,9 +185,9 @@ export default function MarketingPage() {
     if (!connectModalChannel) return;
     setIsConnectingChannel(true);
     try {
-      const res = await fetch('/api/marketing/channels', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/marketing/channels", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           platform: connectModalChannel.id,
           name: channelAccountName || `${connectModalChannel.shortName} Account`,
@@ -166,13 +200,13 @@ export default function MarketingPage() {
       if (res.ok && data.success) {
         showToast(data.message);
         setConnectModalChannel(null);
-        setActiveTab('connected');
+        setActiveTab("connected");
         await fetchData();
       } else {
-        showToast(data.error || 'Failed to connect marketing channel.');
+        showToast(data.error || "Failed to connect marketing channel.");
       }
     } catch {
-      showToast('Network error connecting marketing channel.');
+      showToast("Network error connecting marketing channel.");
     } finally {
       setIsConnectingChannel(false);
     }
@@ -181,9 +215,9 @@ export default function MarketingPage() {
   const handleSyncChannel = async (channelId: string) => {
     setSyncingChannelId(channelId);
     try {
-      const res = await fetch('/api/marketing/channels/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/marketing/channels/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ channelId }),
       });
       const data = await res.json();
@@ -191,10 +225,10 @@ export default function MarketingPage() {
         showToast(data.message);
         await fetchData();
       } else {
-        showToast(data.error || 'Failed to sync channel.');
+        showToast(data.error || "Failed to sync channel.");
       }
     } catch {
-      showToast('Network error syncing marketing channel.');
+      showToast("Network error syncing marketing channel.");
     } finally {
       setSyncingChannelId(null);
     }
@@ -202,9 +236,9 @@ export default function MarketingPage() {
 
   const handleDisconnectChannel = async (channelId: string) => {
     try {
-      const res = await fetch('/api/marketing/channels', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/marketing/channels", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ channelId }),
       });
       const data = await res.json();
@@ -212,10 +246,10 @@ export default function MarketingPage() {
         showToast(data.message);
         await fetchData();
       } else {
-        showToast(data.error || 'Failed to disconnect channel.');
+        showToast(data.error || "Failed to disconnect channel.");
       }
     } catch {
-      showToast('Network error disconnecting channel.');
+      showToast("Network error disconnecting channel.");
     }
   };
 
@@ -223,9 +257,14 @@ export default function MarketingPage() {
     setUtmSource(source);
     setUtmMedium(medium);
     if (nameHint) {
-      setUtmCampaign(nameHint.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'campaign_2026');
+      setUtmCampaign(
+        nameHint
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_")
+          .replace(/^_|_$/g, "") || "campaign_2026"
+      );
     }
-    setActiveTab('utm');
+    setActiveTab("utm");
     showToast(`Loaded ${source} / ${medium} into UTM Campaign Link Builder.`);
   };
 
@@ -234,9 +273,9 @@ export default function MarketingPage() {
     if (!cmpName.trim()) return;
     setIsCreatingCampaign(true);
     try {
-      const res = await fetch('/api/marketing/campaigns', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/marketing/campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: cmpName,
           channel: cmpChannel,
@@ -249,14 +288,14 @@ export default function MarketingPage() {
       if (res.ok && data.success) {
         showToast(data.message);
         setCreateCampaignOpen(false);
-        setCmpName('');
-        setActiveTab('campaigns');
+        setCmpName("");
+        setActiveTab("campaigns");
         await fetchData();
       } else {
-        showToast(data.error || 'Failed to create campaign.');
+        showToast(data.error || "Failed to create campaign.");
       }
     } catch {
-      showToast('Network error creating campaign.');
+      showToast("Network error creating campaign.");
     } finally {
       setIsCreatingCampaign(false);
     }
@@ -267,13 +306,13 @@ export default function MarketingPage() {
     if (!newCode.trim()) return;
 
     try {
-      const res = await fetch('/api/marketing/discounts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/marketing/discounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code: newCode,
           type: newType,
-          value: newType === 'fixed_amount' ? newValue * 100 : newValue,
+          value: newType === "fixed_amount" ? newValue * 100 : newValue,
           stackingRule: newStacking,
         }),
       });
@@ -282,18 +321,18 @@ export default function MarketingPage() {
       if (res.ok && data.success) {
         showToast(data.message);
         setCreateDiscountOpen(false);
-        setNewCode('');
+        setNewCode("");
         await fetchData();
       } else {
-        showToast(data.error || 'Failed to create discount.');
+        showToast(data.error || "Failed to create discount.");
       }
     } catch {
-      showToast('Network error creating discount.');
+      showToast("Network error creating discount.");
     }
   };
 
   const filteredChannels = catalog.filter((item) => {
-    const matchesCat = categoryFilter === 'all' || item.category === categoryFilter;
+    const matchesCat = categoryFilter === "all" || item.category === categoryFilter;
     const q = channelSearch.toLowerCase().trim();
     const matchesQ =
       !q ||
@@ -306,24 +345,24 @@ export default function MarketingPage() {
   const campaignChannelOptions = Array.from(
     new Set([
       ...connectedChannels.map((c) => c.platformName || c.name),
-      'Meta Ads (Instagram & Facebook)',
-      'Google Ads & Shopping',
-      'Amazon Ads (Sponsored Products)',
-      'Flipkart Ads (PLA & PCA)',
-      'WhatsApp Business API (CRM)',
+      "Meta Ads (Instagram & Facebook)",
+      "Google Ads & Shopping",
+      "Amazon Ads (Sponsored Products)",
+      "Flipkart Ads (PLA & PCA)",
+      "WhatsApp Business API (CRM)",
     ])
   ).slice(0, 6);
 
-  const categoryBadgeLabel = (cat: MarketingChannelDefinition['category']) => {
+  const categoryBadgeLabel = (cat: MarketingChannelDefinition["category"]) => {
     switch (cat) {
-      case 'paid_social_search':
-        return 'Paid Social & Search';
-      case 'marketplace_ads':
-        return 'Marketplace Ads';
-      case 'messaging_crm':
-        return 'WhatsApp & Email';
-      case 'analytics_affiliates':
-        return 'Analytics & Affiliates';
+      case "paid_social_search":
+        return "Paid Social & Search";
+      case "marketplace_ads":
+        return "Marketplace Ads";
+      case "messaging_crm":
+        return "WhatsApp & Email";
+      case "analytics_affiliates":
+        return "Analytics & Affiliates";
     }
   };
 
@@ -352,7 +391,8 @@ export default function MarketingPage() {
             Marketing Channels, Campaigns &amp; Promotions
           </h1>
           <p className="mt-0.5 text-sm text-zinc-600">
-            Connect Meta Ads, Google Ads, Amazon/Flipkart/Meesho Ads, WhatsApp CRM, Klaviyo, and Creators to track true blended ROAS &amp; CAC.
+            Connect Meta Ads, Google Ads, Amazon/Flipkart/Meesho Ads, WhatsApp CRM, Klaviyo, and
+            Creators to track true blended ROAS &amp; CAC.
           </p>
         </div>
 
@@ -378,14 +418,14 @@ export default function MarketingPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           title="Total Ad Spend"
-          value={`$${(summary.totalAdSpendMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
-          description={`${connectedChannels.length} connected channel${connectedChannels.length === 1 ? '' : 's'}`}
+          value={`$${(summary.totalAdSpendMinor / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+          description={`${connectedChannels.length} connected channel${connectedChannels.length === 1 ? "" : "s"}`}
           icon={<DollarSign className="h-5 w-5 text-black" />}
         />
         <KpiCard
           title="Attributed Revenue"
-          value={`$${(summary.totalAttributedRevenueMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
-          description={`Across ${campaigns.length} tracked campaign${campaigns.length === 1 ? '' : 's'}`}
+          value={`$${(summary.totalAttributedRevenueMinor / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+          description={`Across ${campaigns.length} tracked campaign${campaigns.length === 1 ? "" : "s"}`}
           icon={<TrendingUp className="h-5 w-5 text-emerald-600" />}
         />
         <KpiCard
@@ -405,11 +445,11 @@ export default function MarketingPage() {
       {/* Navigation Tabs (Wrap cleanly, no horizontal scroll) */}
       <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200">
         <button
-          onClick={() => setActiveTab('channels')}
+          onClick={() => setActiveTab("channels")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'channels'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "channels"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <Radio className="h-4 w-4" />
@@ -417,11 +457,11 @@ export default function MarketingPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('connected')}
+          onClick={() => setActiveTab("connected")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'connected'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "connected"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <Plug className="h-4 w-4 text-emerald-600" />
@@ -432,11 +472,11 @@ export default function MarketingPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('campaigns')}
+          onClick={() => setActiveTab("campaigns")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'campaigns'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "campaigns"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <Megaphone className="h-4 w-4" />
@@ -447,11 +487,11 @@ export default function MarketingPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('discounts')}
+          onClick={() => setActiveTab("discounts")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'discounts'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "discounts"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <Ticket className="h-4 w-4" />
@@ -462,11 +502,11 @@ export default function MarketingPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('utm')}
+          onClick={() => setActiveTab("utm")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'utm'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "utm"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <Link2 className="h-4 w-4" />
@@ -475,24 +515,24 @@ export default function MarketingPage() {
       </div>
 
       {/* Tab 1: Marketing Channels Directory */}
-      {activeTab === 'channels' && (
+      {activeTab === "channels" && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               {[
-                { id: 'all', label: 'All Marketing Channels' },
-                { id: 'paid_social_search', label: 'Paid Ads (Meta, Google, TikTok)' },
-                { id: 'marketplace_ads', label: 'Marketplace Ads (Amazon, Flipkart, Meesho)' },
-                { id: 'messaging_crm', label: 'WhatsApp & Email CRM' },
-                { id: 'analytics_affiliates', label: 'GA4 & Affiliates' },
+                { id: "all", label: "All Marketing Channels" },
+                { id: "paid_social_search", label: "Paid Ads (Meta, Google, TikTok)" },
+                { id: "marketplace_ads", label: "Marketplace Ads (Amazon, Flipkart, Meesho)" },
+                { id: "messaging_crm", label: "WhatsApp & Email CRM" },
+                { id: "analytics_affiliates", label: "GA4 & Affiliates" },
               ].map((cat) => (
                 <button
                   key={cat.id}
                   onClick={() => setCategoryFilter(cat.id)}
                   className={`rounded-lg px-3 py-1.5 font-bold border transition-colors ${
                     categoryFilter === cat.id
-                      ? 'bg-black text-white border-black'
-                      : 'bg-white text-zinc-600 border-zinc-200 hover:border-black hover:text-black'
+                      ? "bg-black text-white border-black"
+                      : "bg-white text-zinc-600 border-zinc-200 hover:border-black hover:text-black"
                   }`}
                 >
                   {cat.label}
@@ -531,7 +571,9 @@ export default function MarketingPage() {
                           {count} Connected
                         </span>
                       ) : (
-                        <span className="text-[10px] font-semibold text-zinc-500">{item.region}</span>
+                        <span className="text-[10px] font-semibold text-zinc-500">
+                          {item.region}
+                        </span>
                       )}
                     </div>
 
@@ -553,7 +595,9 @@ export default function MarketingPage() {
                   <div className="pt-3 border-t border-zinc-100 flex items-center justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() => handleUseInUtm(item.defaultUtmSource, item.defaultUtmMedium, item.shortName)}
+                      onClick={() =>
+                        handleUseInUtm(item.defaultUtmSource, item.defaultUtmMedium, item.shortName)
+                      }
                       className="text-[11px] font-bold text-zinc-600 hover:text-black underline underline-offset-2"
                     >
                       Use in UTM
@@ -563,7 +607,7 @@ export default function MarketingPage() {
                       onClick={() => openConnectModal(item)}
                       className="rounded-lg bg-black px-3.5 py-1.5 text-xs font-bold text-white hover:bg-zinc-800 transition-colors"
                     >
-                      {count > 0 ? 'Add Account' : `Connect ${item.shortName}`}
+                      {count > 0 ? "Add Account" : `Connect ${item.shortName}`}
                     </button>
                   </div>
                 </div>
@@ -574,16 +618,17 @@ export default function MarketingPage() {
       )}
 
       {/* Tab 2: Connected Marketing Accounts */}
-      {activeTab === 'connected' && (
+      {activeTab === "connected" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {connectedChannels.length === 0 ? (
             <div className="col-span-full rounded-xl border border-zinc-200 bg-white p-8 text-center space-y-3">
               <p className="text-sm font-bold text-black">No Marketing Channels Connected Yet</p>
               <p className="text-xs text-zinc-600">
-                Choose a platform from the Marketing Channels directory to start syncing spend and ROAS.
+                Choose a platform from the Marketing Channels directory to start syncing spend and
+                ROAS.
               </p>
               <button
-                onClick={() => setActiveTab('channels')}
+                onClick={() => setActiveTab("channels")}
                 className="rounded-lg bg-black px-4 py-2 text-xs font-bold text-white hover:bg-zinc-800"
               >
                 Browse Marketing Channels
@@ -591,7 +636,10 @@ export default function MarketingPage() {
             </div>
           ) : (
             connectedChannels.map((ch) => (
-              <div key={ch.id} className="rounded-xl border border-zinc-200 bg-white p-5 space-y-4 shadow-sm">
+              <div
+                key={ch.id}
+                className="rounded-xl border border-zinc-200 bg-white p-5 space-y-4 shadow-sm"
+              >
                 <div className="flex items-start justify-between">
                   <div>
                     <div className="flex items-center gap-2">
@@ -608,7 +656,8 @@ export default function MarketingPage() {
                     </div>
                     <h3 className="text-base font-bold text-black mt-1">{ch.name}</h3>
                     <p className="text-xs text-zinc-500 font-medium">
-                      Account ID: <span className="font-mono text-black">{ch.accountId}</span> &bull; Last synced: {ch.lastSyncAt}
+                      Account ID: <span className="font-mono text-black">{ch.accountId}</span>{" "}
+                      &bull; Last synced: {ch.lastSyncAt}
                     </p>
                   </div>
 
@@ -623,15 +672,25 @@ export default function MarketingPage() {
 
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   <div className="rounded-lg bg-white p-2.5 border border-zinc-200">
-                    <p className="text-[10px] text-zinc-500 font-semibold uppercase">Synced Spend</p>
+                    <p className="text-[10px] text-zinc-500 font-semibold uppercase">
+                      Synced Spend
+                    </p>
                     <p className="text-sm font-bold font-mono text-black mt-0.5">
-                      ${(Number(ch.adSpendSyncedMinor || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      $
+                      {(Number(ch.adSpendSyncedMinor || 0) / 100).toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                      })}
                     </p>
                   </div>
                   <div className="rounded-lg bg-white p-2.5 border border-zinc-200">
-                    <p className="text-[10px] text-zinc-500 font-semibold uppercase">Attributed Rev</p>
+                    <p className="text-[10px] text-zinc-500 font-semibold uppercase">
+                      Attributed Rev
+                    </p>
                     <p className="text-sm font-bold font-mono text-emerald-600 mt-0.5">
-                      ${(Number(ch.attributedRevenueMinor || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      $
+                      {(Number(ch.attributedRevenueMinor || 0) / 100).toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                      })}
                     </p>
                   </div>
                   <div className="rounded-lg bg-white p-2.5 border border-zinc-200">
@@ -657,8 +716,10 @@ export default function MarketingPage() {
                     onClick={() => handleSyncChannel(ch.id)}
                     className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1 font-bold text-black hover:bg-zinc-100 transition-colors shadow-xs disabled:opacity-50"
                   >
-                    <RefreshCw className={`h-3 w-3 ${syncingChannelId === ch.id ? 'animate-spin' : ''}`} />
-                    <span>{syncingChannelId === ch.id ? 'Syncing...' : 'Sync Spend & ROAS'}</span>
+                    <RefreshCw
+                      className={`h-3 w-3 ${syncingChannelId === ch.id ? "animate-spin" : ""}`}
+                    />
+                    <span>{syncingChannelId === ch.id ? "Syncing..." : "Sync Spend & ROAS"}</span>
                   </button>
                 </div>
               </div>
@@ -668,7 +729,7 @@ export default function MarketingPage() {
       )}
 
       {/* Tab 3: Campaigns */}
-      {activeTab === 'campaigns' && (
+      {activeTab === "campaigns" && (
         <div className="space-y-4">
           <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden shadow-sm">
             <table className="w-full text-left text-sm bg-white">
@@ -695,10 +756,16 @@ export default function MarketingPage() {
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-mono font-bold text-black">
-                      ${(cmp.adSpendMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      $
+                      {(cmp.adSpendMinor / 100).toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                      })}
                     </td>
                     <td className="py-3.5 px-4 font-mono text-emerald-600 font-bold">
-                      ${(cmp.attributedRevenueMinor / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      $
+                      {(cmp.attributedRevenueMinor / 100).toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                      })}
                     </td>
                     <td className="py-3.5 px-4 font-mono font-bold text-black">{cmp.roas}x</td>
                     <td className="py-3.5 px-4 font-mono text-zinc-700">
@@ -716,136 +783,22 @@ export default function MarketingPage() {
       )}
 
       {/* Tab 4: Discounts & Stacking */}
-      {activeTab === 'discounts' && (
-        <div className="space-y-4">
-          <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden shadow-sm">
-            <table className="w-full text-left text-sm bg-white">
-              <thead className="border-b border-zinc-200 bg-white text-xs font-bold text-black uppercase tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">Coupon Code</th>
-                  <th className="py-3 px-4">Discount Type</th>
-                  <th className="py-3 px-4">Value</th>
-                  <th className="py-3 px-4">Min Spend</th>
-                  <th className="py-3 px-4">Stacking Policy</th>
-                  <th className="py-3 px-4">Usage</th>
-                  <th className="py-3 px-4 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-200 font-medium bg-white">
-                {discounts.map((d) => (
-                  <tr key={d.id} className="hover:bg-zinc-50 transition-colors bg-white">
-                    <td className="py-3.5 px-4 font-mono font-bold text-black">{d.code}</td>
-                    <td className="py-3.5 px-4 text-xs text-zinc-600 capitalize font-medium">{d.type.replace('_', ' ')}</td>
-                    <td className="py-3.5 px-4 font-mono font-bold text-black">
-                      {d.type === 'percentage'
-                        ? `${d.value}% Off`
-                        : d.type === 'fixed_amount'
-                        ? `$${(d.value / 100).toFixed(2)} Off`
-                        : d.type === 'free_shipping'
-                        ? 'Free Shipping'
-                        : 'Tiered Threshold'}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-zinc-600 font-medium">
-                      {d.minSpendMinor ? `$${(d.minSpendMinor / 100).toFixed(2)}` : 'None'}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      {d.stackingRule === 'exclusive' ? (
-                        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-red-600 border border-red-500">
-                          Exclusive (No Stacking)
-                        </span>
-                      ) : d.stackingRule === 'stackable_with_shipping' ? (
-                        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-orange-600 border border-orange-400">
-                          Stacks with Shipping
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-500">
-                          Unrestricted Stacking
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-black font-semibold">
-                      {d.currentUsageCount || 0} / {d.maxUsageTotal || '∞'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <span className="rounded bg-white border border-zinc-300 text-[11px] font-bold text-black px-2 py-0.5">Active</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      {activeTab === "discounts" && <DiscountsTab discounts={discounts} />}
 
       {/* Tab 5: UTM Link Builder */}
-      {activeTab === 'utm' && (
-        <div className="rounded-xl border border-zinc-200 bg-white p-6 space-y-5 shadow-sm">
-          <div>
-            <h3 className="text-base font-bold text-black">Marketing Campaign Link Builder</h3>
-            <p className="text-xs text-zinc-600 mt-0.5 font-medium">
-              Generate standardized UTM links for Meta, Google, Amazon/Flipkart Ads, WhatsApp CRM, Klaviyo, and Creators.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div>
-              <label className="block text-black font-bold mb-1">Destination URL:</label>
-              <input
-                type="text"
-                value={utmBaseUrl}
-                onChange={(e) => setUtmBaseUrl(e.target.value)}
-                className="w-full rounded-lg bg-white border border-zinc-300 p-2.5 text-black font-mono focus:border-black focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-black font-bold mb-1">Campaign Name (utm_campaign):</label>
-              <input
-                type="text"
-                value={utmCampaign}
-                onChange={(e) => setUtmCampaign(e.target.value)}
-                className="w-full rounded-lg bg-white border border-zinc-300 p-2.5 text-black font-mono focus:border-black focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-black font-bold mb-1">Source (utm_source):</label>
-              <input
-                type="text"
-                value={utmSource}
-                onChange={(e) => setUtmSource(e.target.value)}
-                placeholder="instagram, google, whatsapp, amazon_ads"
-                className="w-full rounded-lg bg-white border border-zinc-300 p-2.5 text-black font-mono focus:border-black focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-black font-bold mb-1">Medium (utm_medium):</label>
-              <input
-                type="text"
-                value={utmMedium}
-                onChange={(e) => setUtmMedium(e.target.value)}
-                placeholder="paid_social, cpc, crm_broadcast, email"
-                className="w-full rounded-lg bg-white border border-zinc-300 p-2.5 text-black font-mono focus:border-black focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="rounded-lg bg-zinc-50 p-4 border border-zinc-200 space-y-2">
-            <span className="text-xs font-bold text-black">Generated Tracking Link:</span>
-            <div className="flex items-center justify-between gap-3 font-mono text-xs text-black bg-white p-2.5 rounded border border-zinc-300 break-all">
-              <span>{utmGenerated}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(utmGenerated);
-                  showToast('Tracking URL copied to clipboard!');
-                }}
-                className="flex items-center gap-1 rounded bg-black hover:bg-zinc-800 text-white px-3 py-1 text-xs font-bold whitespace-nowrap shadow-xs transition-colors"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                <span>Copy</span>
-              </button>
-            </div>
-          </div>
-        </div>
+      {activeTab === "utm" && (
+        <UtmBuilderTab
+          utmBaseUrl={utmBaseUrl}
+          utmCampaign={utmCampaign}
+          utmSource={utmSource}
+          utmMedium={utmMedium}
+          utmGenerated={utmGenerated}
+          onBaseUrlChange={setUtmBaseUrl}
+          onCampaignChange={setUtmCampaign}
+          onSourceChange={setUtmSource}
+          onMediumChange={setUtmMedium}
+          onCopySuccess={() => showToast("Tracking URL copied to clipboard!")}
+        />
       )}
 
       {/* Dedicated Single-Channel Connect Modal (Locked to chosen platform, no dropdowns, no scrolling) */}
@@ -856,7 +809,9 @@ export default function MarketingPage() {
               <div className="flex items-center gap-2">
                 <Radio className="h-4 w-4 text-black" />
                 <div>
-                  <h3 className="text-base font-bold text-black">Connect {connectModalChannel.shortName}</h3>
+                  <h3 className="text-base font-bold text-black">
+                    Connect {connectModalChannel.shortName}
+                  </h3>
                   <p className="text-[11px] text-zinc-500">{connectModalChannel.name}</p>
                 </div>
               </div>
@@ -883,7 +838,9 @@ export default function MarketingPage() {
 
               {connectModalChannel.trackingModes.length > 0 && (
                 <div>
-                  <label className="block font-bold text-black mb-1.5">Attribution / Tracking Mode</label>
+                  <label className="block font-bold text-black mb-1.5">
+                    Attribution / Tracking Mode
+                  </label>
                   <div className="flex flex-wrap gap-1.5">
                     {connectModalChannel.trackingModes.map((mode) => (
                       <button
@@ -892,8 +849,8 @@ export default function MarketingPage() {
                         onClick={() => setChannelTrackingMode(mode)}
                         className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
                           channelTrackingMode === mode
-                            ? 'bg-black text-white border-black'
-                            : 'bg-white text-zinc-700 border-zinc-200 hover:border-black hover:text-black'
+                            ? "bg-black text-white border-black"
+                            : "bg-white text-zinc-700 border-zinc-200 hover:border-black hover:text-black"
                         }`}
                       >
                         {mode}
@@ -905,7 +862,9 @@ export default function MarketingPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-black mb-1">{connectModalChannel.accountIdLabel}</label>
+                  <label className="block font-bold text-black mb-1">
+                    {connectModalChannel.accountIdLabel}
+                  </label>
                   <input
                     type="text"
                     required
@@ -916,7 +875,9 @@ export default function MarketingPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-black mb-1">{connectModalChannel.tokenLabel}</label>
+                  <label className="block font-bold text-black mb-1">
+                    {connectModalChannel.tokenLabel}
+                  </label>
                   <input
                     type="password"
                     value={channelToken}
@@ -940,7 +901,9 @@ export default function MarketingPage() {
                   disabled={isConnectingChannel}
                   className="rounded-lg bg-black px-5 py-1.5 font-bold text-white hover:bg-zinc-800 disabled:opacity-50 transition-colors shadow-sm"
                 >
-                  {isConnectingChannel ? 'Connecting...' : `Connect ${connectModalChannel.shortName}`}
+                  {isConnectingChannel
+                    ? "Connecting..."
+                    : `Connect ${connectModalChannel.shortName}`}
                 </button>
               </div>
             </form>
@@ -985,8 +948,8 @@ export default function MarketingPage() {
                       onClick={() => setCmpChannel(chOption)}
                       className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
                         cmpChannel === chOption
-                          ? 'bg-black text-white border-black'
-                          : 'bg-white text-zinc-700 border-zinc-200 hover:border-black hover:text-black'
+                          ? "bg-black text-white border-black"
+                          : "bg-white text-zinc-700 border-zinc-200 hover:border-black hover:text-black"
                       }`}
                     >
                       {chOption}
@@ -1044,7 +1007,7 @@ export default function MarketingPage() {
                   disabled={isCreatingCampaign}
                   className="rounded-lg bg-black px-5 py-1.5 font-bold text-white hover:bg-zinc-800 disabled:opacity-50 transition-colors shadow-sm"
                 >
-                  {isCreatingCampaign ? 'Saving...' : 'Save Campaign'}
+                  {isCreatingCampaign ? "Saving..." : "Save Campaign"}
                 </button>
               </div>
             </form>
@@ -1083,18 +1046,20 @@ export default function MarketingPage() {
                 <label className="block font-bold text-black mb-1">Discount Type:</label>
                 <div className="flex flex-wrap gap-1.5">
                   {[
-                    { id: 'percentage', label: 'Percentage (%)' },
-                    { id: 'fixed_amount', label: 'Fixed Amount ($)' },
-                    { id: 'free_shipping', label: 'Free Shipping' },
+                    { id: "percentage", label: "Percentage (%)" },
+                    { id: "fixed_amount", label: "Fixed Amount ($)" },
+                    { id: "free_shipping", label: "Free Shipping" },
                   ].map((opt) => (
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setNewType(opt.id as any)}
+                      onClick={() =>
+                        setNewType(opt.id as "percentage" | "fixed_amount" | "free_shipping")
+                      }
                       className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                         newType === opt.id
-                          ? 'bg-black text-white border-black'
-                          : 'bg-white text-zinc-700 border-zinc-200 hover:border-black hover:text-black'
+                          ? "bg-black text-white border-black"
+                          : "bg-white text-zinc-700 border-zinc-200 hover:border-black hover:text-black"
                       }`}
                     >
                       {opt.label}
@@ -1103,10 +1068,10 @@ export default function MarketingPage() {
                 </div>
               </div>
 
-              {newType !== 'free_shipping' && (
+              {newType !== "free_shipping" && (
                 <div>
                   <label className="block font-bold text-black mb-1">
-                    {newType === 'percentage' ? 'Percentage Off (%):' : 'Amount Off ($):'}
+                    {newType === "percentage" ? "Percentage Off (%):" : "Amount Off ($):"}
                   </label>
                   <input
                     type="number"
@@ -1122,18 +1087,22 @@ export default function MarketingPage() {
                 <label className="block font-bold text-black mb-1">Stacking Rule Policy:</label>
                 <div className="flex flex-wrap gap-1.5">
                   {[
-                    { id: 'stackable_with_shipping', label: 'Stack w/ Shipping' },
-                    { id: 'exclusive', label: 'Exclusive' },
-                    { id: 'unrestricted', label: 'Unrestricted' },
+                    { id: "stackable_with_shipping", label: "Stack w/ Shipping" },
+                    { id: "exclusive", label: "Exclusive" },
+                    { id: "unrestricted", label: "Unrestricted" },
                   ].map((rule) => (
                     <button
                       key={rule.id}
                       type="button"
-                      onClick={() => setNewStacking(rule.id as any)}
+                      onClick={() =>
+                        setNewStacking(
+                          rule.id as "exclusive" | "stackable_with_shipping" | "unrestricted"
+                        )
+                      }
                       className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                         newStacking === rule.id
-                          ? 'bg-black text-white border-black'
-                          : 'bg-white text-zinc-700 border-zinc-200 hover:border-black hover:text-black'
+                          ? "bg-black text-white border-black"
+                          : "bg-white text-zinc-700 border-zinc-200 hover:border-black hover:text-black"
                       }`}
                     >
                       {rule.label}

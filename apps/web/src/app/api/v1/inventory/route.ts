@@ -1,17 +1,17 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { db } from '@storefront-ops/db';
-import { authenticatePublicApiKey } from '@/lib/auth/api-key-auth';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { db } from "@storefront-ops/db";
+import { authenticatePublicApiKey } from "@/lib/auth/api-key-auth";
 
 const adjustSchema = z.object({
   sku: z.string().min(1),
   delta: z.number().int(),
-  reason: z.string().default('correction'),
+  reason: z.string().default("correction"),
 });
 
 export async function GET(request: Request) {
   await db.hydrateFromPostgresAsync();
-  const auth = authenticatePublicApiKey(request, 'inventory:read');
+  const auth = authenticatePublicApiKey(request, "inventory:read");
   if (!auth.authenticated) {
     return auth.response;
   }
@@ -35,9 +35,9 @@ export async function GET(request: Request) {
     },
     {
       headers: {
-        'X-RateLimit-Limit': String(auth.rateLimit.limit),
-        'X-RateLimit-Remaining': String(auth.rateLimit.remaining),
-        'X-RateLimit-Reset': String(auth.rateLimit.resetUnixSeconds),
+        "X-RateLimit-Limit": String(auth.rateLimit.limit),
+        "X-RateLimit-Remaining": String(auth.rateLimit.remaining),
+        "X-RateLimit-Reset": String(auth.rateLimit.resetUnixSeconds),
       },
     }
   );
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   await db.hydrateFromPostgresAsync();
-  const auth = authenticatePublicApiKey(request, 'inventory:write');
+  const auth = authenticatePublicApiKey(request, "inventory:write");
   if (!auth.authenticated) {
     return auth.response;
   }
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     const parsed = adjustSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Invalid inventory adjustment payload', details: parsed.error.format() },
+        { error: "Invalid inventory adjustment payload", details: parsed.error.format() },
         { status: 400 }
       );
     }
@@ -84,14 +84,14 @@ export async function POST(request: Request) {
       },
       {
         headers: {
-          'X-RateLimit-Limit': String(auth.rateLimit.limit),
-          'X-RateLimit-Remaining': String(auth.rateLimit.remaining),
-          'X-RateLimit-Reset': String(auth.rateLimit.resetUnixSeconds),
+          "X-RateLimit-Limit": String(auth.rateLimit.limit),
+          "X-RateLimit-Remaining": String(auth.rateLimit.remaining),
+          "X-RateLimit-Reset": String(auth.rateLimit.resetUnixSeconds),
         },
       }
     );
   } catch (err) {
-    console.error('Public API v1 inventory error:', err);
-    return NextResponse.json({ error: 'Failed to adjust inventory' }, { status: 500 });
+    console.error("Public API v1 inventory error:", err);
+    return NextResponse.json({ error: "Failed to adjust inventory" }, { status: 500 });
   }
 }

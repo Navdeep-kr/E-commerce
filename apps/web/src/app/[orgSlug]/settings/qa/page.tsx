@@ -1,126 +1,120 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useParams } from 'next/navigation';
-import {
-  CheckCircle2,
-  ShieldCheck,
-  Play,
-  RotateCw,
-  Layers,
-  ArrowRight,
-  Sparkles,
-  Users,
-  Database,
-  Truck,
-  ShoppingCart,
-  Receipt,
-  MessageSquare,
-  FileCheck,
-} from 'lucide-react';
+import { CheckCircle2, FileCheck, Play, RotateCw } from "lucide-react";
+import { useState } from "react";
 
 export default function QaAcceptancePage() {
-  const routeParams = useParams();
-  const orgSlug = (routeParams?.orgSlug as string) || 'acme-commerce';
   const [isRunning, setIsRunning] = useState(false);
-  const [lastRunTimestamp, setLastRunTimestamp] = useState('Just now');
+  const [lastRunTimestamp, setLastRunTimestamp] = useState("Just now");
 
   const journeys = [
     {
       id: 1,
-      title: 'Journey 1: Authentication & RBAC Guard Matrix',
-      description: 'Session token validation, role isolation, and route guard matrix preventing unauthorized access.',
-      role: 'All Personas',
-      latency: '1.6ms',
-      status: 'PASS',
+      title: "Journey 1: Authentication & RBAC Guard Matrix",
+      description:
+        "Session token validation, role isolation, and route guard matrix preventing unauthorized access.",
+      role: "All Personas",
+      latency: "1.6ms",
+      status: "PASS",
     },
     {
       id: 2,
-      title: 'Journey 2: Catalog Variant & Bin Location Placement',
-      description: 'Multi-variant creation with barcode uniqueness and alphanumeric warehouse bin sequencing (A-02-14).',
-      role: 'Planner / Warehouse',
-      latency: '0.2ms',
-      status: 'PASS',
+      title: "Journey 2: Catalog Variant & Bin Location Placement",
+      description:
+        "Multi-variant creation with barcode uniqueness and alphanumeric warehouse bin sequencing (A-02-14).",
+      role: "Planner / Warehouse",
+      latency: "0.2ms",
+      status: "PASS",
     },
     {
       id: 3,
-      title: 'Journey 3: CSV Stock Ingestion & Append-Only Ledger',
-      description: 'Streaming CSV parser converting decimal strings into minor units and verifying available = on_hand - committed.',
-      role: 'Planner',
-      latency: '0.5ms',
-      status: 'PASS',
+      title: "Journey 3: CSV Stock Ingestion & Append-Only Ledger",
+      description:
+        "Streaming CSV parser converting decimal strings into minor units and verifying available = on_hand - committed.",
+      role: "Planner",
+      latency: "0.5ms",
+      status: "PASS",
     },
     {
       id: 4,
-      title: 'Journey 4: Webhook Ingestion & Minor Units Normalization',
-      description: 'Shopify HMAC-SHA256 signature verification and order normalization into integer cents.',
-      role: 'System / Integrations',
-      latency: '2.4ms',
-      status: 'PASS',
+      title: "Journey 4: Webhook Ingestion & Minor Units Normalization",
+      description:
+        "Shopify HMAC-SHA256 signature verification and order normalization into integer cents.",
+      role: "System / Integrations",
+      latency: "2.4ms",
+      status: "PASS",
     },
     {
       id: 5,
-      title: 'Journey 5: Wave Pick Path & Pack Station Scanner',
-      description: 'Natural collation sorting eliminating aisle backtracking and barcode scanning verification chime/buzz.',
-      role: 'Fulfillment',
-      latency: '12.8ms',
-      status: 'PASS',
+      title: "Journey 5: Wave Pick Path & Pack Station Scanner",
+      description:
+        "Natural collation sorting eliminating aisle backtracking and barcode scanning verification chime/buzz.",
+      role: "Fulfillment",
+      latency: "12.8ms",
+      status: "PASS",
     },
     {
       id: 6,
-      title: 'Journey 6: Multi-Carrier Rate Shopping & Tracking Dispatch',
-      description: 'Dynamic carrier rate shopping (USPS/UPS/FedEx) and transactional tracking link dispatch.',
-      role: 'Fulfillment / Customer',
-      latency: '0.6ms',
-      status: 'PASS',
+      title: "Journey 6: Multi-Carrier Rate Shopping & Tracking Dispatch",
+      description:
+        "Dynamic carrier rate shopping (USPS/UPS/FedEx) and transactional tracking link dispatch.",
+      role: "Fulfillment / Customer",
+      latency: "0.6ms",
+      status: "PASS",
     },
     {
       id: 7,
-      title: 'Journey 7: Customer Return Portal & Receiving Restock',
-      description: '30-day window check, final-sale exclusion, label generation, and warehouse intake restock.',
-      role: 'Customer / Support',
-      latency: '0.3ms',
-      status: 'PASS',
+      title: "Journey 7: Customer Return Portal & Receiving Restock",
+      description:
+        "30-day window check, final-sale exclusion, label generation, and warehouse intake restock.",
+      role: "Customer / Support",
+      latency: "0.3ms",
+      status: "PASS",
     },
     {
       id: 8,
-      title: 'Journey 8: PO Velocity Reorder & Landed-Cost Engine',
-      description: 'Blended 7d/30d sales velocity forecast and proportional landed freight/customs allocation down to exact cent.',
-      role: 'Planner / Finance',
-      latency: '0.5ms',
-      status: 'PASS',
+      title: "Journey 8: PO Velocity Reorder & Landed-Cost Engine",
+      description:
+        "Blended 7d/30d sales velocity forecast and proportional landed freight/customs allocation down to exact cent.",
+      role: "Planner / Finance",
+      latency: "0.5ms",
+      status: "PASS",
     },
     {
       id: 9,
-      title: 'Journey 9: Double-Entry Ledger & P&L Drill-Down',
-      description: 'Double-entry balance (sum debits === sum credits), P&L compilation, and zero-drift payout reconciliation.',
-      role: 'Finance',
-      latency: '0.3ms',
-      status: 'PASS',
+      title: "Journey 9: Double-Entry Ledger & P&L Drill-Down",
+      description:
+        "Double-entry balance (sum debits === sum credits), P&L compilation, and zero-drift payout reconciliation.",
+      role: "Finance",
+      latency: "0.3ms",
+      status: "PASS",
     },
     {
       id: 10,
-      title: 'Journey 10: Support Ticket & Copilot Macro Reply',
-      description: 'SLA countdown urgency evaluation, Customer 360 sidecar, and policy-compliant AI Copilot draft synthesis.',
-      role: 'Support Specialist',
-      latency: '0.5ms',
-      status: 'PASS',
+      title: "Journey 10: Support Ticket & Copilot Macro Reply",
+      description:
+        "SLA countdown urgency evaluation, Customer 360 sidecar, and policy-compliant AI Copilot draft synthesis.",
+      role: "Support Specialist",
+      latency: "0.5ms",
+      status: "PASS",
     },
     {
       id: 11,
-      title: 'Journey 11: Visual Automation Rule & Loop Prevention',
-      description: 'Low-stock event triggers reorder task with deduplication key and loop prevention halting depth > 3.',
-      role: 'Operations Lead',
-      latency: '0.5ms',
-      status: 'PASS',
+      title: "Journey 11: Visual Automation Rule & Loop Prevention",
+      description:
+        "Low-stock event triggers reorder task with deduplication key and loop prevention halting depth > 3.",
+      role: "Operations Lead",
+      latency: "0.5ms",
+      status: "PASS",
     },
     {
       id: 12,
-      title: 'Journey 12: GDPR Art. 17 Erasure & Tax Ledger Preservation',
-      description: 'Clean PII scrubbing across tables while preserving financial minor unit totals for statutory tax compliance.',
-      role: 'Privacy / Owner',
-      latency: '0.4ms',
-      status: 'PASS',
+      title: "Journey 12: GDPR Art. 17 Erasure & Tax Ledger Preservation",
+      description:
+        "Clean PII scrubbing across tables while preserving financial minor unit totals for statutory tax compliance.",
+      role: "Privacy / Owner",
+      latency: "0.4ms",
+      status: "PASS",
     },
   ];
 
@@ -146,7 +140,8 @@ export default function QaAcceptancePage() {
             </h1>
           </div>
           <p className="text-sm text-zinc-600 mt-1">
-            Continuous integration test pyramid verifying all 12 operational user flows and persona acceptance criteria.
+            Continuous integration test pyramid verifying all 12 operational user flows and persona
+            acceptance criteria.
           </p>
         </div>
 
@@ -206,9 +201,7 @@ export default function QaAcceptancePage() {
 
             <h3 className="font-bold text-sm text-black">{j.title}</h3>
 
-            <p className="text-xs text-zinc-600 leading-relaxed font-normal">
-              {j.description}
-            </p>
+            <p className="text-xs text-zinc-600 leading-relaxed font-normal">{j.description}</p>
           </div>
         ))}
       </div>

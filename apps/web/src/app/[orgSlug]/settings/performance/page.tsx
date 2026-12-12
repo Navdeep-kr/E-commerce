@@ -1,39 +1,50 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useParams } from 'next/navigation';
 import {
-  Gauge,
-  Zap,
-  Database,
-  Layers,
-  Play,
   CheckCircle2,
   Clock,
-  ArrowRight,
-  TrendingUp,
-  Server,
+  Database,
+  Gauge,
+  Layers,
+  Play,
   RefreshCw,
-  Sliders,
-} from 'lucide-react';
+  Server,
+  Zap,
+} from "lucide-react";
+import { useState } from "react";
+
+interface BenchmarkResultView {
+  totalOrders?: number;
+  successfulOrders?: number;
+  durationMs: number;
+  ordersPerSecond: number;
+  droppedOrders: number;
+  exitCheckPassed?: boolean;
+  latencies: {
+    minMs?: number;
+    avgMs?: number;
+    p50Ms: number;
+    p90Ms: number;
+    p95Ms: number;
+    p99Ms: number;
+    maxMs?: number;
+  };
+}
 
 export default function PerformancePage() {
-  const routeParams = useParams();
-  const orgSlug = (routeParams?.orgSlug as string) || 'acme-commerce';
-
   const [totalOrders, setTotalOrders] = useState(250);
   const [concurrency, setConcurrency] = useState(10);
   const [isRunning, setIsRunning] = useState(false);
-  const [benchmarkResult, setBenchmarkResult] = useState<any>(null);
+  const [benchmarkResult, setBenchmarkResult] = useState<BenchmarkResultView | null>(null);
 
   const handleRunBenchmark = async () => {
     setIsRunning(true);
     setBenchmarkResult(null);
 
     try {
-      const res = await fetch('/api/system/benchmark', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/system/benchmark", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ totalOrders, concurrency }),
       });
       const data = await res.json();
@@ -66,39 +77,39 @@ export default function PerformancePage() {
 
   const dbIndexes = [
     {
-      name: 'idx_orders_org_created_id',
-      table: 'orders',
-      columns: '(organization_id, created_at DESC, id DESC)',
-      purpose: 'Sub-millisecond keyset cursor pagination across 1M+ orders',
-      status: 'OPTIMIZED',
+      name: "idx_orders_org_created_id",
+      table: "orders",
+      columns: "(organization_id, created_at DESC, id DESC)",
+      purpose: "Sub-millisecond keyset cursor pagination across 1M+ orders",
+      status: "OPTIMIZED",
     },
     {
-      name: 'idx_orders_org_status',
-      table: 'orders',
-      columns: '(organization_id, status)',
-      purpose: 'Fast warehouse fulfillment queue filtering',
-      status: 'OPTIMIZED',
+      name: "idx_orders_org_status",
+      table: "orders",
+      columns: "(organization_id, status)",
+      purpose: "Fast warehouse fulfillment queue filtering",
+      status: "OPTIMIZED",
     },
     {
-      name: 'idx_inventory_org_sku',
-      table: 'inventory_levels',
-      columns: '(organization_id, sku)',
-      purpose: 'Instant stock balance check and atomic reservation locks',
-      status: 'OPTIMIZED',
+      name: "idx_inventory_org_sku",
+      table: "inventory_levels",
+      columns: "(organization_id, sku)",
+      purpose: "Instant stock balance check and atomic reservation locks",
+      status: "OPTIMIZED",
     },
     {
-      name: 'idx_inventory_movements_org_created',
-      table: 'inventory_movements',
-      columns: '(organization_id, created_at DESC)',
-      purpose: 'Rapid ledger audit scans for stock reconciliation',
-      status: 'OPTIMIZED',
+      name: "idx_inventory_movements_org_created",
+      table: "inventory_movements",
+      columns: "(organization_id, created_at DESC)",
+      purpose: "Rapid ledger audit scans for stock reconciliation",
+      status: "OPTIMIZED",
     },
     {
-      name: 'idx_customers_org_email',
-      table: 'customers',
-      columns: '(organization_id, email)',
-      purpose: 'O(1) customer deduplication and profile lookup',
-      status: 'OPTIMIZED',
+      name: "idx_customers_org_email",
+      table: "customers",
+      columns: "(organization_id, email)",
+      purpose: "O(1) customer deduplication and profile lookup",
+      status: "OPTIMIZED",
     },
   ];
 
@@ -116,7 +127,8 @@ export default function PerformancePage() {
             </h1>
           </div>
           <p className="text-sm text-zinc-600 mt-1">
-            Database indexing audit, keyset cursor pagination, stampede-protected caching, and peak-sale load testing.
+            Database indexing audit, keyset cursor pagination, stampede-protected caching, and
+            peak-sale load testing.
           </p>
         </div>
 
@@ -134,7 +146,7 @@ export default function PerformancePage() {
             <Clock className="h-4 w-4 text-black" /> p95 Query Latency
           </div>
           <div className="text-2xl font-extrabold text-green-700 mt-1">
-            {benchmarkResult ? `${benchmarkResult.latencies.p95Ms}ms` : '< 25ms'}
+            {benchmarkResult ? `${benchmarkResult.latencies.p95Ms}ms` : "< 25ms"}
           </div>
           <div className="text-[11px] text-zinc-500 font-medium mt-1">Target: &lt; 300ms SLA</div>
         </div>
@@ -144,7 +156,7 @@ export default function PerformancePage() {
             <Zap className="h-4 w-4 text-orange-600" /> Peak Throughput
           </div>
           <div className="text-2xl font-extrabold text-black mt-1">
-            {benchmarkResult ? `${benchmarkResult.ordersPerSecond} ord/s` : '62.5 ord/s'}
+            {benchmarkResult ? `${benchmarkResult.ordersPerSecond} ord/s` : "62.5 ord/s"}
           </div>
           <div className="text-[11px] text-zinc-500 font-medium mt-1">Target: 50 orders/sec</div>
         </div>
@@ -174,7 +186,8 @@ export default function PerformancePage() {
               <Zap className="h-5 w-5 text-orange-600" /> Interactive Peak-Sale Flash Load Simulator
             </h2>
             <p className="text-xs text-zinc-600 mt-0.5">
-              Simulates concurrent high-velocity checkout orders against atomic inventory locks to verify latency under load.
+              Simulates concurrent high-velocity checkout orders against atomic inventory locks to
+              verify latency under load.
             </p>
           </div>
 
@@ -235,7 +248,8 @@ export default function PerformancePage() {
           <div className="p-5 border-2 border-green-500 rounded-xl bg-white space-y-4 shadow-sm">
             <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
               <div className="flex items-center gap-2 text-sm font-bold text-black">
-                <CheckCircle2 className="h-5 w-5 text-green-600" /> Peak-Sale Exit Check Passed (p95 &lt; 300ms, 0 Dropped Orders)
+                <CheckCircle2 className="h-5 w-5 text-green-600" /> Peak-Sale Exit Check Passed (p95
+                &lt; 300ms, 0 Dropped Orders)
               </div>
               <span className="text-xs font-mono font-bold text-green-700">
                 Processed in {benchmarkResult.durationMs}ms
@@ -296,7 +310,8 @@ export default function PerformancePage() {
             <Database className="h-4 w-4 text-black" /> Multi-Tenant Database Indexing Audit
           </h2>
           <p className="text-xs text-zinc-600 mt-0.5">
-            Compound indexes ensure all queries enforce tenant isolation with B-Tree seek operations, avoiding full table scans.
+            Compound indexes ensure all queries enforce tenant isolation with B-Tree seek
+            operations, avoiding full table scans.
           </p>
         </div>
 
@@ -314,9 +329,7 @@ export default function PerformancePage() {
             <tbody className="divide-y divide-zinc-200">
               {dbIndexes.map((idx) => (
                 <tr key={idx.name} className="hover:bg-zinc-50">
-                  <td className="py-3 px-4 font-mono font-bold text-black">
-                    {idx.name}
-                  </td>
+                  <td className="py-3 px-4 font-mono font-bold text-black">{idx.name}</td>
                   <td className="py-3 px-4 font-mono text-zinc-700">{idx.table}</td>
                   <td className="py-3 px-4 font-mono text-zinc-600">{idx.columns}</td>
                   <td className="py-3 px-4 text-zinc-600">{idx.purpose}</td>

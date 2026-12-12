@@ -1,8 +1,8 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { CustomerService, type CustomerProfile } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { CustomerService, type CustomerProfile } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 const mergeSchema = z.object({
   primaryId: z.string().min(1),
@@ -34,14 +34,17 @@ const mergeSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const auth = await requireApiSession('customers', 'edit');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("customers", "edit");
+  if ("errorResponse" in auth) return auth.errorResponse;
 
   try {
     const body = await request.json();
     const parsed = mergeSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid merge payload', details: parsed.error.format() }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid merge payload", details: parsed.error.format() },
+        { status: 400 }
+      );
     }
 
     const { primaryId, secondaryId, primaryProfile, secondaryProfile } = parsed.data;
@@ -72,7 +75,7 @@ export async function POST(request: Request) {
       message: `Successfully merged "${secondaryProfile.email}" into "${primaryProfile.email}". Combined ${updatedPrimary.ordersCount} orders and $${(updatedPrimary.totalSpentMinor / 100).toFixed(2)} total spend.`,
     });
   } catch (error) {
-    console.error('Merge error:', error);
-    return NextResponse.json({ error: 'Failed to merge customer profiles' }, { status: 500 });
+    console.error("Merge error:", error);
+    return NextResponse.json({ error: "Failed to merge customer profiles" }, { status: 500 });
   }
 }

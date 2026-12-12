@@ -1,25 +1,22 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useParams } from 'next/navigation';
 import {
   Activity,
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Clock,
   Database,
+  ExternalLink,
   Flame,
   Layers,
-  Play,
-  RotateCw,
   Server,
   ShieldAlert,
-  Zap,
   Terminal,
-  BookOpen,
-  Check,
-  Clock,
-  ExternalLink
-} from 'lucide-react';
+  Zap,
+} from "lucide-react";
+import { useParams } from "next/navigation";
+import { useState } from "react";
 
 interface SimulationResult {
   scenario: string;
@@ -34,28 +31,118 @@ interface SimulationResult {
 
 export default function ObservabilityDashboardPage() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'runbooks' | 'simulator'>('overview');
+  const [activeTab, setActiveTab] = useState<"overview" | "runbooks" | "simulator">("overview");
   const [isSimulating, setIsSimulating] = useState(false);
   const [lastSimulation, setLastSimulation] = useState<SimulationResult | null>(null);
 
   const runbooksList = [
-    { code: 'RB-01', title: 'Database Connection Pool Exhaustion', severity: 'P1', trigger: 'db_pool_utilization > 90%', file: 'RB-01-database-connection-exhaustion.md' },
-    { code: 'RB-02', title: 'Shopify Webhook Signature Failures', severity: 'P1', trigger: 'shopify_signature_failure_rate > 10%', file: 'RB-02-shopify-webhook-signature-failures.md' },
-    { code: 'RB-03', title: 'Stripe Webhook Processing Lag & Outage', severity: 'P1', trigger: 'stripe_webhook_age > 15m', file: 'RB-03-stripe-webhook-outage.md' },
-    { code: 'RB-04', title: 'Carrier API Rate-Limit Breach & Failover', severity: 'P2', trigger: 'carrier_rate_limit_429s > 50', file: 'RB-04-carrier-api-rate-limit-breach.md' },
-    { code: 'RB-05', title: 'Inventory Oversell & Stock Reservation Deadlock', severity: 'P1', trigger: 'available_stock < 0 or deadlock', file: 'RB-05-inventory-oversell-deadlock.md' },
-    { code: 'RB-06', title: 'Inngest Job Queue Backlog & Processing Stall', severity: 'P2', trigger: 'queue_lag_seconds > 300s', file: 'RB-06-inngest-job-queue-backlog.md' },
-    { code: 'RB-07', title: 'Redis Cache Eviction Avalanche & Stampede', severity: 'P2', trigger: 'cache_hit_ratio < 65%', file: 'RB-07-redis-cache-eviction-avalanche.md' },
-    { code: 'RB-08', title: 'Cross-Tenant RLS Violation Alert', severity: 'P0', trigger: 'cross_tenant_access_attempt > 0', file: 'RB-08-cross-tenant-rls-violation-alert.md' },
-    { code: 'RB-09', title: 'Pack Station Scanner Latency & Offline Queueing', severity: 'P2', trigger: 'scan_latency > 200ms', file: 'RB-09-pack-station-scanner-latency.md' },
-    { code: 'RB-10', title: 'Payout Reconciliation Drift & Financial Imbalance', severity: 'P1', trigger: 'payout_drift_cents > 0', file: 'RB-10-payout-reconciliation-drift.md' },
-    { code: 'RB-11', title: 'GDPR / CCPA Erasure Request Failure', severity: 'P2', trigger: 'gdpr_erasure_status == failed', file: 'RB-11-gdpr-erasure-failure.md' },
-    { code: 'RB-12', title: 'Public REST API Rate-Limit Breach & DDoS Defense', severity: 'P1', trigger: 'requests_per_sec > 2000', file: 'RB-12-public-rest-api-ddos.md' },
-    { code: 'RB-13', title: 'Email & SMS Notification Delivery Drop', severity: 'P2', trigger: 'delivery_failure_rate > 10%', file: 'RB-13-email-sms-delivery-drop.md' },
-    { code: 'RB-14', title: 'Landed Cost Allocation Penny Drift', severity: 'P2', trigger: 'landed_cost_remainder_cents > 0', file: 'RB-14-landed-cost-penny-drift.md' },
-    { code: 'RB-15', title: 'AI Assistant Prompt Injection Surge & Abuse', severity: 'P1', trigger: 'injection_attempts_rate > 10/min', file: 'RB-15-ai-assistant-prompt-injection-surge.md' },
+    {
+      code: "RB-01",
+      title: "Database Connection Pool Exhaustion",
+      severity: "P1",
+      trigger: "db_pool_utilization > 90%",
+      file: "RB-01-database-connection-exhaustion.md",
+    },
+    {
+      code: "RB-02",
+      title: "Shopify Webhook Signature Failures",
+      severity: "P1",
+      trigger: "shopify_signature_failure_rate > 10%",
+      file: "RB-02-shopify-webhook-signature-failures.md",
+    },
+    {
+      code: "RB-03",
+      title: "Stripe Webhook Processing Lag & Outage",
+      severity: "P1",
+      trigger: "stripe_webhook_age > 15m",
+      file: "RB-03-stripe-webhook-outage.md",
+    },
+    {
+      code: "RB-04",
+      title: "Carrier API Rate-Limit Breach & Failover",
+      severity: "P2",
+      trigger: "carrier_rate_limit_429s > 50",
+      file: "RB-04-carrier-api-rate-limit-breach.md",
+    },
+    {
+      code: "RB-05",
+      title: "Inventory Oversell & Stock Reservation Deadlock",
+      severity: "P1",
+      trigger: "available_stock < 0 or deadlock",
+      file: "RB-05-inventory-oversell-deadlock.md",
+    },
+    {
+      code: "RB-06",
+      title: "Inngest Job Queue Backlog & Processing Stall",
+      severity: "P2",
+      trigger: "queue_lag_seconds > 300s",
+      file: "RB-06-inngest-job-queue-backlog.md",
+    },
+    {
+      code: "RB-07",
+      title: "Redis Cache Eviction Avalanche & Stampede",
+      severity: "P2",
+      trigger: "cache_hit_ratio < 65%",
+      file: "RB-07-redis-cache-eviction-avalanche.md",
+    },
+    {
+      code: "RB-08",
+      title: "Cross-Tenant RLS Violation Alert",
+      severity: "P0",
+      trigger: "cross_tenant_access_attempt > 0",
+      file: "RB-08-cross-tenant-rls-violation-alert.md",
+    },
+    {
+      code: "RB-09",
+      title: "Pack Station Scanner Latency & Offline Queueing",
+      severity: "P2",
+      trigger: "scan_latency > 200ms",
+      file: "RB-09-pack-station-scanner-latency.md",
+    },
+    {
+      code: "RB-10",
+      title: "Payout Reconciliation Drift & Financial Imbalance",
+      severity: "P1",
+      trigger: "payout_drift_cents > 0",
+      file: "RB-10-payout-reconciliation-drift.md",
+    },
+    {
+      code: "RB-11",
+      title: "GDPR / CCPA Erasure Request Failure",
+      severity: "P2",
+      trigger: "gdpr_erasure_status == failed",
+      file: "RB-11-gdpr-erasure-failure.md",
+    },
+    {
+      code: "RB-12",
+      title: "Public REST API Rate-Limit Breach & DDoS Defense",
+      severity: "P1",
+      trigger: "requests_per_sec > 2000",
+      file: "RB-12-public-rest-api-ddos.md",
+    },
+    {
+      code: "RB-13",
+      title: "Email & SMS Notification Delivery Drop",
+      severity: "P2",
+      trigger: "delivery_failure_rate > 10%",
+      file: "RB-13-email-sms-delivery-drop.md",
+    },
+    {
+      code: "RB-14",
+      title: "Landed Cost Allocation Penny Drift",
+      severity: "P2",
+      trigger: "landed_cost_remainder_cents > 0",
+      file: "RB-14-landed-cost-penny-drift.md",
+    },
+    {
+      code: "RB-15",
+      title: "AI Assistant Prompt Injection Surge & Abuse",
+      severity: "P1",
+      trigger: "injection_attempts_rate > 10/min",
+      file: "RB-15-ai-assistant-prompt-injection-surge.md",
+    },
   ];
 
   const handleRunSimulation = (scenario: string) => {
@@ -63,52 +150,56 @@ export default function ObservabilityDashboardPage() {
     setTimeout(() => {
       let result: SimulationResult;
       switch (scenario) {
-        case 'db_exhaustion':
+        case "db_exhaustion":
           result = {
-            scenario: 'Database Connection Pool Exhaustion',
+            scenario: "Database Connection Pool Exhaustion",
             success: true,
-            alertName: 'DatabasePoolExhaustion',
-            severity: 'P1',
-            runbook: 'RB-01',
-            remediation: 'Terminated 14 idle connections and expanded PgBouncer pool ceiling to 50 slots.',
+            alertName: "DatabasePoolExhaustion",
+            severity: "P1",
+            runbook: "RB-01",
+            remediation:
+              "Terminated 14 idle connections and expanded PgBouncer pool ceiling to 50 slots.",
             verified: true,
-            latencyMs: 142
+            latencyMs: 142,
           };
           break;
-        case 'cross_tenant':
+        case "cross_tenant":
           result = {
-            scenario: 'Cross-Tenant Access Boundary Probe',
+            scenario: "Cross-Tenant Access Boundary Probe",
             success: true,
-            alertName: 'CrossTenantRLSViolation',
-            severity: 'P0',
-            runbook: 'RB-08',
-            remediation: 'Immediately invalidated actor session token and blocked source IP subnet at edge firewall.',
+            alertName: "CrossTenantRLSViolation",
+            severity: "P0",
+            runbook: "RB-08",
+            remediation:
+              "Immediately invalidated actor session token and blocked source IP subnet at edge firewall.",
             verified: true,
-            latencyMs: 89
+            latencyMs: 89,
           };
           break;
-        case 'carrier_rate_limit':
+        case "carrier_rate_limit":
           result = {
-            scenario: 'Carrier API 429 Throttle Surge',
+            scenario: "Carrier API 429 Throttle Surge",
             success: true,
-            alertName: 'CarrierApiRateLimitBreach',
-            severity: 'P2',
-            runbook: 'RB-04',
-            remediation: 'Rotated secondary carrier credentials and enabled client-side token bucket backoff.',
+            alertName: "CarrierApiRateLimitBreach",
+            severity: "P2",
+            runbook: "RB-04",
+            remediation:
+              "Rotated secondary carrier credentials and enabled client-side token bucket backoff.",
             verified: true,
-            latencyMs: 98
+            latencyMs: 98,
           };
           break;
         default:
           result = {
-            scenario: 'Inventory Hold Deadlock',
+            scenario: "Inventory Hold Deadlock",
             success: true,
-            alertName: 'InventoryOversellDeadlock',
-            severity: 'P1',
-            runbook: 'RB-05',
-            remediation: 'Released expired cart holds and recalculated available = on_hand - committed.',
+            alertName: "InventoryOversellDeadlock",
+            severity: "P1",
+            runbook: "RB-05",
+            remediation:
+              "Released expired cart holds and recalculated available = on_hand - committed.",
             verified: true,
-            latencyMs: 112
+            latencyMs: 112,
           };
       }
       setLastSimulation(result);
@@ -133,7 +224,8 @@ export default function ObservabilityDashboardPage() {
                 </span>
               </h1>
               <p className="text-sm text-zinc-600 mt-1">
-                Structured telemetry, automated threshold alerts, and standardized incident runbooks for {orgSlug}.
+                Structured telemetry, automated threshold alerts, and standardized incident runbooks
+                for {orgSlug}.
               </p>
             </div>
           </div>
@@ -142,31 +234,31 @@ export default function ObservabilityDashboardPage() {
         {/* Tab Controls */}
         <div className="flex items-center gap-2 bg-white p-1 rounded-lg border border-zinc-200 shadow-xs">
           <button
-            onClick={() => setActiveTab('overview')}
+            onClick={() => setActiveTab("overview")}
             className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${
-              activeTab === 'overview'
-                ? 'bg-black text-white shadow-xs'
-                : 'text-zinc-600 hover:text-black'
+              activeTab === "overview"
+                ? "bg-black text-white shadow-xs"
+                : "text-zinc-600 hover:text-black"
             }`}
           >
             Vitals & Alerts
           </button>
           <button
-            onClick={() => setActiveTab('runbooks')}
+            onClick={() => setActiveTab("runbooks")}
             className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${
-              activeTab === 'runbooks'
-                ? 'bg-black text-white shadow-xs'
-                : 'text-zinc-600 hover:text-black'
+              activeTab === "runbooks"
+                ? "bg-black text-white shadow-xs"
+                : "text-zinc-600 hover:text-black"
             }`}
           >
             Runbook Catalog (15)
           </button>
           <button
-            onClick={() => setActiveTab('simulator')}
+            onClick={() => setActiveTab("simulator")}
             className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${
-              activeTab === 'simulator'
-                ? 'bg-black text-white shadow-xs'
-                : 'text-zinc-600 hover:text-black'
+              activeTab === "simulator"
+                ? "bg-black text-white shadow-xs"
+                : "text-zinc-600 hover:text-black"
             }`}
           >
             Incident Simulator
@@ -175,7 +267,7 @@ export default function ObservabilityDashboardPage() {
       </div>
 
       {/* OVERVIEW TAB */}
-      {activeTab === 'overview' && (
+      {activeTab === "overview" && (
         <div className="space-y-8">
           {/* Vitals Grid */}
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -239,12 +331,11 @@ export default function ObservabilityDashboardPage() {
           <div className="bg-white border-2 border-green-500 rounded-xl p-5 flex items-start gap-4 shadow-sm">
             <CheckCircle2 className="w-6 h-6 text-green-600 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <h3 className="font-bold text-black text-sm">
-                Zero Active Firing Incidents
-              </h3>
+              <h3 className="font-bold text-black text-sm">Zero Active Firing Incidents</h3>
               <p className="text-xs text-zinc-600 font-normal">
-                All 15 telemetry health monitors are operating within established performance and security thresholds.
-                Telemetry logs are streaming with trace correlation and tenant isolation.
+                All 15 telemetry health monitors are operating within established performance and
+                security thresholds. Telemetry logs are streaming with trace correlation and tenant
+                isolation.
               </p>
             </div>
           </div>
@@ -254,7 +345,9 @@ export default function ObservabilityDashboardPage() {
             <div className="px-6 py-4 border-b border-zinc-200 flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-bold text-black">Recent Telemetry Alert History</h2>
-                <p className="text-xs text-zinc-600">Automated detections and remediation events from the last 24 hours.</p>
+                <p className="text-xs text-zinc-600">
+                  Automated detections and remediation events from the last 24 hours.
+                </p>
               </div>
               <span className="text-xs bg-white border border-zinc-200 text-black px-2 py-1 rounded font-bold shadow-xs">
                 3 Events Resolved
@@ -272,7 +365,9 @@ export default function ObservabilityDashboardPage() {
                       CarrierApiRateLimitBreach
                       <span className="text-xs text-zinc-500 font-mono">RB-04</span>
                     </div>
-                    <p className="text-xs text-zinc-600">Carrier rate-limit 429 threshold reached (52 reqs). Fallback key engaged.</p>
+                    <p className="text-xs text-zinc-600">
+                      Carrier rate-limit 429 threshold reached (52 reqs). Fallback key engaged.
+                    </p>
                   </div>
                 </div>
                 <div className="text-right">
@@ -291,7 +386,10 @@ export default function ObservabilityDashboardPage() {
                       DatabasePoolExhaustion
                       <span className="text-xs text-zinc-500 font-mono">RB-01</span>
                     </div>
-                    <p className="text-xs text-zinc-600">Connection pool peaked at 91% during catalog re-indexing. Idle connections reaped.</p>
+                    <p className="text-xs text-zinc-600">
+                      Connection pool peaked at 91% during catalog re-indexing. Idle connections
+                      reaped.
+                    </p>
                   </div>
                 </div>
                 <div className="text-right">
@@ -310,7 +408,9 @@ export default function ObservabilityDashboardPage() {
                       CrossTenantRLSViolation
                       <span className="text-xs text-zinc-500 font-mono">RB-08</span>
                     </div>
-                    <p className="text-xs text-zinc-600">Hostile parameter fuzzing blocked. Offending session revoked; zero leaks.</p>
+                    <p className="text-xs text-zinc-600">
+                      Hostile parameter fuzzing blocked. Offending session revoked; zero leaks.
+                    </p>
                   </div>
                 </div>
                 <div className="text-right">
@@ -324,21 +424,24 @@ export default function ObservabilityDashboardPage() {
       )}
 
       {/* RUNBOOKS CATALOG TAB */}
-      {activeTab === 'runbooks' && (
+      {activeTab === "runbooks" && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-bold text-black">Production Operational Runbooks (15)</h2>
-              <p className="text-xs text-zinc-600">Standardized triage, diagnosis, and remediation protocols stored under /docs/runbooks/.</p>
+              <p className="text-xs text-zinc-600">
+                Standardized triage, diagnosis, and remediation protocols stored under
+                /docs/runbooks/.
+              </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {runbooksList.map((rb) => {
               const severityColor =
-                rb.severity === 'P0' || rb.severity === 'P1'
-                  ? 'bg-white text-red-600 border-red-300'
-                  : 'bg-white text-orange-600 border-orange-300';
+                rb.severity === "P0" || rb.severity === "P1"
+                  ? "bg-white text-red-600 border-red-300"
+                  : "bg-white text-orange-600 border-orange-300";
 
               return (
                 <div
@@ -348,16 +451,22 @@ export default function ObservabilityDashboardPage() {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-mono text-xs font-bold text-zinc-600">{rb.code}</span>
-                      <span className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold border ${severityColor}`}>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold border ${severityColor}`}
+                      >
                         {rb.severity}
                       </span>
                     </div>
                     <h3 className="font-bold text-sm text-black leading-tight">{rb.title}</h3>
-                    <p className="text-xs text-zinc-600 font-mono font-medium">Trigger: {rb.trigger}</p>
+                    <p className="text-xs text-zinc-600 font-mono font-medium">
+                      Trigger: {rb.trigger}
+                    </p>
                   </div>
 
                   <div className="pt-2 border-t border-zinc-100 flex items-center justify-between text-xs">
-                    <span className="text-zinc-500 font-mono text-[11px] truncate max-w-[180px]">{rb.file}</span>
+                    <span className="text-zinc-500 font-mono text-[11px] truncate max-w-[180px]">
+                      {rb.file}
+                    </span>
                     <span className="text-black font-bold flex items-center gap-1 hover:underline cursor-pointer">
                       View Runbook <ExternalLink className="w-3 h-3" />
                     </span>
@@ -370,23 +479,22 @@ export default function ObservabilityDashboardPage() {
       )}
 
       {/* INCIDENT SIMULATOR TAB */}
-      {activeTab === 'simulator' && (
+      {activeTab === "simulator" && (
         <div className="space-y-6">
           <div className="bg-white border-2 border-orange-400 rounded-xl p-5 flex items-start gap-4 shadow-sm">
             <Flame className="w-6 h-6 text-orange-600 shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <h3 className="font-bold text-black text-sm">
-                Staging Failure & Recovery Simulator
-              </h3>
+              <h3 className="font-bold text-black text-sm">Staging Failure & Recovery Simulator</h3>
               <p className="text-xs text-zinc-600 font-normal">
-                Execute controlled threshold breach injections to test alerting rules, runbook correlation, and remediation workflows without impacting live production traffic.
+                Execute controlled threshold breach injections to test alerting rules, runbook
+                correlation, and remediation workflows without impacting live production traffic.
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <button
-              onClick={() => handleRunSimulation('db_exhaustion')}
+              onClick={() => handleRunSimulation("db_exhaustion")}
               disabled={isSimulating}
               className="p-4 bg-white border border-zinc-200 rounded-xl hover:border-black text-left space-y-2 transition-all shadow-sm group"
             >
@@ -394,14 +502,14 @@ export default function ObservabilityDashboardPage() {
                 <Database className="w-5 h-5 text-black" />
                 <span className="text-xs font-mono text-zinc-500 font-bold">RB-01</span>
               </div>
-              <h4 className="font-bold text-sm text-black">
-                DB Pool Exhaustion
-              </h4>
-              <p className="text-xs text-zinc-600">Inject 95% connection pool load & test idle cleanup.</p>
+              <h4 className="font-bold text-sm text-black">DB Pool Exhaustion</h4>
+              <p className="text-xs text-zinc-600">
+                Inject 95% connection pool load & test idle cleanup.
+              </p>
             </button>
 
             <button
-              onClick={() => handleRunSimulation('cross_tenant')}
+              onClick={() => handleRunSimulation("cross_tenant")}
               disabled={isSimulating}
               className="p-4 bg-white border border-zinc-200 rounded-xl hover:border-black text-left space-y-2 transition-all shadow-sm group"
             >
@@ -409,14 +517,14 @@ export default function ObservabilityDashboardPage() {
                 <ShieldAlert className="w-5 h-5 text-red-600" />
                 <span className="text-xs font-mono text-zinc-500 font-bold">RB-08</span>
               </div>
-              <h4 className="font-bold text-sm text-black">
-                Cross-Tenant Breach
-              </h4>
-              <p className="text-xs text-zinc-600">Simulate unauthorized tenant query & test token revocation.</p>
+              <h4 className="font-bold text-sm text-black">Cross-Tenant Breach</h4>
+              <p className="text-xs text-zinc-600">
+                Simulate unauthorized tenant query & test token revocation.
+              </p>
             </button>
 
             <button
-              onClick={() => handleRunSimulation('carrier_rate_limit')}
+              onClick={() => handleRunSimulation("carrier_rate_limit")}
               disabled={isSimulating}
               className="p-4 bg-white border border-zinc-200 rounded-xl hover:border-black text-left space-y-2 transition-all shadow-sm group"
             >
@@ -424,14 +532,14 @@ export default function ObservabilityDashboardPage() {
                 <Zap className="w-5 h-5 text-orange-600" />
                 <span className="text-xs font-mono text-zinc-500 font-bold">RB-04</span>
               </div>
-              <h4 className="font-bold text-sm text-black">
-                Carrier Rate-Limit (429)
-              </h4>
-              <p className="text-xs text-zinc-600">Simulate 65 429 errors & test carrier key failover.</p>
+              <h4 className="font-bold text-sm text-black">Carrier Rate-Limit (429)</h4>
+              <p className="text-xs text-zinc-600">
+                Simulate 65 429 errors & test carrier key failover.
+              </p>
             </button>
 
             <button
-              onClick={() => handleRunSimulation('inventory_deadlock')}
+              onClick={() => handleRunSimulation("inventory_deadlock")}
               disabled={isSimulating}
               className="p-4 bg-white border border-zinc-200 rounded-xl hover:border-black text-left space-y-2 transition-all shadow-sm group"
             >
@@ -439,10 +547,10 @@ export default function ObservabilityDashboardPage() {
                 <Layers className="w-5 h-5 text-red-600" />
                 <span className="text-xs font-mono text-zinc-500 font-bold">RB-05</span>
               </div>
-              <h4 className="font-bold text-sm text-black">
-                Inventory Deadlock
-              </h4>
-              <p className="text-xs text-zinc-600">Simulate oversell alert & test hold expiration.</p>
+              <h4 className="font-bold text-sm text-black">Inventory Deadlock</h4>
+              <p className="text-xs text-zinc-600">
+                Simulate oversell alert & test hold expiration.
+              </p>
             </button>
           </div>
 
@@ -452,22 +560,31 @@ export default function ObservabilityDashboardPage() {
               <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
                 <div className="flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-green-700" />
-                  <span className="font-bold text-black">Simulation Execution Trace: {lastSimulation.scenario}</span>
+                  <span className="font-bold text-black">
+                    Simulation Execution Trace: {lastSimulation.scenario}
+                  </span>
                 </div>
                 <span className="text-green-700 flex items-center gap-1 font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> RECOVERY VERIFIED ({lastSimulation.latencyMs}ms)
+                  <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> RECOVERY VERIFIED (
+                  {lastSimulation.latencyMs}ms)
                 </span>
               </div>
 
               <div className="space-y-1.5 text-zinc-700">
                 <div>[00.000s] Injected failure scenario: {lastSimulation.scenario}</div>
                 <div className="text-orange-600 font-semibold">
-                  [00.024s] Alert triggered: [{lastSimulation.severity}] {lastSimulation.alertName} - Matched Runbook {lastSimulation.runbook}
+                  [00.024s] Alert triggered: [{lastSimulation.severity}] {lastSimulation.alertName}{" "}
+                  - Matched Runbook {lastSimulation.runbook}
                 </div>
-                <div>[00.048s] Invoking automated remediation script per {lastSimulation.runbook}...</div>
-                <div className="text-black font-semibold">[00.072s] Action executed: {lastSimulation.remediation}</div>
+                <div>
+                  [00.048s] Invoking automated remediation script per {lastSimulation.runbook}...
+                </div>
+                <div className="text-black font-semibold">
+                  [00.072s] Action executed: {lastSimulation.remediation}
+                </div>
                 <div className="text-green-700 font-bold">
-                  [00.098s] Metric normalized within baseline; alert status transitioned to RESOLVED.
+                  [00.098s] Metric normalized within baseline; alert status transitioned to
+                  RESOLVED.
                 </div>
               </div>
             </div>

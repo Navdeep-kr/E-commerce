@@ -1,23 +1,15 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import {
-  Search,
-  Store,
-  Bell,
-  Plus,
-  User,
-  LogOut,
-  Command,
-  Check,
-  ChevronDown,
-} from 'lucide-react';
-import type { UserSession } from '@/lib/auth/session';
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Search, Store, Bell, Plus, User, LogOut, Command, Check, ChevronDown } from "lucide-react";
+import type { UserSession } from "@/lib/auth/session-edge";
+import { invalidateWorkspaceCache, useWorkspace } from "@/components/shell/workspace-context";
 
 interface TopbarProps {
-  session: UserSession;
+  session: UserSession | null;
+  orgSlug?: string;
   onOpenCommandPalette: () => void;
   onOpenNotifications: () => void;
   onOpenQuickCreate: () => void;
@@ -25,34 +17,33 @@ interface TopbarProps {
 
 export function Topbar({
   session,
+  orgSlug,
   onOpenCommandPalette,
   onOpenNotifications,
   onOpenQuickCreate,
 }: TopbarProps) {
   const router = useRouter();
-  const [stores, setStores] = useState([{ id: 'all', name: 'All Stores & Channels' }]);
-  const [selectedStore, setSelectedStore] = useState({ id: 'all', name: 'All Stores & Channels' });
+  const workspace = useWorkspace();
+  const [stores, setStores] = useState([{ id: "all", name: "All Stores & Channels" }]);
+  const [selectedStore, setSelectedStore] = useState({ id: "all", name: "All Stores & Channels" });
   const [storeDropdownOpen, setStoreDropdownOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   useEffect(() => {
-    fetch('/api/organizations')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (Array.isArray(data?.stores) && data.stores.length > 0) {
-          const connected = data.stores.map((s: any) => ({
-            id: s.id,
-            name: s.name || s.shop_domain || s.platform,
-          }));
-          setStores([{ id: 'all', name: 'All Stores & Channels' }, ...connected]);
-        }
-      })
-      .catch(() => {});
-  }, [session.organizationId]);
+    const data = workspace?.orgData;
+    if (data && Array.isArray(data.stores) && data.stores.length > 0) {
+      const connected = data.stores.map((s) => ({
+        id: s.id,
+        name: s.name || s.shop_domain || s.platform || "Store",
+      }));
+      setStores([{ id: "all", name: "All Stores & Channels" }, ...connected]);
+    }
+  }, [workspace?.orgData]);
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/login');
+    await fetch("/api/auth/logout", { method: "POST" });
+    invalidateWorkspaceCache();
+    router.push("/login");
   }
 
   return (
@@ -135,10 +126,12 @@ export function Topbar({
             className="flex items-center gap-2 rounded-full border border-black/[0.08] bg-white p-1 pr-2.5 hover:bg-zinc-50 transition-colors shadow-2xs"
           >
             <div className="flex h-6 w-6 items-center justify-center rounded-full bg-black text-white font-bold text-xs select-none">
-              <span className="text-white font-bold text-xs leading-none">{session.fullName.charAt(0)}</span>
+              <span className="text-white font-bold text-xs leading-none">
+                {session?.fullName ? session.fullName.charAt(0) : "·"}
+              </span>
             </div>
             <span className="hidden md:inline text-xs font-bold text-black">
-              {session.fullName}
+              {session?.fullName || "Loading..."}
             </span>
             <ChevronDown className="h-3 w-3 text-zinc-400" />
           </button>
@@ -146,16 +139,20 @@ export function Topbar({
           {userMenuOpen && (
             <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-black/10 bg-white p-1.5 shadow-xl z-30">
               <div className="border-b border-black/[0.06] px-3 py-2.5">
-                <span className="block text-xs font-bold text-black truncate">{session.fullName}</span>
-                <span className="block text-[11px] text-zinc-500 truncate">{session.email}</span>
+                <span className="block text-xs font-bold text-black truncate">
+                  {session?.fullName || "Workspace User"}
+                </span>
+                <span className="block text-[11px] text-zinc-500 truncate">
+                  {session?.email || "Verifying session..."}
+                </span>
                 <span className="mt-1.5 inline-block rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-bold text-black capitalize">
-                  {session.role.replace('_', ' ')}
+                  {(session?.role || "member").replace("_", " ")}
                 </span>
               </div>
 
               <div className="py-1">
                 <Link
-                  href={`/${session.organizationSlug}/settings`}
+                  href={`/${session?.organizationSlug || orgSlug || "acme-commerce"}/settings`}
                   className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-black hover:bg-zinc-100 transition-colors"
                   onClick={() => setUserMenuOpen(false)}
                 >

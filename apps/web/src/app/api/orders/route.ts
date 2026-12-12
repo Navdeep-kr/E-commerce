@@ -1,16 +1,16 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { OrderEngine, IdempotencyGuard, type OrderStatus } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { OrderEngine, IdempotencyGuard, type OrderStatus } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 const createOrderSchema = z.object({
   idempotencyKey: z.string().min(1),
   customerEmail: z.string().email(),
   customerName: z.string().min(1),
-  channel: z.string().default('Manual / Phone Order'),
-  locationName: z.string().optional().default('East Coast DC'),
-  paymentTerms: z.enum(['due_on_receipt', 'net_15', 'net_30']).optional().default('due_on_receipt'),
+  channel: z.string().default("Manual / Phone Order"),
+  locationName: z.string().optional().default("East Coast DC"),
+  paymentTerms: z.enum(["due_on_receipt", "net_15", "net_30"]).optional().default("due_on_receipt"),
   lines: z
     .array(
       z.object({
@@ -40,42 +40,42 @@ const createOrderSchema = z.object({
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const q = searchParams.get('q')?.toLowerCase() || '';
-  const status = searchParams.get('status');
-  const risk = searchParams.get('risk');
-  const page = parseInt(searchParams.get('page') || '1', 10);
-  const pageSize = parseInt(searchParams.get('pageSize') || '20', 10);
+  const q = searchParams.get("q")?.toLowerCase() || "";
+  const status = searchParams.get("status");
+  const risk = searchParams.get("risk");
+  const page = parseInt(searchParams.get("page") || "1", 10);
+  const pageSize = parseInt(searchParams.get("pageSize") || "20", 10);
 
-  const auth = await requireApiSession('orders', 'view');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("orders", "view");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
 
   const dbOrders = db.getOrders(orgId, 250);
 
   let filtered = dbOrders.map((o, idx) => {
-    const sAddr = (o.shipping_address || {}) as any;
-    const bAddr = (o.billing_address || {}) as any;
+    const sAddr = (o.shipping_address || {}) as Record<string, unknown>;
+    const bAddr = (o.billing_address || {}) as Record<string, unknown>;
     const custName =
-      sAddr.name ||
-      `${sAddr.first_name || ''} ${sAddr.last_name || ''}`.trim() ||
-      bAddr.name ||
+      String(sAddr.name || "") ||
+      `${String(sAddr.first_name || "")} ${String(sAddr.last_name || "")}`.trim() ||
+      String(bAddr.name || "") ||
       `Customer ${idx + 1}`;
-    const custEmail = bAddr.email || sAddr.email || 'customer@example.com';
+    const custEmail = String(bAddr.email || sAddr.email || "customer@example.com");
 
     return {
       id: o.id,
       orderNumber: o.order_number,
       customerName: custName,
       customerEmail: custEmail,
-      channel: (o as any).channel || (idx % 3 === 0 ? 'WooCommerce UK' : 'Shopify US'),
+      channel: String(sAddr.channel || (idx % 3 === 0 ? "WooCommerce UK" : "Shopify US")),
       status: o.status,
       paymentStatus: o.payment_status,
       fulfillmentStatus: o.fulfillment_status,
       totalMinor: o.total_minor,
-      currency: o.currency || 'USD',
+      currency: o.currency || "USD",
       itemsCount: 1,
       riskLevel: o.risk_level,
-      shippingMethod: idx % 2 === 0 ? 'USPS Priority Mail' : 'UPS Ground',
+      shippingMethod: idx % 2 === 0 ? "USPS Priority Mail" : "UPS Ground",
       placedAt: o.placed_at || o.created_at,
       tags: o.tags || [],
     };
@@ -90,11 +90,11 @@ export async function GET(request: Request) {
     );
   }
 
-  if (status && status !== 'all') {
+  if (status && status !== "all") {
     filtered = filtered.filter((o) => o.status === status);
   }
 
-  if (risk && risk !== 'all') {
+  if (risk && risk !== "all") {
     filtered = filtered.filter((o) => o.riskLevel === risk);
   }
 
@@ -112,15 +112,18 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireApiSession('orders', 'create');
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const auth = await requireApiSession("orders", "create");
+    if ("errorResponse" in auth) return auth.errorResponse;
     const orgId = auth.session.organizationId;
 
     const body = await request.json();
     const parsed = createOrderSchema.safeParse(body);
 
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Validation failed', details: parsed.error.format() }, { status: 400 });
+      return NextResponse.json(
+        { error: "Validation failed", details: parsed.error.format() },
+        { status: 400 }
+      );
     }
 
     const data = parsed.data;
@@ -132,7 +135,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: true,
-          message: 'Order already exists (idempotent replay)',
+          message: "Order already exists (idempotent replay)",
           order: existing,
         },
         { status: 200 }
@@ -157,7 +160,7 @@ export async function POST(request: Request) {
       email: data.customerEmail,
     });
 
-    const statusValue: OrderStatus = risk.recommendation === 'auto_hold' ? 'on_hold' : 'paid';
+    const statusValue: OrderStatus = risk.recommendation === "auto_hold" ? "on_hold" : "paid";
 
     const newOrder = db.createOrder(orgId, {
       id: reservation.existingOrderId || `ord_${Date.now()}`,
@@ -169,22 +172,22 @@ export async function POST(request: Request) {
       shipping_minor: totals.shippingMinor,
       tax_minor: totals.taxMinor,
       total_minor: totals.totalMinor,
-      payment_status: 'paid',
-      fulfillment_status: 'unfulfilled',
-      risk_level: risk.riskLevel as any,
+      payment_status: "paid",
+      fulfillment_status: "unfulfilled",
+      risk_level: risk.riskLevel,
       shipping_address: {
         ...data.shippingAddress,
         name: data.customerName,
         email: data.customerEmail,
         channel: data.channel,
-      } as any,
+      },
       billing_address: {
         ...data.billingAddress,
         name: data.customerName,
         email: data.customerEmail,
-      } as any,
+      },
       placed_at: new Date().toISOString(),
-      tags: risk.flags.length > 0 ? ['risk-review'] : ['manual-order'],
+      tags: risk.flags.length > 0 ? ["risk-review"] : ["manual-order"],
     });
 
     db.commitOrderInventoryAndLedger(
@@ -216,7 +219,7 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (err) {
-    console.error('Order creation error:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    console.error("Order creation error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

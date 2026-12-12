@@ -1,25 +1,23 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
 import {
   Bell,
   CheckCheck,
-  Package,
-  AlertTriangle,
-  ShoppingCart,
-  ShieldCheck,
   ExternalLink,
-  MessageSquare,
   Mail,
+  MessageSquare,
+  Package,
+  ShieldCheck,
+  ShoppingCart,
   Smartphone,
   Truck,
-  CheckCircle2,
-} from 'lucide-react';
+} from "lucide-react";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 interface NotificationItem {
   id: string;
-  category: 'orders' | 'inventory' | 'fulfillment' | 'system';
+  category: "orders" | "inventory" | "fulfillment" | "system";
   title: string;
   message: string;
   timestamp: string;
@@ -29,13 +27,15 @@ interface NotificationItem {
 
 export default function NotificationsPage() {
   const routeParams = useParams();
-  const orgSlug = (routeParams?.orgSlug as string) || 'acme-commerce';
-  const [filter, setFilter] = useState<'all' | 'fulfillment' | 'inventory' | 'orders' | 'system'>('all');
+  const orgSlug = (routeParams?.orgSlug as string) || "acme-commerce";
+  const [filter, setFilter] = useState<"all" | "fulfillment" | "inventory" | "orders" | "system">(
+    "all"
+  );
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
-    fetch('/api/notifications')
+    fetch("/api/notifications")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (Array.isArray(data?.notifications)) {
@@ -50,9 +50,9 @@ export default function NotificationsPage() {
   const handleMarkAllRead = async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     try {
-      await fetch('/api/notifications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      await fetch("/api/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ markAll: true }),
       });
     } catch {
@@ -63,9 +63,9 @@ export default function NotificationsPage() {
   const handleMarkOne = async (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
     try {
-      await fetch('/api/notifications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      await fetch("/api/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notificationId: id }),
       });
     } catch {
@@ -73,7 +73,8 @@ export default function NotificationsPage() {
     }
   };
 
-  const filtered = filter === 'all' ? notifications : notifications.filter((n) => n.category === filter);
+  const filtered =
+    filter === "all" ? notifications : notifications.filter((n) => n.category === filter);
 
   const categoryIcons = {
     fulfillment: <Truck className="h-4 w-4 text-orange-600" />,
@@ -91,9 +92,7 @@ export default function NotificationsPage() {
             <div className="h-8 w-8 rounded-lg bg-black flex items-center justify-center text-white shadow-xs">
               <Bell className="h-5 w-5 text-white" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-black">
-              Notification Center
-            </h1>
+            <h1 className="text-2xl font-bold tracking-tight text-black">Notification Center</h1>
             {unreadCount > 0 && (
               <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-red-600 text-white shadow-xs">
                 {unreadCount} new
@@ -101,7 +100,8 @@ export default function NotificationsPage() {
             )}
           </div>
           <p className="text-sm text-zinc-600 mt-1">
-            Real-time operations alerts, warehouse fulfillment notifications, and customer communications.
+            Real-time operations alerts, warehouse fulfillment notifications, and customer
+            communications.
           </p>
         </div>
 
@@ -116,17 +116,17 @@ export default function NotificationsPage() {
 
       {/* Filter Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-zinc-200 pb-3">
-        {(['all', 'fulfillment', 'inventory', 'orders', 'system'] as const).map((tab) => (
+        {(["all", "fulfillment", "inventory", "orders", "system"] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setFilter(tab)}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition shadow-xs ${
               filter === tab
-                ? 'bg-black text-white shadow-xs'
-                : 'bg-white text-zinc-600 border border-zinc-200 hover:text-black'
+                ? "bg-black text-white shadow-xs"
+                : "bg-white text-zinc-600 border border-zinc-200 hover:text-black"
             }`}
           >
-            {tab === 'all' ? 'All Alerts' : tab}
+            {tab === "all" ? "All Alerts" : tab}
           </button>
         ))}
       </div>
@@ -142,9 +142,7 @@ export default function NotificationsPage() {
             <div
               key={item.id}
               className={`p-4 rounded-xl border transition shadow-sm flex items-start justify-between gap-4 bg-white ${
-                item.read
-                  ? 'border-zinc-200 opacity-80'
-                  : 'border-2 border-orange-400'
+                item.read ? "border-zinc-200 opacity-80" : "border-2 border-orange-400"
               }`}
             >
               <div className="flex items-start gap-3">
@@ -154,14 +152,14 @@ export default function NotificationsPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-bold text-sm text-black">{item.title}</h3>
-                    {!item.read && (
-                      <span className="h-2 w-2 rounded-full bg-red-600" />
-                    )}
+                    {!item.read && <span className="h-2 w-2 rounded-full bg-red-600" />}
                   </div>
                   <p className="text-xs text-zinc-600 mt-1 leading-relaxed font-normal">
                     {item.message}
                   </p>
-                  <span className="text-[11px] text-zinc-500 mt-2 block font-medium">{item.timestamp}</span>
+                  <span className="text-[11px] text-zinc-500 mt-2 block font-medium">
+                    {item.timestamp}
+                  </span>
                 </div>
               </div>
 
@@ -193,10 +191,12 @@ export default function NotificationsPage() {
         <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
           <div>
             <h2 className="text-base font-bold text-black flex items-center gap-2">
-              <MessageSquare className="h-4 w-4 text-black" /> Order Communications Timeline (Live Sync Preview)
+              <MessageSquare className="h-4 w-4 text-black" /> Order Communications Timeline (Live
+              Sync Preview)
             </h2>
             <p className="text-xs text-zinc-600 mt-0.5">
-              Every dispatched customer notification (Email, SMS) automatically logs directly to the order audit timeline.
+              Every dispatched customer notification (Email, SMS) automatically logs directly to the
+              order audit timeline.
             </p>
           </div>
           <span className="text-xs font-mono font-bold bg-white border border-zinc-300 text-black px-2.5 py-1 rounded shadow-xs">
@@ -230,7 +230,8 @@ export default function NotificationsPage() {
               <span className="text-[10px] text-zinc-500 font-medium">08:30 AM</span>
             </div>
             <p className="text-xs text-zinc-600">
-              SMS dispatch to +14155552671: &quot;Your package ORD-5501 is out for delivery today with UPS!&quot;
+              SMS dispatch to +14155552671: &quot;Your package ORD-5501 is out for delivery today
+              with UPS!&quot;
             </p>
           </div>
 

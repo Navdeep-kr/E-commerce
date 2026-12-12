@@ -1,14 +1,14 @@
-'use client';
+"use client";
 
-import React, { Suspense, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { UserPlus, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
+import React, { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { UserPlus, Loader2, AlertCircle, ShieldCheck } from "lucide-react";
 
 function AcceptInviteForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const token = searchParams.get('token') || '';
+  const token = searchParams.get("token") || "";
 
   const [checking, setChecking] = useState(true);
   const [inviteInfo, setInviteInfo] = useState<{
@@ -16,14 +16,14 @@ function AcceptInviteForm() {
     role: string;
     organizationName: string;
   } | null>(null);
-  const [fullName, setFullName] = useState('');
-  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) {
-      setError('Missing invitation token.');
+      setError("Missing invitation token.");
       setChecking(false);
       return;
     }
@@ -32,12 +32,12 @@ function AcceptInviteForm() {
       .then((res) => res.json())
       .then((data) => {
         if (!data.valid) {
-          setError(data.error || 'Invitation is invalid or expired.');
+          setError(data.error || "Invitation is invalid or expired.");
         } else {
           setInviteInfo(data.invitation);
         }
       })
-      .catch(() => setError('Failed to verify invitation token.'))
+      .catch(() => setError("Failed to verify invitation token."))
       .finally(() => setChecking(false));
   }, [token]);
 
@@ -47,18 +47,18 @@ function AcceptInviteForm() {
     setError(null);
 
     try {
-      const res = await fetch('/api/organizations/invitations/accept', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/organizations/invitations/accept", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, fullName, password }),
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to accept invitation');
+        throw new Error(data.error || "Failed to accept invitation");
       }
-      router.push(data.redirectUrl || '/');
-    } catch (err: any) {
-      setError(err?.message || 'Unable to join workspace');
+      router.push(data.redirectUrl || "/");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Unable to join workspace");
     } finally {
       setLoading(false);
     }
@@ -74,8 +74,10 @@ function AcceptInviteForm() {
           <h1 className="text-2xl font-bold tracking-tight text-black">Join Team Workspace</h1>
           {inviteInfo && (
             <p className="text-xs text-zinc-600">
-              Invited to <strong>{inviteInfo.organizationName}</strong> as{' '}
-              <span className="font-mono font-bold capitalize">{inviteInfo.role.replace('_', ' ')}</span>
+              Invited to <strong>{inviteInfo.organizationName}</strong> as{" "}
+              <span className="font-mono font-bold capitalize">
+                {inviteInfo.role.replace("_", " ")}
+              </span>
             </p>
           )}
         </div>
@@ -133,7 +135,11 @@ function AcceptInviteForm() {
               disabled={loading}
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-black py-2.5 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-50"
             >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ShieldCheck className="h-4 w-4" />
+              )}
               <span>Accept &amp; Enter Workspace</span>
             </button>
           </form>

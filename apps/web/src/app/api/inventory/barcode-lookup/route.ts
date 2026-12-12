@@ -1,17 +1,17 @@
-import { NextResponse } from 'next/server';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 export async function GET(request: Request) {
-  const auth = await requireApiSession('inventory', 'view');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("inventory", "view");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
 
   const { searchParams } = new URL(request.url);
-  const code = searchParams.get('code')?.trim().toUpperCase();
+  const code = searchParams.get("code")?.trim().toUpperCase();
 
   if (!code) {
-    return NextResponse.json({ error: 'Missing code parameter' }, { status: 400 });
+    return NextResponse.json({ error: "Missing code parameter" }, { status: 400 });
   }
 
   const inventory = db.getInventory(orgId);
@@ -22,7 +22,10 @@ export async function GET(request: Request) {
   const prod = products.find((p) => p.sku.toUpperCase() === (match?.sku.toUpperCase() || code));
 
   if (!match) {
-    return NextResponse.json({ found: false, code, message: `No SKU matching "${code}" found in inventory.` }, { status: 404 });
+    return NextResponse.json(
+      { found: false, code, message: `No SKU matching "${code}" found in inventory.` },
+      { status: 404 }
+    );
   }
 
   return NextResponse.json({

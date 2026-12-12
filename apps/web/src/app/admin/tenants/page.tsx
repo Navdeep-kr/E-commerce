@@ -1,28 +1,15 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import {
-  ShieldAlert,
-  Building,
-  DollarSign,
-  TrendingUp,
-  AlertCircle,
-  Users,
-  Lock,
-  Unlock,
-  CheckCircle2,
-  RefreshCw,
-  Search,
-  Filter,
-} from 'lucide-react';
+import { Lock, Search, ShieldAlert, Unlock } from "lucide-react";
+import { useState } from "react";
 
 interface TenantRow {
   organizationId: string;
   name: string;
   slug: string;
   ownerEmail: string;
-  planId: 'starter' | 'growth' | 'scale';
-  status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'frozen';
+  planId: "starter" | "growth" | "scale";
+  status: "active" | "trialing" | "past_due" | "canceled" | "frozen";
   monthlyOrderVolume: number;
   totalSeats: number;
   mrrCents: number;
@@ -30,65 +17,65 @@ interface TenantRow {
 }
 
 export default function AdminTenantsPage() {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
   const [auditLog, setAuditLog] = useState<string | null>(null);
 
   const [tenants, setTenants] = useState<TenantRow[]>([
     {
-      organizationId: 'org-acme',
-      name: 'Acme Corporation',
-      slug: 'acme-corp',
-      ownerEmail: 'admin@acme-corp.com',
-      planId: 'growth',
-      status: 'active',
+      organizationId: "org-acme",
+      name: "Acme Corporation",
+      slug: "acme-corp",
+      ownerEmail: "admin@acme-corp.com",
+      planId: "growth",
+      status: "active",
       monthlyOrderVolume: 1420,
       totalSeats: 4,
       mrrCents: 14900,
       isFrozen: false,
     },
     {
-      organizationId: 'org-nexus',
-      name: 'Nexus Supply Co',
-      slug: 'nexus-supply',
-      ownerEmail: 'ops@nexus.com',
-      planId: 'scale',
-      status: 'active',
+      organizationId: "org-nexus",
+      name: "Nexus Supply Co",
+      slug: "nexus-supply",
+      ownerEmail: "ops@nexus.com",
+      planId: "scale",
+      status: "active",
       monthlyOrderVolume: 12400,
       totalSeats: 16,
       mrrCents: 39900,
       isFrozen: false,
     },
     {
-      organizationId: 'org-solis',
-      name: 'Solis Atelier',
-      slug: 'solis-atelier',
-      ownerEmail: 'founder@solis.com',
-      planId: 'starter',
-      status: 'past_due',
+      organizationId: "org-solis",
+      name: "Solis Atelier",
+      slug: "solis-atelier",
+      ownerEmail: "founder@solis.com",
+      planId: "starter",
+      status: "past_due",
       monthlyOrderVolume: 340,
       totalSeats: 2,
       mrrCents: 4900,
       isFrozen: false,
     },
     {
-      organizationId: 'org-kinesis',
-      name: 'Kinesis Athletics',
-      slug: 'kinesis-athletics',
-      ownerEmail: 'billing@kinesis.com',
-      planId: 'growth',
-      status: 'trialing',
+      organizationId: "org-kinesis",
+      name: "Kinesis Athletics",
+      slug: "kinesis-athletics",
+      ownerEmail: "billing@kinesis.com",
+      planId: "growth",
+      status: "trialing",
       monthlyOrderVolume: 95,
       totalSeats: 3,
       mrrCents: 0,
       isFrozen: false,
     },
     {
-      organizationId: 'org-vanguard',
-      name: 'Vanguard Vintage',
-      slug: 'vanguard-vintage',
-      ownerEmail: 'support@vanguard.com',
-      planId: 'starter',
-      status: 'canceled',
+      organizationId: "org-vanguard",
+      name: "Vanguard Vintage",
+      slug: "vanguard-vintage",
+      ownerEmail: "support@vanguard.com",
+      planId: "starter",
+      status: "canceled",
       monthlyOrderVolume: 0,
       totalSeats: 1,
       mrrCents: 0,
@@ -96,17 +83,17 @@ export default function AdminTenantsPage() {
     },
   ]);
 
-  const handlePlanOverride = async (orgId: string, newPlan: 'starter' | 'growth' | 'scale') => {
-    const reason = prompt('Enter justification for superadmin plan override:');
+  const handlePlanOverride = async (orgId: string, newPlan: "starter" | "growth" | "scale") => {
+    const reason = prompt("Enter justification for superadmin plan override:");
     if (!reason) return;
 
     try {
-      const res = await fetch('/api/admin/tenants', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/admin/tenants", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           organizationId: orgId,
-          action: 'override_plan',
+          action: "override_plan",
           planId: newPlan,
           reason,
         }),
@@ -123,7 +110,13 @@ export default function AdminTenantsPage() {
       prev.map((t) => {
         if (t.organizationId === orgId) {
           const prices = { starter: 4900, growth: 14900, scale: 39900 };
-          return { ...t, planId: newPlan, mrrCents: prices[newPlan], status: 'active', isFrozen: false };
+          return {
+            ...t,
+            planId: newPlan,
+            mrrCents: prices[newPlan],
+            status: "active",
+            isFrozen: false,
+          };
         }
         return t;
       })
@@ -131,17 +124,17 @@ export default function AdminTenantsPage() {
   };
 
   const handleToggleFreeze = async (orgId: string, currentFrozen: boolean) => {
-    const actionLabel = currentFrozen ? 'unfreeze' : 'freeze';
+    const actionLabel = currentFrozen ? "unfreeze" : "freeze";
     const reason = prompt(`Reason for emergency tenant ${actionLabel}:`);
     if (!reason) return;
 
     try {
-      const res = await fetch('/api/admin/tenants', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/admin/tenants", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           organizationId: orgId,
-          action: 'toggle_freeze',
+          action: "toggle_freeze",
           isFrozen: !currentFrozen,
           reason,
         }),
@@ -161,7 +154,7 @@ export default function AdminTenantsPage() {
           return {
             ...t,
             isFrozen: nextFrozen,
-            status: nextFrozen ? 'frozen' : 'active',
+            status: nextFrozen ? "frozen" : "active",
           };
         }
         return t;
@@ -171,10 +164,13 @@ export default function AdminTenantsPage() {
 
   // Aggregated platform stats
   const totalTenants = tenants.length;
-  const activeTenants = tenants.filter((t) => t.status === 'active').length;
-  const totalMrrCents = tenants.reduce((acc, t) => acc + (t.status === 'active' || t.status === 'past_due' ? t.mrrCents : 0), 0);
+  const activeTenants = tenants.filter((t) => t.status === "active").length;
+  const totalMrrCents = tenants.reduce(
+    (acc, t) => acc + (t.status === "active" || t.status === "past_due" ? t.mrrCents : 0),
+    0
+  );
   const arrCents = totalMrrCents * 12;
-  const churnedTenants = tenants.filter((t) => t.status === 'canceled').length;
+  const churnedTenants = tenants.filter((t) => t.status === "canceled").length;
   const churnRate = ((churnedTenants / totalTenants) * 100).toFixed(1);
 
   const filteredTenants = tenants.filter(
@@ -198,7 +194,8 @@ export default function AdminTenantsPage() {
             </h1>
           </div>
           <p className="text-sm text-zinc-600 mt-1">
-            Global multi-tenant directory, MRR aggregation, plan overrides, and emergency tenant freeze controls.
+            Global multi-tenant directory, MRR aggregation, plan overrides, and emergency tenant
+            freeze controls.
           </p>
         </div>
 
@@ -210,7 +207,10 @@ export default function AdminTenantsPage() {
       {auditLog && (
         <div className="p-3 bg-white border-2 border-orange-400 text-black rounded-xl text-xs font-mono flex items-center justify-between shadow-xs">
           <span>{auditLog}</span>
-          <button onClick={() => setAuditLog(null)} className="text-black font-bold hover:underline">
+          <button
+            onClick={() => setAuditLog(null)}
+            className="text-black font-bold hover:underline"
+          >
             Dismiss
           </button>
         </div>
@@ -227,7 +227,7 @@ export default function AdminTenantsPage() {
         <div className="bg-white border border-zinc-200 rounded-xl p-4 shadow-sm">
           <div className="text-xs text-zinc-600 font-bold uppercase">Monthly Rec. Revenue</div>
           <div className="text-2xl font-extrabold text-black mt-1">
-            ${(totalMrrCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            ${(totalMrrCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-zinc-500 font-medium mt-1">Active + Past Due</div>
         </div>
@@ -235,7 +235,7 @@ export default function AdminTenantsPage() {
         <div className="bg-white border border-zinc-200 rounded-xl p-4 shadow-sm">
           <div className="text-xs text-zinc-600 font-bold uppercase">Annual Run Rate (ARR)</div>
           <div className="text-2xl font-extrabold text-black mt-1">
-            ${(arrCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            ${(arrCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-zinc-500 font-medium mt-1">MRR × 12</div>
         </div>
@@ -288,11 +288,11 @@ export default function AdminTenantsPage() {
             <tbody className="divide-y divide-zinc-200 font-medium">
               {filteredTenants.map((t) => {
                 const statusStyles = {
-                  active: 'bg-white text-green-700 border border-green-300',
-                  trialing: 'bg-white text-black border border-zinc-300',
-                  past_due: 'bg-white text-orange-600 border border-orange-300',
-                  canceled: 'bg-white text-zinc-500 border border-zinc-200',
-                  frozen: 'bg-white text-red-600 border border-red-300 font-bold',
+                  active: "bg-white text-green-700 border border-green-300",
+                  trialing: "bg-white text-black border border-zinc-300",
+                  past_due: "bg-white text-orange-600 border border-orange-300",
+                  canceled: "bg-white text-zinc-500 border border-zinc-200",
+                  frozen: "bg-white text-red-600 border border-red-300 font-bold",
                 };
 
                 return (
@@ -311,12 +311,16 @@ export default function AdminTenantsPage() {
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${statusStyles[t.status]}`}>
+                      <span
+                        className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase ${statusStyles[t.status]}`}
+                      >
                         {t.status}
                       </span>
                     </td>
 
-                    <td className="py-3.5 px-4 font-mono text-zinc-700">{t.monthlyOrderVolume.toLocaleString()}</td>
+                    <td className="py-3.5 px-4 font-mono text-zinc-700">
+                      {t.monthlyOrderVolume.toLocaleString()}
+                    </td>
 
                     <td className="py-3.5 px-4 font-mono font-bold text-black">
                       ${(t.mrrCents / 100).toFixed(2)}
@@ -328,7 +332,10 @@ export default function AdminTenantsPage() {
                         <select
                           value={t.planId}
                           onChange={(e) =>
-                            handlePlanOverride(t.organizationId, e.target.value as 'starter' | 'growth' | 'scale')
+                            handlePlanOverride(
+                              t.organizationId,
+                              e.target.value as "starter" | "growth" | "scale"
+                            )
                           }
                           className="text-[11px] py-1 px-2 border border-zinc-300 rounded bg-white text-black shadow-xs"
                         >
@@ -342,8 +349,8 @@ export default function AdminTenantsPage() {
                           onClick={() => handleToggleFreeze(t.organizationId, t.isFrozen)}
                           className={`px-2.5 py-1 rounded text-[11px] font-bold flex items-center gap-1 transition shadow-xs ${
                             t.isFrozen
-                              ? 'bg-green-600 hover:bg-green-700 text-white'
-                              : 'bg-white text-red-600 border border-red-300 hover:bg-red-50'
+                              ? "bg-green-600 hover:bg-green-700 text-white"
+                              : "bg-white text-red-600 border border-red-300 hover:bg-red-50"
                           }`}
                         >
                           {t.isFrozen ? (

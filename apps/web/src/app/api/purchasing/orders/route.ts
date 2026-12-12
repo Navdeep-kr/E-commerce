@@ -1,19 +1,19 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { PurchasingService, type PoLineItem } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { PurchasingService, type PoLineItem } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 export async function GET() {
-  const auth = await requireApiSession('purchasing', 'view');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("purchasing", "view");
+  if ("errorResponse" in auth) return auth.errorResponse;
 
   const purchaseOrders = db.getPurchaseOrders(auth.session.organizationId);
   return NextResponse.json({ purchaseOrders });
 }
 
 const createPoSchema = z.object({
-  action: z.literal('create').optional().default('create'),
+  action: z.literal("create").optional().default("create"),
   supplierName: z.string().min(1),
   supplierCode: z.string().min(1),
   supplierEmail: z.string().email().optional(),
@@ -36,7 +36,7 @@ const createPoSchema = z.object({
 });
 
 const receivePoSchema = z.object({
-  action: z.literal('receive'),
+  action: z.literal("receive"),
   poId: z.string().min(1),
   lines: z
     .array(
@@ -44,32 +44,32 @@ const receivePoSchema = z.object({
         sku: z.string().min(1),
         receivedQty: z.number().int().nonnegative(),
         targetBin: z.string().optional(),
-        condition: z.enum(['passed', 'damaged', 'quarantine']).default('passed'),
+        condition: z.enum(["passed", "damaged", "quarantine"]).default("passed"),
       })
     )
     .min(1),
 });
 
 export async function POST(request: Request) {
-  const auth = await requireApiSession('purchasing', 'create');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("purchasing", "create");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
 
   try {
     const body = await request.json();
 
-    if (body.action === 'receive') {
+    if (body.action === "receive") {
       const parsedReceive = receivePoSchema.safeParse(body);
       if (!parsedReceive.success) {
         return NextResponse.json(
-          { error: 'Invalid PO receiving payload', details: parsedReceive.error.format() },
+          { error: "Invalid PO receiving payload", details: parsedReceive.error.format() },
           { status: 400 }
         );
       }
 
       const po = db.receivePurchaseOrder(orgId, parsedReceive.data.poId, parsedReceive.data.lines);
       if (!po) {
-        return NextResponse.json({ error: 'Purchase order not found' }, { status: 404 });
+        return NextResponse.json({ error: "Purchase order not found" }, { status: 404 });
       }
       await db.flushAsync();
       return NextResponse.json({
@@ -81,11 +81,21 @@ export async function POST(request: Request) {
 
     const parsed = createPoSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid PO payload', details: parsed.error.format() }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid PO payload", details: parsed.error.format() },
+        { status: 400 }
+      );
     }
 
-    const { supplierName, supplierCode, supplierEmail, expectedDeliveryDate, lines, freightCostMinor, customsDutiesMinor } =
-      parsed.data;
+    const {
+      supplierName,
+      supplierCode,
+      supplierEmail,
+      expectedDeliveryDate,
+      lines,
+      freightCostMinor,
+      customsDutiesMinor,
+    } = parsed.data;
 
     const totalLandedCostMinor = freightCostMinor + customsDutiesMinor;
     const normalizedLines: PoLineItem[] = lines.map((l, idx) => ({
@@ -98,7 +108,11 @@ export async function POST(request: Request) {
       weightOz: l.weightOz,
     }));
 
-    const landedCostAllocation = PurchasingService.allocateLandedCost(normalizedLines, totalLandedCostMinor, 'value');
+    const landedCostAllocation = PurchasingService.allocateLandedCost(
+      normalizedLines,
+      totalLandedCostMinor,
+      "value"
+    );
 
     const po = db.createPurchaseOrder(orgId, {
       supplierName,
@@ -126,7 +140,7 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
-    console.error('Purchasing POST error:', error);
-    return NextResponse.json({ error: 'Failed to process Purchase Order' }, { status: 500 });
+    console.error("Purchasing POST error:", error);
+    return NextResponse.json({ error: "Failed to process Purchase Order" }, { status: 500 });
   }
 }

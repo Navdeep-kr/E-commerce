@@ -46,7 +46,7 @@ export class FulfillmentService {
       // Natural collation sort on bin locations (e.g. A-01-01 < A-01-02 < A-02-01 < B-01-01)
       return a.binLocation.localeCompare(b.binLocation, undefined, {
         numeric: true,
-        sensitivity: 'base',
+        sensitivity: "base",
       });
     });
   }
@@ -59,7 +59,7 @@ export class FulfillmentService {
     now: Date = new Date(),
     carrierCutoffHour: number = 16 // 4:00 PM local cutoff
   ): {
-    status: 'ok' | 'warning' | 'critical' | 'breached';
+    status: "ok" | "warning" | "critical" | "breached";
     hoursRemaining: number;
     deadlineIso: string;
   } {
@@ -75,13 +75,13 @@ export class FulfillmentService {
     const diffMs = deadline.getTime() - now.getTime();
     const hoursRemaining = Math.round((diffMs / (1000 * 60 * 60)) * 10) / 10;
 
-    let status: 'ok' | 'warning' | 'critical' | 'breached' = 'ok';
+    let status: "ok" | "warning" | "critical" | "breached" = "ok";
     if (diffMs <= 0) {
-      status = 'breached';
+      status = "breached";
     } else if (hoursRemaining <= 2) {
-      status = 'critical';
+      status = "critical";
     } else if (hoursRemaining <= 4) {
-      status = 'warning';
+      status = "warning";
     }
 
     return {
@@ -100,16 +100,17 @@ export class FulfillmentService {
   ): PackVerificationResult {
     const code = scannedCode.trim().toLowerCase();
     const targetLine = lines.find(
-      (l) =>
-        l.sku.toLowerCase() === code ||
-        (l.barcode && l.barcode.toLowerCase() === code)
+      (l) => l.sku.toLowerCase() === code || (l.barcode && l.barcode.toLowerCase() === code)
     );
 
     if (!targetLine) {
       return {
         isComplete: false,
         mismatch: true,
-        remainingTotal: lines.reduce((acc, l) => acc + Math.max(0, l.quantityOrdered - l.quantityScanned), 0),
+        remainingTotal: lines.reduce(
+          (acc, l) => acc + Math.max(0, l.quantityOrdered - l.quantityScanned),
+          0
+        ),
         lines,
         message: `MISMATCH ALERT: Scanned code "${scannedCode}" is not in this order!`,
       };
@@ -120,7 +121,10 @@ export class FulfillmentService {
         isComplete: false,
         mismatch: true,
         matchedSku: targetLine.sku,
-        remainingTotal: lines.reduce((acc, l) => acc + Math.max(0, l.quantityOrdered - l.quantityScanned), 0),
+        remainingTotal: lines.reduce(
+          (acc, l) => acc + Math.max(0, l.quantityOrdered - l.quantityScanned),
+          0
+        ),
         lines,
         message: `OVER-PICK WARNING: SKU "${targetLine.sku}" is already fully scanned (${targetLine.quantityOrdered}/${targetLine.quantityOrdered})!`,
       };
@@ -145,7 +149,7 @@ export class FulfillmentService {
       remainingTotal,
       lines: updatedLines,
       message: isComplete
-        ? 'All items successfully verified! Ready to box and label.'
+        ? "All items successfully verified! Ready to box and label."
         : `Verified 1 unit of ${targetLine.sku}. (${remainingTotal} items remaining).`,
     };
   }

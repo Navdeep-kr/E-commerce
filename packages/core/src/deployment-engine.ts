@@ -4,8 +4,8 @@
  * and instantaneous automated rollback upon canary degradation.
  */
 
-export type DeploymentSlot = 'blue' | 'green';
-export type DeploymentStage = 'idle' | 'canary_10' | 'canary_50' | 'full_cutover' | 'rolled_back';
+export type DeploymentSlot = "blue" | "green";
+export type DeploymentStage = "idle" | "canary_10" | "canary_50" | "full_cutover" | "rolled_back";
 
 export interface HealthProbeResult {
   healthy: boolean;
@@ -23,7 +23,7 @@ export interface DeploymentState {
   stage: DeploymentStage;
   targetTrafficPercent: number;
   baselineTrafficPercent: number;
-  healthStatus: 'healthy' | 'degraded' | 'failed';
+  healthStatus: "healthy" | "degraded" | "failed";
   totalRequestsRouted: number;
   droppedRequests: number;
   events: Array<{ timestamp: string; message: string }>;
@@ -43,17 +43,17 @@ export interface DeploymentSimulationResult {
 }
 
 export class DeploymentEngine {
-  private activeSlot: DeploymentSlot = 'green';
-  private targetSlot: DeploymentSlot = 'blue';
+  private activeSlot: DeploymentSlot = "green";
+  private targetSlot: DeploymentSlot = "blue";
   private targetTrafficPercent: number = 0;
-  private stage: DeploymentStage = 'idle';
+  private stage: DeploymentStage = "idle";
   private events: Array<{ timestamp: string; message: string }> = [];
   private totalRouted: number = 0;
   private droppedCount: number = 0;
 
-  constructor(initialActiveSlot: DeploymentSlot = 'green') {
+  constructor(initialActiveSlot: DeploymentSlot = "green") {
     this.activeSlot = initialActiveSlot;
-    this.targetSlot = initialActiveSlot === 'green' ? 'blue' : 'green';
+    this.targetSlot = initialActiveSlot === "green" ? "blue" : "green";
   }
 
   public getDeploymentState(): DeploymentState {
@@ -64,17 +64,17 @@ export class DeploymentEngine {
       stage: this.stage,
       targetTrafficPercent: this.targetTrafficPercent,
       baselineTrafficPercent: 100 - this.targetTrafficPercent,
-      healthStatus: this.stage === 'rolled_back' ? 'failed' : 'healthy',
+      healthStatus: this.stage === "rolled_back" ? "failed" : "healthy",
       totalRequestsRouted: this.totalRouted,
       droppedRequests: this.droppedCount,
-      events: [...this.events]
+      events: [...this.events],
     };
   }
 
   private recordEvent(message: string): void {
     this.events.push({
       timestamp: new Date().toISOString(),
-      message
+      message,
     });
   }
 
@@ -89,7 +89,7 @@ export class DeploymentEngine {
         latencyMs: 380,
         errorRate: 0.25,
         timestamp: new Date().toISOString(),
-        slot
+        slot,
       };
     }
 
@@ -97,9 +97,9 @@ export class DeploymentEngine {
       healthy: true,
       httpStatus: 200,
       latencyMs: 14,
-      errorRate: 0.00,
+      errorRate: 0.0,
       timestamp: new Date().toISOString(),
-      slot
+      slot,
     };
   }
 
@@ -109,19 +109,21 @@ export class DeploymentEngine {
   public shiftTraffic(targetPercent: number): void {
     this.targetTrafficPercent = Math.max(0, Math.min(100, targetPercent));
     if (this.targetTrafficPercent === 0) {
-      this.stage = 'idle';
+      this.stage = "idle";
     } else if (this.targetTrafficPercent <= 10) {
-      this.stage = 'canary_10';
+      this.stage = "canary_10";
     } else if (this.targetTrafficPercent <= 50) {
-      this.stage = 'canary_50';
+      this.stage = "canary_50";
     } else if (this.targetTrafficPercent === 100) {
-      this.stage = 'full_cutover';
+      this.stage = "full_cutover";
       this.activeSlot = this.targetSlot;
-      this.targetSlot = this.activeSlot === 'blue' ? 'green' : 'blue';
+      this.targetSlot = this.activeSlot === "blue" ? "green" : "blue";
       this.targetTrafficPercent = 0;
     }
 
-    this.recordEvent(`Shifted traffic: Target slot ${this.targetSlot} now receives ${targetPercent}%`);
+    this.recordEvent(
+      `Shifted traffic: Target slot ${this.targetSlot} now receives ${targetPercent}%`
+    );
   }
 
   /**
@@ -130,8 +132,10 @@ export class DeploymentEngine {
   public triggerEmergencyRollback(reason: string): void {
     const failedSlot = this.targetSlot;
     this.targetTrafficPercent = 0;
-    this.stage = 'rolled_back';
-    this.recordEvent(`EMERGENCY ROLLBACK TRIGGERED: Failed slot ${failedSlot}. Reason: ${reason}. Traffic 100% restored to ${this.activeSlot}.`);
+    this.stage = "rolled_back";
+    this.recordEvent(
+      `EMERGENCY ROLLBACK TRIGGERED: Failed slot ${failedSlot}. Reason: ${reason}. Traffic 100% restored to ${this.activeSlot}.`
+    );
   }
 
   /**
@@ -164,7 +168,7 @@ export class DeploymentEngine {
     // Step 2: 50% Canary
     this.shiftTraffic(50);
     stageHistory.push(this.stage);
-    for (let i = 0; i < Math.floor(orderCount * 0.50); i++) {
+    for (let i = 0; i < Math.floor(orderCount * 0.5); i++) {
       processedOrders++;
       this.totalRouted++;
     }
@@ -186,7 +190,7 @@ export class DeploymentEngine {
       finalActiveSlot: this.activeSlot,
       stageHistory,
       rollbackTriggered: false,
-      durationMs: Date.now() - startTime
+      durationMs: Date.now() - startTime,
     };
   }
 
@@ -197,7 +201,9 @@ export class DeploymentEngine {
    * 3. Triggers immediate rollback to green baseline
    * 4. Proves 0 dropped orders and active baseline preserves 100% uptime
    */
-  public simulateCanaryDegradationAndRollback(orderCount: number = 100): DeploymentSimulationResult {
+  public simulateCanaryDegradationAndRollback(
+    orderCount: number = 100
+  ): DeploymentSimulationResult {
     const startTime = Date.now();
     const stageHistory: DeploymentStage[] = [];
     let processedOrders = 0;
@@ -211,7 +217,9 @@ export class DeploymentEngine {
     const failureProbe = this.probeSlotHealth(this.targetSlot, true);
     if (!failureProbe.healthy) {
       // 3. Automated rollback trigger engages immediately
-      this.triggerEmergencyRollback(`Canary probe failed with HTTP ${failureProbe.httpStatus} (Latency ${failureProbe.latencyMs}ms)`);
+      this.triggerEmergencyRollback(
+        `Canary probe failed with HTTP ${failureProbe.httpStatus} (Latency ${failureProbe.latencyMs}ms)`
+      );
       stageHistory.push(this.stage);
     }
 
@@ -230,8 +238,8 @@ export class DeploymentEngine {
       finalActiveSlot: this.activeSlot,
       stageHistory,
       rollbackTriggered: true,
-      rollbackReason: 'Canary probe failed with HTTP 500 (Latency 380ms)',
-      durationMs: Date.now() - startTime
+      rollbackReason: "Canary probe failed with HTTP 500 (Latency 380ms)",
+      durationMs: Date.now() - startTime,
     };
   }
 }

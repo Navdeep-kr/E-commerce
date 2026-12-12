@@ -1,29 +1,21 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { KPICard as KpiCard } from "@/components/ui/kpi-card";
+import { type ReturnConditionGrade } from "@storefront-ops/core";
 import {
-  RotateCcw,
-  CheckCircle2,
-  AlertTriangle,
   Barcode,
-  ExternalLink,
-  Search,
-  Filter,
   Check,
-  X,
+  CheckCircle2,
+  ExternalLink,
   Package,
-  Layers,
-  Sparkles,
-  ArrowRight,
-  TrendingDown,
-  Building2,
+  RotateCcw,
   ShieldCheck,
-} from 'lucide-react';
-import { KPICard as KpiCard } from '@/components/ui/kpi-card';
-import { StatusPill } from '@/components/ui/status-pill';
-import { type ReturnConditionGrade } from '@storefront-ops/core';
+  TrendingDown,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 interface ReturnRecord {
   id: string;
@@ -33,8 +25,8 @@ interface ReturnRecord {
   customerEmail: string;
   sku: string;
   quantity: number;
-  reason: 'wrong_size' | 'damaged' | 'not_as_described' | 'changed_mind' | 'defective';
-  status: 'requested' | 'in_transit' | 'received' | 'graded' | 'refunded';
+  reason: "wrong_size" | "damaged" | "not_as_described" | "changed_mind" | "defective";
+  status: "requested" | "in_transit" | "received" | "graded" | "refunded";
   conditionGrade: ReturnConditionGrade | null;
   refundAmountMinor: number;
   createdAt: string;
@@ -42,12 +34,13 @@ interface ReturnRecord {
 
 export default function ReturnsPage() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
   const [returnsList, setReturnsList] = useState<ReturnRecord[]>([]);
+  const [totalOrders, setTotalOrders] = useState<number>(0);
 
   useEffect(() => {
-    fetch('/api/returns')
+    fetch("/api/returns")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (Array.isArray(data?.returns)) {
@@ -55,12 +48,21 @@ export default function ReturnsPage() {
         }
       })
       .catch(() => {});
+
+    fetch("/api/orders?pageSize=1")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (typeof data?.total === "number") {
+          setTotalOrders(data.total);
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  const [activeTab, setActiveTab] = useState<'all' | 'received' | 'in_transit' | 'graded'>('all');
+  const [activeTab, setActiveTab] = useState<"all" | "received" | "in_transit" | "graded">("all");
   const [selectedForGrading, setSelectedForGrading] = useState<ReturnRecord | null>(null);
-  const [gradingChoice, setGradingChoice] = useState<ReturnConditionGrade>('restock');
-  const [targetBin, setTargetBin] = useState<string>('R-01-A');
+  const [gradingChoice, setGradingChoice] = useState<ReturnConditionGrade>("restock");
+  const [targetBin, setTargetBin] = useState<string>("R-01-A");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -75,15 +77,15 @@ export default function ReturnsPage() {
 
     try {
       const res = await fetch(`/api/returns/${selectedForGrading.id}/grade`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderId: selectedForGrading.orderNumber,
           sku: selectedForGrading.sku,
           quantity: selectedForGrading.quantity || 1,
           unitPriceMinor: Math.max(100, selectedForGrading.refundAmountMinor || 5000),
           grade: gradingChoice,
-          targetBin: gradingChoice === 'restock' ? targetBin : 'Q-01-A',
+          targetBin: gradingChoice === "restock" ? targetBin : "Q-01-A",
         }),
       });
 
@@ -94,7 +96,7 @@ export default function ReturnsPage() {
             r.id === selectedForGrading.id
               ? {
                   ...r,
-                  status: 'graded',
+                  status: "graded",
                   conditionGrade: gradingChoice,
                 }
               : r
@@ -103,19 +105,32 @@ export default function ReturnsPage() {
         showToast(data.message);
         setSelectedForGrading(null);
       } else {
-        showToast(data.error || 'Failed to grade return.');
+        showToast(data.error || "Failed to grade return.");
       }
     } catch {
-      showToast('Network error submitting return grade.');
+      showToast("Network error submitting return grade.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const filtered = returnsList.filter((r) => {
-    if (activeTab === 'all') return true;
+    if (activeTab === "all") return true;
     return r.status === activeTab;
   });
+
+  const awaitingInspectionCount = returnsList.filter((r) => r.status === "received").length;
+  const inTransitCount = returnsList.filter(
+    (r) => r.status === "in_transit" || r.status === "requested"
+  ).length;
+  const gradedReturns = returnsList.filter((r) => r.conditionGrade !== null);
+  const restockedCount = gradedReturns.filter((r) => r.conditionGrade === "restock").length;
+  const restockRateLabel =
+    gradedReturns.length > 0
+      ? `${Math.round((restockedCount / gradedReturns.length) * 100)}%`
+      : "0%";
+  const returnRateLabel =
+    totalOrders > 0 ? `${((returnsList.length / totalOrders) * 100).toFixed(1)}%` : "0.0%";
 
   return (
     <div className="space-y-6 bg-white min-h-screen">
@@ -131,14 +146,19 @@ export default function ReturnsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-black">Reverse Logistics</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-black">
+              Reverse Logistics
+            </span>
             <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-black border border-zinc-300">
               Warehouse Grading
             </span>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">Returns & RMA Management</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">
+            Returns & RMA Management
+          </h1>
           <p className="mt-0.5 text-sm text-zinc-600">
-            Intake inspection dock, condition grading, automatic restock ledger sync, and Stripe refund execution.
+            Intake inspection dock, condition grading, automatic restock ledger sync, and Stripe
+            refund execution.
           </p>
         </div>
 
@@ -158,44 +178,55 @@ export default function ReturnsPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           title="Awaiting Inspection"
-          value="4"
+          value={String(awaitingInspectionCount)}
           description="Packages arrived at warehouse dock"
           icon={<RotateCcw className="h-5 w-5 text-orange-600" />}
         />
         <KpiCard
           title="In Transit Returns"
-          value="12"
+          value={String(inTransitCount)}
           description="Carrier scanned return labels"
           icon={<Package className="h-5 w-5 text-black" />}
         />
         <KpiCard
           title="Return Rate"
-          value="4.2%"
-          trend={{ value: 0.8, isPositive: true }}
-          description="Below 5.0% industry benchmark"
+          value={returnRateLabel}
+          description={
+            totalOrders > 0
+              ? `${returnsList.length} return(s) across ${totalOrders} orders`
+              : "Share of orders with active RMAs"
+          }
           icon={<TrendingDown className="h-5 w-5 text-emerald-600" />}
         />
         <KpiCard
           title="Restock Rate"
-          value="82%"
-          description="Graded resalable & returned to bins"
+          value={restockRateLabel}
+          description={
+            gradedReturns.length > 0
+              ? `${restockedCount} of ${gradedReturns.length} graded returns restocked`
+              : "No graded returns yet"
+          }
           icon={<ShieldCheck className="h-5 w-5 text-black" />}
         />
       </div>
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 border-b border-zinc-200">
-        {(['all', 'received', 'in_transit', 'graded'] as const).map((tab) => (
+        {(["all", "received", "in_transit", "graded"] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={`border-b-2 px-4 py-3 text-xs font-bold capitalize transition-colors ${
               activeTab === tab
-                ? 'border-black text-black'
-                : 'border-transparent text-zinc-600 hover:text-black'
+                ? "border-black text-black"
+                : "border-transparent text-zinc-600 hover:text-black"
             }`}
           >
-            {tab === 'all' ? 'All Returns' : tab === 'received' ? 'Awaiting Inspection' : tab.replace('_', ' ')}
+            {tab === "all"
+              ? "All Returns"
+              : tab === "received"
+                ? "Awaiting Inspection"
+                : tab.replace("_", " ")}
           </button>
         ))}
       </div>
@@ -225,8 +256,12 @@ export default function ReturnsPage() {
                   <p className="text-xs text-zinc-500 font-medium">{ret.customerEmail}</p>
                 </td>
                 <td className="py-3.5 px-4 text-xs">
-                  <p className="font-mono font-bold text-black">{ret.sku} (x{ret.quantity})</p>
-                  <p className="text-zinc-600 capitalize font-medium">{ret.reason.replace('_', ' ')}</p>
+                  <p className="font-mono font-bold text-black">
+                    {ret.sku} (x{ret.quantity})
+                  </p>
+                  <p className="text-zinc-600 capitalize font-medium">
+                    {ret.reason.replace("_", " ")}
+                  </p>
                 </td>
                 <td className="py-3.5 px-4 font-mono font-bold text-black">
                   ${(ret.refundAmountMinor / 100).toFixed(2)}
@@ -234,14 +269,14 @@ export default function ReturnsPage() {
                 <td className="py-3.5 px-4">
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-xs font-bold border ${
-                      ret.status === 'received'
-                        ? 'bg-white text-orange-600 border-orange-400'
-                        : ret.status === 'graded'
-                        ? 'bg-white text-emerald-700 border-emerald-500'
-                        : 'bg-white text-zinc-700 border-zinc-300'
+                      ret.status === "received"
+                        ? "bg-white text-orange-600 border-orange-400"
+                        : ret.status === "graded"
+                          ? "bg-white text-emerald-700 border-emerald-500"
+                          : "bg-white text-zinc-700 border-zinc-300"
                     }`}
                   >
-                    {ret.status.replace('_', ' ')}
+                    {ret.status.replace("_", " ")}
                   </span>
                 </td>
                 <td className="py-3.5 px-4">
@@ -254,7 +289,7 @@ export default function ReturnsPage() {
                   )}
                 </td>
                 <td className="py-3.5 px-4 text-right">
-                  {ret.status === 'received' ? (
+                  {ret.status === "received" ? (
                     <button
                       onClick={() => setSelectedForGrading(ret)}
                       className="inline-flex items-center gap-1.5 rounded-md bg-black px-3 py-1.5 text-xs font-bold text-white hover:bg-zinc-800 shadow-sm transition-colors"
@@ -268,6 +303,13 @@ export default function ReturnsPage() {
                 </td>
               </tr>
             ))}
+            {filtered.length === 0 && (
+              <tr>
+                <td colSpan={8} className="py-10 px-4 text-center text-sm text-zinc-500">
+                  No return requests match this filter yet.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -278,7 +320,9 @@ export default function ReturnsPage() {
           <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl space-y-5 text-black">
             <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
               <div>
-                <span className="text-xs font-mono font-bold text-black">{selectedForGrading.rmaNumber}</span>
+                <span className="text-xs font-mono font-bold text-black">
+                  {selectedForGrading.rmaNumber}
+                </span>
                 <h3 className="text-lg font-bold text-black">Intake Condition Grading</h3>
               </div>
               <button
@@ -292,7 +336,9 @@ export default function ReturnsPage() {
             <div className="rounded-lg bg-zinc-50 p-3 border border-zinc-200 text-xs space-y-1.5">
               <div className="flex justify-between">
                 <span className="text-zinc-600 font-medium">Order:</span>
-                <span className="font-mono font-bold text-black">{selectedForGrading.orderNumber}</span>
+                <span className="font-mono font-bold text-black">
+                  {selectedForGrading.orderNumber}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-600 font-medium">Item:</span>
@@ -300,7 +346,9 @@ export default function ReturnsPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-600 font-medium">Customer Reason:</span>
-                <span className="text-black capitalize font-semibold">{selectedForGrading.reason.replace('_', ' ')}</span>
+                <span className="text-black capitalize font-semibold">
+                  {selectedForGrading.reason.replace("_", " ")}
+                </span>
               </div>
               <div className="flex justify-between border-t border-zinc-200 pt-1.5">
                 <span className="text-zinc-600 font-medium">Net Refund Payable:</span>
@@ -318,46 +366,52 @@ export default function ReturnsPage() {
               <div className="grid grid-cols-3 gap-3">
                 <button
                   type="button"
-                  onClick={() => setGradingChoice('restock')}
+                  onClick={() => setGradingChoice("restock")}
                   className={`p-3 rounded-xl border text-center transition-all ${
-                    gradingChoice === 'restock'
-                      ? 'border-2 border-emerald-600 bg-white text-emerald-700 font-bold shadow-sm'
-                      : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-black'
+                    gradingChoice === "restock"
+                      ? "border-2 border-emerald-600 bg-white text-emerald-700 font-bold shadow-sm"
+                      : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-black"
                   }`}
                 >
                   <p className="text-sm font-bold">Restock</p>
-                  <p className="text-[10px] text-zinc-500 mt-0.5 font-medium">Like new & resellable</p>
+                  <p className="text-[10px] text-zinc-500 mt-0.5 font-medium">
+                    Like new & resellable
+                  </p>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setGradingChoice('quarantine')}
+                  onClick={() => setGradingChoice("quarantine")}
                   className={`p-3 rounded-xl border text-center transition-all ${
-                    gradingChoice === 'quarantine'
-                      ? 'border-2 border-orange-500 bg-white text-orange-600 font-bold shadow-sm'
-                      : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-black'
+                    gradingChoice === "quarantine"
+                      ? "border-2 border-orange-500 bg-white text-orange-600 font-bold shadow-sm"
+                      : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-black"
                   }`}
                 >
                   <p className="text-sm font-bold">Quarantine</p>
-                  <p className="text-[10px] text-zinc-500 mt-0.5 font-medium">Needs cleaning/repair</p>
+                  <p className="text-[10px] text-zinc-500 mt-0.5 font-medium">
+                    Needs cleaning/repair
+                  </p>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setGradingChoice('dispose')}
+                  onClick={() => setGradingChoice("dispose")}
                   className={`p-3 rounded-xl border text-center transition-all ${
-                    gradingChoice === 'dispose'
-                      ? 'border-2 border-red-500 bg-white text-red-600 font-bold shadow-sm'
-                      : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-black'
+                    gradingChoice === "dispose"
+                      ? "border-2 border-red-500 bg-white text-red-600 font-bold shadow-sm"
+                      : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-black"
                   }`}
                 >
                   <p className="text-sm font-bold">Dispose</p>
-                  <p className="text-[10px] text-zinc-500 mt-0.5 font-medium">Damaged / Write-off</p>
+                  <p className="text-[10px] text-zinc-500 mt-0.5 font-medium">
+                    Damaged / Write-off
+                  </p>
                 </button>
               </div>
             </div>
 
-            {gradingChoice === 'restock' && (
+            {gradingChoice === "restock" && (
               <div className="rounded-lg bg-zinc-50 border border-zinc-200 p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-black">Target Restock Bin Location:</span>
@@ -369,7 +423,8 @@ export default function ReturnsPage() {
                   />
                 </div>
                 <p className="text-[11px] text-zinc-600 font-medium">
-                  &bull; Automatically adds +{selectedForGrading.quantity} to inventory ledger upon submission.
+                  &bull; Automatically adds +{selectedForGrading.quantity} to inventory ledger upon
+                  submission.
                 </p>
               </div>
             )}

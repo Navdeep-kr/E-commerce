@@ -1,17 +1,17 @@
-'use client';
+"use client";
 
-import React, { Suspense, useState } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { KeyRound, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import React, { Suspense, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { KeyRound, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const token = searchParams.get('token') || '';
+  const token = searchParams.get("token") || "";
 
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -21,29 +21,29 @@ function ResetPasswordForm() {
     setError(null);
 
     if (newPassword.length < 8) {
-      setError('Password must be at least 8 characters long.');
+      setError("Password must be at least 8 characters long.");
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError('Passwords do not match.');
+      setError("Passwords do not match.");
       return;
     }
 
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, newPassword }),
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to reset password');
+        throw new Error(data.error || "Failed to reset password");
       }
       setSuccess(true);
-      setTimeout(() => router.push('/login'), 1800);
-    } catch (err: any) {
-      setError(err?.message || 'Unable to reset password');
+      setTimeout(() => router.push("/login"), 1800);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Unable to reset password");
     } finally {
       setLoading(false);
     }
@@ -57,7 +57,9 @@ function ResetPasswordForm() {
             <KeyRound className="h-5 w-5 text-white" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-black">Choose a new password</h1>
-          <p className="text-xs text-zinc-600">Set a strong password (minimum 8 characters) for your workspace.</p>
+          <p className="text-xs text-zinc-600">
+            Set a strong password (minimum 8 characters) for your workspace.
+          </p>
         </div>
 
         {error && (

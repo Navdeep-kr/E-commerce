@@ -3,9 +3,9 @@
  * Multi-tenant subscription management, Stripe lifecycle state machine, usage metering, and quota enforcement.
  */
 
-export type SubscriptionPlanId = 'starter' | 'growth' | 'scale';
+export type SubscriptionPlanId = "starter" | "growth" | "scale";
 
-export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled' | 'unpaid';
+export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled" | "unpaid";
 
 export interface PlanDefinition {
   id: SubscriptionPlanId;
@@ -25,9 +25,9 @@ export interface PlanDefinition {
 
 export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
   starter: {
-    id: 'starter',
-    name: 'Starter',
-    description: 'Essential operations for growing direct-to-consumer brands.',
+    id: "starter",
+    name: "Starter",
+    description: "Essential operations for growing direct-to-consumer brands.",
     monthlyPriceCents: 4900, // $49.00
     annualPriceCents: 49000, // $490.00 (2 months free)
     limits: {
@@ -40,9 +40,9 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
     },
   },
   growth: {
-    id: 'growth',
-    name: 'Growth',
-    description: 'High-velocity operations with automated wave picking and carrier rate shopping.',
+    id: "growth",
+    name: "Growth",
+    description: "High-velocity operations with automated wave picking and carrier rate shopping.",
     monthlyPriceCents: 14900, // $149.00
     annualPriceCents: 149000, // $1,490.00
     limits: {
@@ -55,9 +55,10 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, PlanDefinition> = {
     },
   },
   scale: {
-    id: 'scale',
-    name: 'Scale',
-    description: 'Enterprise omnichannel operations with unlimited throughput and dedicated support.',
+    id: "scale",
+    name: "Scale",
+    description:
+      "Enterprise omnichannel operations with unlimited throughput and dedicated support.",
     monthlyPriceCents: 39900, // $399.00
     annualPriceCents: 399000, // $3,990.00
     limits: {
@@ -111,15 +112,15 @@ export class BillingService {
     const updated: TenantSubscription = { ...sub };
 
     switch (newStatus) {
-      case 'active': {
-        updated.status = 'active';
+      case "active": {
+        updated.status = "active";
         updated.gracePeriodEnd = null;
         updated.isReadOnly = false;
         break;
       }
 
-      case 'past_due': {
-        updated.status = 'past_due';
+      case "past_due": {
+        updated.status = "past_due";
         // 7-day grace period for payment resolution before locking into read-only
         const graceEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
         updated.gracePeriodEnd = graceEnd.toISOString();
@@ -127,21 +128,21 @@ export class BillingService {
         break;
       }
 
-      case 'canceled': {
-        updated.status = 'canceled';
+      case "canceled": {
+        updated.status = "canceled";
         updated.gracePeriodEnd = null;
         updated.isReadOnly = true; // Downgraded to read-only
         break;
       }
 
-      case 'unpaid': {
-        updated.status = 'unpaid';
+      case "unpaid": {
+        updated.status = "unpaid";
         updated.isReadOnly = true;
         break;
       }
 
-      case 'trialing': {
-        updated.status = 'trialing';
+      case "trialing": {
+        updated.status = "trialing";
         updated.isReadOnly = false;
         break;
       }
@@ -154,12 +155,12 @@ export class BillingService {
    * Check if a past_due subscription has passed its grace period
    */
   public evaluateGracePeriod(sub: TenantSubscription, now: Date = new Date()): TenantSubscription {
-    if (sub.status === 'past_due' && sub.gracePeriodEnd) {
+    if (sub.status === "past_due" && sub.gracePeriodEnd) {
       const graceTime = new Date(sub.gracePeriodEnd).getTime();
       if (now.getTime() > graceTime) {
         return {
           ...sub,
-          status: 'canceled',
+          status: "canceled",
           isReadOnly: true,
         };
       }
@@ -179,7 +180,7 @@ export class BillingService {
     return {
       ...sub,
       planId: planId || sub.planId,
-      status: 'active',
+      status: "active",
       isReadOnly: false,
       gracePeriodEnd: null,
       currentPeriodStart: now.toISOString(),
@@ -194,14 +195,14 @@ export class BillingService {
   public checkQuota(
     sub: TenantSubscription,
     usage: UsageMetrics,
-    resource: 'orders' | 'skus' | 'seats',
+    resource: "orders" | "skus" | "seats",
     increment: number = 1
   ): QuotaCheckResult {
     // If tenant is read-only, all mutations are blocked
     if (sub.isReadOnly) {
       return {
         allowed: false,
-        reason: 'Subscription is inactive or canceled. Organization is in read-only mode.',
+        reason: "Subscription is inactive or canceled. Organization is in read-only mode.",
         currentUsage: usage.monthlyOrdersUsed,
         limit: 0,
         percentUsed: 100,
@@ -217,15 +218,15 @@ export class BillingService {
     let limit = 0;
 
     switch (resource) {
-      case 'orders':
+      case "orders":
         current = usage.monthlyOrdersUsed;
         limit = plan.limits.monthlyOrders;
         break;
-      case 'skus':
+      case "skus":
         current = usage.activeSkusCount;
         limit = plan.limits.activeSkus;
         break;
-      case 'seats':
+      case "seats":
         current = usage.teamSeatsUsed;
         limit = plan.limits.teamSeats;
         break;

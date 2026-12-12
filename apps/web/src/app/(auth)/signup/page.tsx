@@ -1,16 +1,16 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Building2, ArrowRight, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import React, { useState } from "react";
 
 export default function SignupPage() {
   const router = useRouter();
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [organizationName, setOrganizationName] = useState('');
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [organizationName, setOrganizationName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,18 +20,18 @@ export default function SignupPage() {
     setError(null);
 
     try {
-      const res = await fetch('/api/auth/signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fullName, email, password, organizationName }),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to create workspace');
+        throw new Error(data.error || "Failed to create workspace");
       }
 
-      router.push(data.redirectUrl || '/');
+      router.push(data.redirectUrl || "/");
     } catch (err: unknown) {
       const e = err as Error;
       setError(e.message);
@@ -48,7 +48,9 @@ export default function SignupPage() {
             <ShieldCheck className="h-4 w-4 text-orange-600" />
             <span>Multi-Tenant Workspace Setup</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-black">Create Your Ops Workspace</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-black">
+            Create Your Ops Workspace
+          </h1>
           <p className="text-xs text-zinc-600">
             Get started with your entire retail operations team in 2 minutes.
           </p>
@@ -116,7 +118,11 @@ export default function SignupPage() {
             disabled={loading}
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-black py-2.5 text-xs font-bold text-white transition-colors hover:bg-zinc-800 disabled:opacity-50 shadow-sm"
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ArrowRight className="h-4 w-4" />
+            )}
             <span>Create Workspace</span>
           </button>
         </form>

@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
+import React, { useState, useEffect } from "react";
+import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from "lucide-react";
 
-export type ToastType = 'success' | 'error' | 'warning' | 'info';
+export type ToastType = "success" | "error" | "warning" | "info";
 
 export interface ToastItem {
   id: string;
@@ -32,7 +32,7 @@ class ToastManager {
     this.listeners.forEach((listener) => listener([...this.toasts]));
   }
 
-  public show(item: Omit<ToastItem, 'id'>) {
+  public show(item: Omit<ToastItem, "id">) {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const toast: ToastItem = { ...item, id };
     this.toasts = [toast, ...this.toasts].slice(0, 5); // Keep max 5 toasts
@@ -52,19 +52,19 @@ class ToastManager {
   }
 
   public success(title: string, description?: string, duration?: number) {
-    this.show({ type: 'success', title, description, duration });
+    this.show({ type: "success", title, description, duration });
   }
 
   public error(title: string, description?: string, duration?: number) {
-    this.show({ type: 'error', title, description, duration });
+    this.show({ type: "error", title, description, duration });
   }
 
   public warning(title: string, description?: string, duration?: number) {
-    this.show({ type: 'warning', title, description, duration });
+    this.show({ type: "warning", title, description, duration });
   }
 
   public info(title: string, description?: string, duration?: number) {
-    this.show({ type: 'info', title, description, duration });
+    this.show({ type: "info", title, description, duration });
   }
 }
 
@@ -95,22 +95,22 @@ export function ToastContainer() {
           >
             {/* Status Icon */}
             <div className="shrink-0 mt-0.5">
-              {t.type === 'success' && (
+              {t.type === "success" && (
                 <div className="w-6 h-6 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
                   <CheckCircle2 className="w-4 h-4" />
                 </div>
               )}
-              {t.type === 'error' && (
+              {t.type === "error" && (
                 <div className="w-6 h-6 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
                   <AlertCircle className="w-4 h-4" />
                 </div>
               )}
-              {t.type === 'warning' && (
+              {t.type === "warning" && (
                 <div className="w-6 h-6 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
                   <AlertTriangle className="w-4 h-4" />
                 </div>
               )}
-              {t.type === 'info' && (
+              {t.type === "info" && (
                 <div className="w-6 h-6 rounded-full bg-zinc-100 text-zinc-900 flex items-center justify-center">
                   <Info className="w-4 h-4" />
                 </div>

@@ -1,16 +1,15 @@
-'use client';
+"use client";
 
-import React, { useState, useMemo } from 'react';
 import {
   ArrowUpDown,
-  Download,
-  Search,
-  Filter,
   CheckSquare,
-  Square,
   ChevronLeft,
   ChevronRight,
-} from 'lucide-react';
+  Download,
+  Search,
+  Square,
+} from "lucide-react";
+import React, { useMemo, useState } from "react";
 
 export interface Column<T> {
   key: string;
@@ -38,7 +37,7 @@ interface DataTableProps<T> {
 export function DataTable<T extends { id: string | number }>({
   data,
   columns,
-  searchPlaceholder = 'Search records...',
+  searchPlaceholder = "Search records...",
   searchKey,
   bulkActions = [],
   onExportCsv,
@@ -46,7 +45,7 @@ export function DataTable<T extends { id: string | number }>({
   pageSize = 10,
   emptyState,
 }: DataTableProps<T>) {
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState("");
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortAsc, setSortAsc] = useState<boolean>(true);
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
@@ -61,9 +60,7 @@ export function DataTable<T extends { id: string | number }>({
         const val = item[searchKey];
         return String(val).toLowerCase().includes(term);
       }
-      return Object.values(item).some((v) =>
-        String(v).toLowerCase().includes(term)
-      );
+      return Object.values(item).some((v) => String(v).toLowerCase().includes(term));
     });
   }, [data, searchTerm, searchKey]);
 
@@ -76,7 +73,7 @@ export function DataTable<T extends { id: string | number }>({
       if (aVal === bVal) return 0;
       if (aVal === null || aVal === undefined) return 1;
       if (bVal === null || bVal === undefined) return -1;
-      if (typeof aVal === 'number' && typeof bVal === 'number') {
+      if (typeof aVal === "number" && typeof bVal === "number") {
         return sortAsc ? aVal - bVal : bVal - aVal;
       }
       return sortAsc
@@ -133,16 +130,16 @@ export function DataTable<T extends { id: string | number }>({
       return;
     }
     // Default export
-    const headers = columns.map((c) => c.header).join(',');
+    const headers = columns.map((c) => c.header).join(",");
     const rows = sortedData.map((row) =>
-      columns.map((c) => JSON.stringify((row as Record<string, unknown>)[c.key] ?? '')).join(',')
+      columns.map((c) => JSON.stringify((row as Record<string, unknown>)[c.key] ?? "")).join(",")
     );
-    const csvContent = [headers, ...rows].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const csvContent = [headers, ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
+    const link = document.createElement("a");
     link.href = url;
-    link.setAttribute('download', `export_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `export_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -171,16 +168,14 @@ export function DataTable<T extends { id: string | number }>({
         <div className="flex items-center gap-2">
           {bulkActions.length > 0 && selectedIds.size > 0 && (
             <div className="flex items-center gap-1.5 rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1">
-              <span className="text-xs font-medium text-primary">
-                {selectedIds.size} selected
-              </span>
+              <span className="text-xs font-medium text-primary">{selectedIds.size} selected</span>
               <div className="h-3 w-px bg-primary/20" />
               {bulkActions.map((ba, idx) => (
                 <button
                   key={idx}
                   onClick={() => ba.action(selectedRowsList)}
                   className={`text-xs px-2 py-0.5 rounded font-medium hover:bg-primary/10 transition-colors ${
-                    ba.destructive ? 'text-destructive' : 'text-primary'
+                    ba.destructive ? "text-destructive" : "text-primary"
                   }`}
                 >
                   {ba.label}
@@ -256,15 +251,10 @@ export function DataTable<T extends { id: string | number }>({
                       key={row.id}
                       onClick={() => onRowClick && onRowClick(row)}
                       className={`transition-colors ${
-                        onRowClick ? 'cursor-pointer hover:bg-zinc-50/90' : 'hover:bg-muted/30'
-                      } ${
-                        isChecked ? 'bg-primary/5' : ''
-                      }`}
+                        onRowClick ? "cursor-pointer hover:bg-zinc-50/90" : "hover:bg-muted/30"
+                      } ${isChecked ? "bg-primary/5" : ""}`}
                     >
-                      <td
-                        className="px-4 py-3"
-                        onClick={(e) => e.stopPropagation()}
-                      >
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => toggleRow(row.id)}
                           className="flex items-center justify-center text-muted-foreground hover:text-foreground"
@@ -281,7 +271,7 @@ export function DataTable<T extends { id: string | number }>({
                         <td key={col.key} className="px-4 py-3 text-foreground font-normal">
                           {col.render
                             ? col.render(row)
-                            : String((row as Record<string, unknown>)[col.key] ?? '')}
+                            : String((row as Record<string, unknown>)[col.key] ?? "")}
                         </td>
                       ))}
                     </tr>
@@ -295,8 +285,8 @@ export function DataTable<T extends { id: string | number }>({
         {/* Pagination Footer */}
         <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
           <span>
-            Showing <strong>{sortedData.length > 0 ? (currentPage - 1) * pageSize + 1 : 0}</strong> to{' '}
-            <strong>{Math.min(currentPage * pageSize, sortedData.length)}</strong> of{' '}
+            Showing <strong>{sortedData.length > 0 ? (currentPage - 1) * pageSize + 1 : 0}</strong>{" "}
+            to <strong>{Math.min(currentPage * pageSize, sortedData.length)}</strong> of{" "}
             <strong>{sortedData.length}</strong> records
           </span>
 
@@ -328,4 +318,3 @@ export function DataTable<T extends { id: string | number }>({
 }
 
 export default DataTable;
-

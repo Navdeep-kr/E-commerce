@@ -1,14 +1,14 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 export async function GET() {
   const auth = await requireApiSession();
-  if ('errorResponse' in auth) return auth.errorResponse;
+  if ("errorResponse" in auth) return auth.errorResponse;
   const org = db.getOrganizationById(auth.session.organizationId);
   if (!org) {
-    return NextResponse.json({ error: 'Organization not found' }, { status: 404 });
+    return NextResponse.json({ error: "Organization not found" }, { status: 404 });
   }
 
   const stores = db.getStores(org.id);
@@ -36,14 +36,14 @@ const updateOrgSchema = z.object({
 });
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiSession('settings', 'edit');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("settings", "edit");
+  if ("errorResponse" in auth) return auth.errorResponse;
 
   try {
     const body = await request.json();
     const parsed = updateOrgSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid organization settings payload' }, { status: 400 });
+      return NextResponse.json({ error: "Invalid organization settings payload" }, { status: 400 });
     }
 
     const updated = db.updateOrganization(auth.session.organizationId, {
@@ -54,40 +54,43 @@ export async function PATCH(request: Request) {
     });
 
     if (!updated) {
-      return NextResponse.json({ error: 'Organization not found' }, { status: 404 });
+      return NextResponse.json({ error: "Organization not found" }, { status: 404 });
     }
     await db.flushAsync();
 
     return NextResponse.json({
       success: true,
       organization: updated,
-      message: 'Organization settings saved successfully.',
+      message: "Organization settings saved successfully.",
     });
   } catch (err) {
-    console.error('Update org error:', err);
-    return NextResponse.json({ error: 'Failed to save organization settings' }, { status: 500 });
+    console.error("Update org error:", err);
+    return NextResponse.json({ error: "Failed to save organization settings" }, { status: 500 });
   }
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiSession('settings', 'edit');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("settings", "edit");
+  if ("errorResponse" in auth) return auth.errorResponse;
 
   try {
     const body = await request.json();
-    if (body.action === 'load_sample_data') {
+    if (body.action === "load_sample_data") {
       db.seedSampleWorkspace(auth.session.organizationId);
       await db.flushAsync();
-      return NextResponse.json({ success: true, message: 'Sample store catalog, inventory, and orders loaded.' });
+      return NextResponse.json({
+        success: true,
+        message: "Sample store catalog, inventory, and orders loaded.",
+      });
     }
-    if (body.action === 'clear_sample_data') {
+    if (body.action === "clear_sample_data") {
       db.clearWorkspaceOperationalData(auth.session.organizationId);
       await db.flushAsync();
-      return NextResponse.json({ success: true, message: 'Workspace reset to clean empty state.' });
+      return NextResponse.json({ success: true, message: "Workspace reset to clean empty state." });
     }
-    return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+    return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   } catch (err) {
-    console.error('Workspace data action error:', err);
-    return NextResponse.json({ error: 'Failed to update workspace data' }, { status: 500 });
+    console.error("Workspace data action error:", err);
+    return NextResponse.json({ error: "Failed to update workspace data" }, { status: 500 });
   }
 }

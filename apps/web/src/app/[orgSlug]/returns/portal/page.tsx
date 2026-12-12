@@ -1,20 +1,9 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import {
-  RotateCcw,
-  CheckCircle2,
-  AlertCircle,
-  Package,
-  Printer,
-  ArrowRight,
-  ShieldCheck,
-  Truck,
-  Download,
-} from 'lucide-react';
-import { ReturnsService } from '@storefront-ops/core';
+import { ReturnsService } from "@storefront-ops/core";
+import { AlertCircle, ArrowRight, CheckCircle2, Download, Printer, RotateCcw } from "lucide-react";
+import { useParams } from "next/navigation";
+import React, { useState } from "react";
 
 interface OrderLookupResult {
   orderNumber: string;
@@ -33,20 +22,22 @@ interface OrderLookupResult {
 
 export default function CustomerReturnPortal() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [orderNumberInput, setOrderNumberInput] = useState('ORD-10892');
-  const [zipInput, setZipInput] = useState('');
+  const [orderNumberInput, setOrderNumberInput] = useState("ORD-10892");
+  const [zipInput, setZipInput] = useState("");
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isLookingUp, setIsLookingUp] = useState(false);
 
   // Selected Order
   const [foundOrder, setFoundOrder] = useState<OrderLookupResult | null>(null);
-  const [selectedItems, setSelectedItems] = useState<Record<string, { selected: boolean; reason: string }>>({});
-  const [resolution, setResolution] = useState<'exchange' | 'store_credit' | 'refund'>('exchange');
-  const [exchangeSku, setExchangeSku] = useState('HOODIE-BLK-L');
+  const [selectedItems, setSelectedItems] = useState<
+    Record<string, { selected: boolean; reason: string }>
+  >({});
+  const [resolution, setResolution] = useState<"exchange" | "store_credit" | "refund">("exchange");
+  const [exchangeSku, setExchangeSku] = useState("HOODIE-BLK-L");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Completed Return
@@ -67,7 +58,7 @@ export default function CustomerReturnPortal() {
 
     try {
       const qs = new URLSearchParams({
-        lookup: '1',
+        lookup: "1",
         orgSlug,
         orderNumber: orderNumberInput.trim(),
         ...(zipInput.trim() ? { zip: zipInput.trim() } : {}),
@@ -76,27 +67,30 @@ export default function CustomerReturnPortal() {
       const data = await res.json();
 
       if (!res.ok || !data.order) {
-        setLookupError(data.error || 'Order not found. Please verify your order number.');
+        setLookupError(data.error || "Order not found. Please verify your order number.");
         return;
       }
 
       const orderData: OrderLookupResult = data.order;
-      const eligibility = ReturnsService.validateReturnEligibility(orderData.deliveryDateIso, false);
+      const eligibility = ReturnsService.validateReturnEligibility(
+        orderData.deliveryDateIso,
+        false
+      );
 
       if (!eligibility.eligible) {
-        setLookupError(eligibility.reason || 'This order is past the 30-day return window.');
+        setLookupError(eligibility.reason || "This order is past the 30-day return window.");
         return;
       }
 
       const initialSelected: Record<string, { selected: boolean; reason: string }> = {};
       orderData.items.forEach((it, idx) => {
-        initialSelected[it.orderItemId] = { selected: idx === 0, reason: 'wrong_size' };
+        initialSelected[it.orderItemId] = { selected: idx === 0, reason: "wrong_size" };
       });
       setFoundOrder(orderData);
       setSelectedItems(initialSelected);
       setStep(2);
     } catch {
-      setLookupError('Network error looking up your order.');
+      setLookupError("Network error looking up your order.");
     } finally {
       setIsLookingUp(false);
     }
@@ -115,27 +109,30 @@ export default function CustomerReturnPortal() {
           sku: it.sku,
           quantity: 1,
           unitPriceMinor: it.priceMinor,
-          reason: (selectedItems[it.orderItemId]?.reason as any) || 'wrong_size',
+          reason:
+            (selectedItems[it.orderItemId]?.reason as
+              "wrong_size" | "damaged" | "not_as_described" | "changed_mind" | "defective") ||
+            "wrong_size",
           isFinalSale: it.isFinalSale,
         }));
 
       if (itemsToReturn.length === 0) {
-        setSubmitError('Please select at least 1 item to return.');
+        setSubmitError("Please select at least 1 item to return.");
         setIsSubmitting(false);
         return;
       }
 
-      const res = await fetch('/api/returns', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/returns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orgSlug,
           orderNumber: foundOrder.orderNumber,
           customerName: foundOrder.customerName,
-          customerEmail: foundOrder.customerEmail || 'customer@example.com',
+          customerEmail: foundOrder.customerEmail || "customer@example.com",
           deliveryDateIso: foundOrder.deliveryDateIso,
           resolution,
-          exchangeSku: resolution === 'exchange' ? exchangeSku : undefined,
+          exchangeSku: resolution === "exchange" ? exchangeSku : undefined,
           items: itemsToReturn,
           deductShipping: false,
         }),
@@ -153,10 +150,10 @@ export default function CustomerReturnPortal() {
         });
         setStep(3);
       } else {
-        setSubmitError(data.error || 'Failed to submit return request.');
+        setSubmitError(data.error || "Failed to submit return request.");
       }
     } catch {
-      setSubmitError('Network error submitting return request.');
+      setSubmitError("Network error submitting return request.");
     } finally {
       setIsSubmitting(false);
     }
@@ -179,28 +176,46 @@ export default function CustomerReturnPortal() {
 
         {/* Step Indicator */}
         <div className="flex items-center justify-center gap-4 text-xs font-bold">
-          <div className={`flex items-center gap-1.5 ${step >= 1 ? 'text-black' : 'text-zinc-400'}`}>
-            <span className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs font-mono font-bold ${
-              step >= 1 ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-zinc-400'
-            }`}>
+          <div
+            className={`flex items-center gap-1.5 ${step >= 1 ? "text-black" : "text-zinc-400"}`}
+          >
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs font-mono font-bold ${
+                step >= 1
+                  ? "border-black bg-black text-white"
+                  : "border-zinc-300 bg-white text-zinc-400"
+              }`}
+            >
               1
             </span>
             <span>Lookup</span>
           </div>
           <div className="h-0.5 w-8 bg-zinc-200" />
-          <div className={`flex items-center gap-1.5 ${step >= 2 ? 'text-black' : 'text-zinc-400'}`}>
-            <span className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs font-mono font-bold ${
-              step >= 2 ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-zinc-400'
-            }`}>
+          <div
+            className={`flex items-center gap-1.5 ${step >= 2 ? "text-black" : "text-zinc-400"}`}
+          >
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs font-mono font-bold ${
+                step >= 2
+                  ? "border-black bg-black text-white"
+                  : "border-zinc-300 bg-white text-zinc-400"
+              }`}
+            >
               2
             </span>
             <span>Items & Reason</span>
           </div>
           <div className="h-0.5 w-8 bg-zinc-200" />
-          <div className={`flex items-center gap-1.5 ${step >= 3 ? 'text-black' : 'text-zinc-400'}`}>
-            <span className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs font-mono font-bold ${
-              step >= 3 ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-zinc-400'
-            }`}>
+          <div
+            className={`flex items-center gap-1.5 ${step >= 3 ? "text-black" : "text-zinc-400"}`}
+          >
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs font-mono font-bold ${
+                step >= 3
+                  ? "border-black bg-black text-white"
+                  : "border-zinc-300 bg-white text-zinc-400"
+              }`}
+            >
               3
             </span>
             <span>Label & Instructions</span>
@@ -212,7 +227,9 @@ export default function CustomerReturnPortal() {
           <div className="rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm space-y-6">
             <div className="border-b border-zinc-200 pb-4">
               <h2 className="text-lg font-bold text-black">Find Your Order</h2>
-              <p className="text-xs text-zinc-600 font-medium mt-1">Enter your order number and shipping zip code.</p>
+              <p className="text-xs text-zinc-600 font-medium mt-1">
+                Enter your order number and shipping zip code.
+              </p>
             </div>
 
             {lookupError && (
@@ -255,7 +272,7 @@ export default function CustomerReturnPortal() {
                 disabled={isLookingUp}
                 className="w-full rounded-lg bg-black py-3 text-sm font-bold text-white hover:bg-zinc-800 disabled:opacity-50 transition-colors shadow-sm flex items-center justify-center gap-2"
               >
-                <span>{isLookingUp ? 'Looking up order...' : 'Find Order'}</span>
+                <span>{isLookingUp ? "Looking up order..." : "Find Order"}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
@@ -267,7 +284,9 @@ export default function CustomerReturnPortal() {
           <div className="rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm space-y-6">
             <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
               <div>
-                <span className="font-mono text-xs font-bold text-black">{foundOrder.orderNumber}</span>
+                <span className="font-mono text-xs font-bold text-black">
+                  {foundOrder.orderNumber}
+                </span>
                 <h2 className="text-lg font-bold text-black">Select Items to Return</h2>
               </div>
               <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-500">
@@ -289,9 +308,7 @@ export default function CustomerReturnPortal() {
                   <div
                     key={item.orderItemId}
                     className={`rounded-xl border p-4 space-y-3 transition-colors bg-white ${
-                      isSelected
-                        ? 'border-2 border-black shadow-sm'
-                        : 'border-zinc-200 opacity-80'
+                      isSelected ? "border-2 border-black shadow-sm" : "border-zinc-200 opacity-80"
                     }`}
                   >
                     <div className="flex items-start justify-between">
@@ -304,7 +321,7 @@ export default function CustomerReturnPortal() {
                               ...prev,
                               [item.orderItemId]: {
                                 selected: e.target.checked,
-                                reason: prev[item.orderItemId]?.reason || 'wrong_size',
+                                reason: prev[item.orderItemId]?.reason || "wrong_size",
                               },
                             }))
                           }
@@ -312,7 +329,9 @@ export default function CustomerReturnPortal() {
                         />
                         <div>
                           <p className="text-sm font-bold text-black">{item.title}</p>
-                          <p className="font-mono text-xs text-zinc-600 font-medium">SKU: {item.sku}</p>
+                          <p className="font-mono text-xs text-zinc-600 font-medium">
+                            SKU: {item.sku}
+                          </p>
                         </div>
                       </div>
                       <span className="font-mono font-bold text-sm text-black">
@@ -322,20 +341,27 @@ export default function CustomerReturnPortal() {
 
                     {isSelected && (
                       <div className="pt-2 border-t border-zinc-200">
-                        <label className="block text-xs font-bold text-black mb-1">Reason for return:</label>
+                        <label className="block text-xs font-bold text-black mb-1">
+                          Reason for return:
+                        </label>
                         <select
                           value={selectedItems[item.orderItemId]?.reason}
                           onChange={(e) =>
                             setSelectedItems((prev) => ({
                               ...prev,
-                              [item.orderItemId]: { ...prev[item.orderItemId], reason: e.target.value },
+                              [item.orderItemId]: {
+                                ...prev[item.orderItemId],
+                                reason: e.target.value,
+                              },
                             }))
                           }
                           className="w-full rounded-md bg-white border border-zinc-300 px-3 py-1.5 text-xs text-black font-medium focus:border-black focus:outline-none"
                         >
                           <option value="wrong_size">Wrong size / Fit not as expected</option>
                           <option value="changed_mind">Changed my mind / No longer needed</option>
-                          <option value="not_as_described">Item does not match website photo</option>
+                          <option value="not_as_described">
+                            Item does not match website photo
+                          </option>
                           <option value="damaged">Damaged during shipping</option>
                           <option value="defective">Defective material / zipper / stitching</option>
                         </select>
@@ -354,14 +380,16 @@ export default function CustomerReturnPortal() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <button
                   type="button"
-                  onClick={() => setResolution('exchange')}
+                  onClick={() => setResolution("exchange")}
                   className={`rounded-xl border p-3.5 text-left transition-all ${
-                    resolution === 'exchange'
-                      ? 'border-2 border-black bg-zinc-50 shadow-xs'
-                      : 'border-zinc-200 bg-white'
+                    resolution === "exchange"
+                      ? "border-2 border-black bg-zinc-50 shadow-xs"
+                      : "border-zinc-200 bg-white"
                   }`}
                 >
-                  <span className="font-bold text-black block">Instant Size / Variant Exchange</span>
+                  <span className="font-bold text-black block">
+                    Instant Size / Variant Exchange
+                  </span>
                   <span className="text-[11px] text-emerald-700 font-semibold block mt-0.5">
                     Fastest dispatch &bull; Reserves stock immediately
                   </span>
@@ -369,11 +397,11 @@ export default function CustomerReturnPortal() {
 
                 <button
                   type="button"
-                  onClick={() => setResolution('store_credit')}
+                  onClick={() => setResolution("store_credit")}
                   className={`rounded-xl border p-3.5 text-left transition-all ${
-                    resolution === 'store_credit'
-                      ? 'border-2 border-black bg-zinc-50 shadow-xs'
-                      : 'border-zinc-200 bg-white'
+                    resolution === "store_credit"
+                      ? "border-2 border-black bg-zinc-50 shadow-xs"
+                      : "border-zinc-200 bg-white"
                   }`}
                 >
                   <span className="font-bold text-black block">Store Credit (+10% Bonus)</span>
@@ -384,11 +412,11 @@ export default function CustomerReturnPortal() {
 
                 <button
                   type="button"
-                  onClick={() => setResolution('refund')}
+                  onClick={() => setResolution("refund")}
                   className={`rounded-xl border p-3.5 text-left transition-all ${
-                    resolution === 'refund'
-                      ? 'border-2 border-black bg-zinc-50 shadow-xs'
-                      : 'border-zinc-200 bg-white'
+                    resolution === "refund"
+                      ? "border-2 border-black bg-zinc-50 shadow-xs"
+                      : "border-zinc-200 bg-white"
                   }`}
                 >
                   <span className="font-bold text-black block">Original Payment Refund</span>
@@ -398,9 +426,11 @@ export default function CustomerReturnPortal() {
                 </button>
               </div>
 
-              {resolution === 'exchange' && (
+              {resolution === "exchange" && (
                 <div className="pt-1">
-                  <label className="block text-xs font-bold text-black mb-1">Replacement SKU / Size:</label>
+                  <label className="block text-xs font-bold text-black mb-1">
+                    Replacement SKU / Size:
+                  </label>
                   <select
                     value={exchangeSku}
                     onChange={(e) => setExchangeSku(e.target.value)}
@@ -430,7 +460,7 @@ export default function CustomerReturnPortal() {
                 onClick={handleCreateReturn}
                 className="rounded-lg bg-black px-6 py-2.5 text-sm font-bold text-white hover:bg-zinc-800 transition-colors shadow-sm"
               >
-                {isSubmitting ? 'Generating Return Label...' : 'Submit & Get Return Label'}
+                {isSubmitting ? "Generating Return Label..." : "Submit & Get Return Label"}
               </button>
             </div>
           </div>
@@ -446,7 +476,8 @@ export default function CustomerReturnPortal() {
             <div>
               <h2 className="text-2xl font-black text-black">Return Approved & Label Ready!</h2>
               <p className="mt-1 text-sm text-zinc-600 font-medium">
-                RMA Number: <span className="font-mono font-bold text-black">{completedRma.rmaNumber}</span>
+                RMA Number:{" "}
+                <span className="font-mono font-bold text-black">{completedRma.rmaNumber}</span>
               </p>
             </div>
 
@@ -454,14 +485,20 @@ export default function CustomerReturnPortal() {
               <div className="flex justify-between">
                 <span className="text-zinc-600 font-medium">Resolution Selected:</span>
                 <span className="font-bold text-black uppercase">
-                  {String(completedRma.resolution || 'refund').replace('_', ' ')}
+                  {String(completedRma.resolution || "refund").replace("_", " ")}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-600 font-medium">Value / Credit:</span>
                 <span className="font-mono font-bold text-emerald-600">
-                  ${(((completedRma.refundAmountMinor || 0) + (completedRma.bonusCreditMinor || 0)) / 100).toFixed(2)}
-                  {completedRma.bonusCreditMinor ? ` (incl. +$${(completedRma.bonusCreditMinor / 100).toFixed(2)} bonus)` : ''}
+                  $
+                  {(
+                    ((completedRma.refundAmountMinor || 0) + (completedRma.bonusCreditMinor || 0)) /
+                    100
+                  ).toFixed(2)}
+                  {completedRma.bonusCreditMinor
+                    ? ` (incl. +$${(completedRma.bonusCreditMinor / 100).toFixed(2)} bonus)`
+                    : ""}
                 </span>
               </div>
               {completedRma.instructions && (

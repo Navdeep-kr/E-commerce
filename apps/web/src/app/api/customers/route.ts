@@ -1,24 +1,24 @@
-import { NextResponse } from 'next/server';
-import { CustomerService, type CustomerProfile } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { CustomerService, type CustomerProfile } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 export async function GET(request: Request) {
-  const auth = await requireApiSession('customers', 'view');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("customers", "view");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
   const orgSlug = auth.session.organizationSlug;
 
   const { searchParams } = new URL(request.url);
-  const customerId = searchParams.get('id');
-  const search = (searchParams.get('q') || '').toLowerCase();
-  const segmentFilter = searchParams.get('segment');
+  const customerId = searchParams.get("id");
+  const search = (searchParams.get("q") || "").toLowerCase();
+  const segmentFilter = searchParams.get("segment");
   const now = new Date();
 
   if (customerId) {
     const sc = db.getCustomerById(orgId, customerId);
     if (!sc) {
-      return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
+      return NextResponse.json({ error: "Customer not found" }, { status: 404 });
     }
 
     const lastOrderDateIso = sc.updated_at || sc.created_at;
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
 
     const timelineEvents: Array<{
       id: string;
-      type: 'order' | 'fulfillment' | 'return' | 'ticket';
+      type: "order" | "fulfillment" | "return" | "ticket";
       title: string;
       description: string;
       timestamp: string;
@@ -60,13 +60,13 @@ export async function GET(request: Request) {
     for (const o of orgOrders.slice(0, 15)) {
       timelineEvents.push({
         id: `ord-${o.id}`,
-        type: ['shipped', 'delivered'].includes(o.status) ? 'fulfillment' : 'order',
-        title: `Order #${o.order_number} (${o.status.replace(/_/g, ' ')})`,
+        type: ["shipped", "delivered"].includes(o.status) ? "fulfillment" : "order",
+        title: `Order #${o.order_number} (${o.status.replace(/_/g, " ")})`,
         description: `Payment: ${o.payment_status} • Fulfillment: ${o.fulfillment_status}`,
-        timestamp: new Date(o.placed_at).toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
+        timestamp: new Date(o.placed_at).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
         }),
         amountMinor: o.total_minor,
         status: o.status,
@@ -77,13 +77,13 @@ export async function GET(request: Request) {
     for (const r of orgReturns.slice(0, 10)) {
       timelineEvents.push({
         id: `ret-${r.id}`,
-        type: 'return',
+        type: "return",
         title: `Return ${r.rmaNumber} (${r.sku})`,
-        description: `Reason: ${r.reason.replace(/_/g, ' ')} • Qty: ${r.quantity}`,
-        timestamp: new Date(r.createdAt).toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
+        description: `Reason: ${r.reason.replace(/_/g, " ")} • Qty: ${r.quantity}`,
+        timestamp: new Date(r.createdAt).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
         }),
         amountMinor: r.refundAmountMinor,
         status: r.status,
@@ -94,21 +94,20 @@ export async function GET(request: Request) {
     for (const t of orgTickets.slice(0, 10)) {
       timelineEvents.push({
         id: `tkt-${t.id}`,
-        type: 'ticket',
+        type: "ticket",
         title: `Support Ticket #${t.ticketNumber}: ${t.subject}`,
         description: t.messages?.[0]?.content || `Priority: ${t.priority}`,
-        timestamp: new Date(t.createdAt).toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
+        timestamp: new Date(t.createdAt).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
         }),
         status: t.status,
         link: `/${orgSlug}/support`,
       });
     }
 
-    const aovMinor =
-      sc.orders_count > 0 ? Math.round(sc.total_spent_minor / sc.orders_count) : 0;
+    const aovMinor = sc.orders_count > 0 ? Math.round(sc.total_spent_minor / sc.orders_count) : 0;
     const daysSinceLastOrder = Math.max(
       0,
       Math.floor((now.getTime() - new Date(lastOrderDateIso).getTime()) / 86400000)
@@ -119,7 +118,7 @@ export async function GET(request: Request) {
         id: sc.id,
         name: `${sc.first_name} ${sc.last_name}`.trim() || sc.email,
         email: sc.email,
-        phone: sc.phone || 'Not provided',
+        phone: sc.phone || "Not provided",
         segment: rfm.segment,
         rfmScores: { r: rfm.recencyScore, f: rfm.frequencyScore, m: rfm.monetaryScore },
         totalSpentMinor: sc.total_spent_minor,
@@ -132,14 +131,20 @@ export async function GET(request: Request) {
           id: `addr-${idx}`,
           street1: a.street1,
           city: a.city,
-          state: a.state || '',
-          zip: a.zip || '',
+          state: a.state || "",
+          zip: a.zip || "",
           country: a.country,
           isDefault: a.isDefault ?? idx === 0,
         })),
-        spendSparkline: orgOrders.slice(0, 7).reverse().map((o) => Math.round(o.total_minor / 100)),
+        spendSparkline: orgOrders
+          .slice(0, 7)
+          .reverse()
+          .map((o) => Math.round(o.total_minor / 100)),
         orderSparkline: orgOrders.slice(0, 7).map(() => 1),
-        aovSparkline: orgOrders.slice(0, 7).reverse().map((o) => Math.round(o.total_minor / 100)),
+        aovSparkline: orgOrders
+          .slice(0, 7)
+          .reverse()
+          .map((o) => Math.round(o.total_minor / 100)),
       },
       timelineEvents,
     });
@@ -149,7 +154,7 @@ export async function GET(request: Request) {
   const rawCustomers: CustomerProfile[] = storedCustomers.map((sc) => ({
     id: sc.id,
     email: sc.email,
-    phone: sc.phone || '+1 555-0100',
+    phone: sc.phone || "+1 555-0100",
     firstName: sc.first_name,
     lastName: sc.last_name,
     createdAt: sc.created_at,
@@ -160,8 +165,8 @@ export async function GET(request: Request) {
     addresses: (sc.addresses || []).map((a) => ({
       street1: a.street1,
       city: a.city,
-      state: a.state || 'NY',
-      zip: a.zip || '10001',
+      state: a.state || "NY",
+      zip: a.zip || "10001",
       country: a.country,
       isDefault: a.isDefault,
     })),
@@ -181,7 +186,7 @@ export async function GET(request: Request) {
         (c.phone && c.phone.includes(search));
       if (!matchSearch) return false;
     }
-    if (segmentFilter && segmentFilter !== 'all') {
+    if (segmentFilter && segmentFilter !== "all") {
       if (c.rfm.segment !== segmentFilter) return false;
     }
     return true;
@@ -194,7 +199,7 @@ export async function GET(request: Request) {
     matchField: string;
   }> = [];
   if (enriched.length >= 2) {
-    const byNameOrPhone = new Map<string, typeof enriched[0]>();
+    const byNameOrPhone = new Map<string, (typeof enriched)[0]>();
     for (const c of enriched) {
       const key = `${c.firstName.toLowerCase()} ${c.lastName.toLowerCase()}`.trim();
       const prev = byNameOrPhone.get(key);
@@ -214,7 +219,7 @@ export async function GET(request: Request) {
         primaryId: enriched[0].id,
         secondaryId: enriched[1].id,
         confidence: 0.72,
-        matchField: 'Manual Duplicate Review',
+        matchField: "Manual Duplicate Review",
       });
     }
   }

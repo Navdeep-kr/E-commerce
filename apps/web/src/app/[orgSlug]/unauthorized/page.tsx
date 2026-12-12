@@ -1,15 +1,15 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { useSearchParams, useParams } from 'next/navigation';
-import { ShieldAlert, ArrowLeft, HelpCircle } from 'lucide-react';
+import React from "react";
+import Link from "next/link";
+import { useSearchParams, useParams } from "next/navigation";
+import { ShieldAlert, ArrowLeft, HelpCircle } from "lucide-react";
 
 export default function UnauthorizedPage() {
   const searchParams = useSearchParams();
   const params = useParams();
-  const fromModule = searchParams.get('from') || 'this page';
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const fromModule = searchParams.get("from") || "this page";
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6">
@@ -19,9 +19,12 @@ export default function UnauthorizedPage() {
         </div>
 
         <div className="space-y-2">
-          <h1 className="text-xl font-bold tracking-tight text-foreground">Permission Denied (403)</h1>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
+            Permission Denied (403)
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Your current role does not have permission to view or manage <span className="font-semibold text-foreground uppercase">{fromModule}</span>.
+            Your current role does not have permission to view or manage{" "}
+            <span className="font-semibold text-foreground uppercase">{fromModule}</span>.
           </p>
         </div>
 
@@ -31,7 +34,9 @@ export default function UnauthorizedPage() {
             <span>Server-Enforced Role Security</span>
           </div>
           <p>
-            Role permissions are evaluated on the server. If you require access to this module, contact an <strong>Owner/Admin</strong> or <strong>Manager</strong> to adjust your team role.
+            Role permissions are evaluated on the server. If you require access to this module,
+            contact an <strong>Owner/Admin</strong> or <strong>Manager</strong> to adjust your team
+            role.
           </p>
         </div>
 

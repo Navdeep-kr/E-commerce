@@ -4,13 +4,7 @@
  */
 
 export type PurchaseOrderStatus =
-  | 'draft'
-  | 'sent'
-  | 'confirmed'
-  | 'partially_received'
-  | 'received'
-  | 'closed'
-  | 'cancelled';
+  "draft" | "sent" | "confirmed" | "partially_received" | "received" | "closed" | "cancelled";
 
 export interface PoLineItem {
   id: string;
@@ -51,7 +45,7 @@ export interface ReorderRecommendation {
   safetyStockDemand: number;
   targetStockLevel: number;
   reorderQuantity: number;
-  urgency: 'critical' | 'reorder_now' | 'healthy';
+  urgency: "critical" | "reorder_now" | "healthy";
   estimatedCostMinor: number;
 }
 
@@ -64,11 +58,11 @@ export class PurchasingService {
     nextStatus: PurchaseOrderStatus
   ): boolean {
     const transitions: Record<PurchaseOrderStatus, PurchaseOrderStatus[]> = {
-      draft: ['sent', 'cancelled'],
-      sent: ['confirmed', 'cancelled'],
-      confirmed: ['partially_received', 'received', 'cancelled'],
-      partially_received: ['partially_received', 'received', 'closed'],
-      received: ['closed'],
+      draft: ["sent", "cancelled"],
+      sent: ["confirmed", "cancelled"],
+      confirmed: ["partially_received", "received", "cancelled"],
+      partially_received: ["partially_received", "received", "closed"],
+      received: ["closed"],
       closed: [],
       cancelled: [],
     };
@@ -83,7 +77,7 @@ export class PurchasingService {
   static allocateLandedCost(
     lines: PoLineItem[],
     totalLandedCostMinor: number,
-    method: 'value' | 'weight' = 'value'
+    method: "value" | "weight" = "value"
   ): LandedCostItemResult[] {
     if (lines.length === 0 || totalLandedCostMinor <= 0) {
       return lines.map((l) => ({
@@ -97,7 +91,7 @@ export class PurchasingService {
 
     let totalWeightOrValue = 0;
     for (const line of lines) {
-      if (method === 'weight') {
+      if (method === "weight") {
         totalWeightOrValue += (line.weightOz || 16) * line.quantityOrdered;
       } else {
         totalWeightOrValue += line.unitCostMinor * line.quantityOrdered;
@@ -112,13 +106,11 @@ export class PurchasingService {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const lineWeightOrValue =
-        method === 'weight'
+        method === "weight"
           ? (line.weightOz || 16) * line.quantityOrdered
           : line.unitCostMinor * line.quantityOrdered;
 
-      let allocated = Math.floor(
-        (lineWeightOrValue / totalWeightOrValue) * totalLandedCostMinor
-      );
+      let allocated = Math.floor((lineWeightOrValue / totalWeightOrValue) * totalLandedCostMinor);
 
       // Add remainder to the last line item so that sum(allocated) === totalLandedCostMinor
       if (i === lines.length - 1) {
@@ -127,8 +119,7 @@ export class PurchasingService {
 
       allocatedSum += allocated;
 
-      const landedUnitCostMinor =
-        line.unitCostMinor + Math.round(allocated / line.quantityOrdered);
+      const landedUnitCostMinor = line.unitCostMinor + Math.round(allocated / line.quantityOrdered);
 
       results.push({
         sku: line.sku,
@@ -145,9 +136,7 @@ export class PurchasingService {
   /**
    * Generate reorder recommendations based on velocity, lead time, safety stock, and supplier MOQ
    */
-  static calculateReorderRecommendations(
-    items: ReorderItemInput[]
-  ): ReorderRecommendation[] {
+  static calculateReorderRecommendations(items: ReorderItemInput[]): ReorderRecommendation[] {
     return items.map((item) => {
       const leadTimeDemand = Math.ceil(item.dailyVelocity * item.leadTimeDays);
       const safetyStockDemand = Math.ceil(item.dailyVelocity * item.safetyStockDays);
@@ -158,7 +147,7 @@ export class PurchasingService {
       const deficit = targetStockLevel - netStock;
 
       let reorderQuantity = 0;
-      let urgency: ReorderRecommendation['urgency'] = 'healthy';
+      let urgency: ReorderRecommendation["urgency"] = "healthy";
 
       if (deficit > 0) {
         // Must satisfy MOQ
@@ -166,9 +155,9 @@ export class PurchasingService {
 
         // Urgency check
         if (item.availableStock <= Math.ceil(item.dailyVelocity * 2)) {
-          urgency = 'critical'; // < 2 days stock left!
+          urgency = "critical"; // < 2 days stock left!
         } else {
-          urgency = 'reorder_now';
+          urgency = "reorder_now";
         }
       }
 

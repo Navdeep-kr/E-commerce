@@ -1,18 +1,18 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@storefront-ops/db';
+import { requireApiSession } from "@/lib/auth/session-server";
 import {
   BillingService,
   SUBSCRIPTION_PLANS,
   type TenantSubscription,
   type UsageMetrics,
-} from '@storefront-ops/core';
-import { requireApiSession } from '@/lib/auth/session-server';
+} from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { NextRequest, NextResponse } from "next/server";
 
 const billingService = new BillingService();
 
 export async function GET(_req: NextRequest) {
-  const auth = await requireApiSession('settings', 'view');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("settings", "view");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
 
   const rawSub = db.getSubscription(orgId);
@@ -33,9 +33,9 @@ export async function GET(_req: NextRequest) {
   const usage: UsageMetrics = db.getUsageMetrics(orgId);
   const plan = SUBSCRIPTION_PLANS[subscription.planId];
 
-  const orderQuota = billingService.checkQuota(subscription, usage, 'orders', 0);
-  const skuQuota = billingService.checkQuota(subscription, usage, 'skus', 0);
-  const seatQuota = billingService.checkQuota(subscription, usage, 'seats', 0);
+  const orderQuota = billingService.checkQuota(subscription, usage, "orders", 0);
+  const skuQuota = billingService.checkQuota(subscription, usage, "skus", 0);
+  const seatQuota = billingService.checkQuota(subscription, usage, "seats", 0);
 
   return NextResponse.json({
     subscription,

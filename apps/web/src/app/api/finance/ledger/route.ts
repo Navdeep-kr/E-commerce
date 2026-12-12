@@ -1,11 +1,11 @@
-import { NextResponse } from 'next/server';
-import { FinanceService, type LedgerTransaction } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { requireApiSession } from "@/lib/auth/session-server";
+import { type LedgerTransaction } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { NextResponse } from "next/server";
 
 export async function GET() {
-  const auth = await requireApiSession('finance', 'view');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("finance", "view");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
 
   const transactions: LedgerTransaction[] = db.getLedgerTransactions(orgId).map((t) => ({

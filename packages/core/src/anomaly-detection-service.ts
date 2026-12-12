@@ -4,13 +4,13 @@
  */
 
 export type AnomalyType =
-  | 'RETURN_SPIKE'
-  | 'PAYMENT_FAILURE_SURGE'
-  | 'FULFILLMENT_SLA_BREACH_CLUSTER'
-  | 'UNUSUAL_VELOCITY_DRAIN'
-  | 'SUPPLIER_COST_SURGE';
+  | "RETURN_SPIKE"
+  | "PAYMENT_FAILURE_SURGE"
+  | "FULFILLMENT_SLA_BREACH_CLUSTER"
+  | "UNUSUAL_VELOCITY_DRAIN"
+  | "SUPPLIER_COST_SURGE";
 
-export type AnomalySeverity = 'low' | 'medium' | 'high' | 'critical';
+export type AnomalySeverity = "low" | "medium" | "high" | "critical";
 
 export interface OperationalAnomaly {
   id: string;
@@ -22,7 +22,7 @@ export interface OperationalAnomaly {
   currentValue: number | string;
   thresholdValue: number | string;
   affectedEntityId: string;
-  affectedEntityType: 'sku' | 'order' | 'carrier' | 'payment_gateway' | 'supplier';
+  affectedEntityType: "sku" | "order" | "carrier" | "payment_gateway" | "supplier";
   recommendedAction: string;
   detectedAt: string;
 }
@@ -67,21 +67,24 @@ export class AnomalyDetectionService {
     if (input.skuReturns) {
       for (const item of input.skuReturns) {
         if (item.unitsShipped30d >= 15 && item.unitsReturned30d >= 5) {
-          const returnRate = Number(((item.unitsReturned30d / item.unitsShipped30d) * 100).toFixed(1));
+          const returnRate = Number(
+            ((item.unitsReturned30d / item.unitsShipped30d) * 100).toFixed(1)
+          );
           if (returnRate >= 15.0) {
-            const severity: AnomalySeverity = returnRate >= 25.0 ? 'critical' : 'high';
+            const severity: AnomalySeverity = returnRate >= 25.0 ? "critical" : "high";
             anomalies.push({
               id: `anom-return-${item.sku}-${now.getTime()}`,
-              type: 'RETURN_SPIKE',
+              type: "RETURN_SPIKE",
               severity,
               title: `High Return Rate Detected for ${item.name}`,
-              description: `${item.sku} has a 30-day return rate of ${returnRate}% (${item.unitsReturned30d}/${item.unitsShipped30d} units). Primary reason: ${item.primaryReturnReason || 'Defective/Sizing'}.`,
-              metric: 'return_rate_percentage',
+              description: `${item.sku} has a 30-day return rate of ${returnRate}% (${item.unitsReturned30d}/${item.unitsShipped30d} units). Primary reason: ${item.primaryReturnReason || "Defective/Sizing"}.`,
+              metric: "return_rate_percentage",
               currentValue: `${returnRate}%`,
-              thresholdValue: '12.0%',
+              thresholdValue: "12.0%",
               affectedEntityId: item.sku,
-              affectedEntityType: 'sku',
-              recommendedAction: 'Quarantine remaining stock for quality inspection and audit size chart documentation.',
+              affectedEntityType: "sku",
+              recommendedAction:
+                "Quarantine remaining stock for quality inspection and audit size chart documentation.",
               detectedAt: now.toISOString(),
             });
           }
@@ -95,19 +98,20 @@ export class AnomalyDetectionService {
       if (totalAttempts24h >= 10 && failedAttempts24h > 0) {
         const failureRate = Number(((failedAttempts24h / totalAttempts24h) * 100).toFixed(1));
         if (failureRate >= 10.0) {
-          const severity: AnomalySeverity = failureRate >= 25.0 ? 'critical' : 'high';
+          const severity: AnomalySeverity = failureRate >= 25.0 ? "critical" : "high";
           anomalies.push({
             id: `anom-pay-${now.getTime()}`,
-            type: 'PAYMENT_FAILURE_SURGE',
+            type: "PAYMENT_FAILURE_SURGE",
             severity,
             title: `Elevated Payment Gateway Failure Rate (${failureRate}%)`,
-            description: `${failedAttempts24h} of ${totalAttempts24h} payment authorizations failed in the past 24 hours. Primary code: ${primaryDeclineCode || 'generic_decline'}.`,
-            metric: 'payment_failure_percentage',
+            description: `${failedAttempts24h} of ${totalAttempts24h} payment authorizations failed in the past 24 hours. Primary code: ${primaryDeclineCode || "generic_decline"}.`,
+            metric: "payment_failure_percentage",
             currentValue: `${failureRate}%`,
-            thresholdValue: '10.0%',
-            affectedEntityId: 'stripe_gateway',
-            affectedEntityType: 'payment_gateway',
-            recommendedAction: 'Verify payment gateway webhooks and inspect fraud filter rules (3D Secure / Radar).',
+            thresholdValue: "10.0%",
+            affectedEntityId: "stripe_gateway",
+            affectedEntityType: "payment_gateway",
+            recommendedAction:
+              "Verify payment gateway webhooks and inspect fraud filter rules (3D Secure / Radar).",
             detectedAt: now.toISOString(),
           });
         }
@@ -118,23 +122,24 @@ export class AnomalyDetectionService {
     if (input.fulfillmentOrders) {
       const nowIso = now.toISOString();
       const breached = input.fulfillmentOrders.filter(
-        (o) => o.status === 'unfulfilled' && o.slaDeadline < nowIso
+        (o) => o.status === "unfulfilled" && o.slaDeadline < nowIso
       );
 
       if (breached.length >= 3) {
-        const severity: AnomalySeverity = breached.length >= 8 ? 'critical' : 'high';
+        const severity: AnomalySeverity = breached.length >= 8 ? "critical" : "high";
         anomalies.push({
           id: `anom-sla-${now.getTime()}`,
-          type: 'FULFILLMENT_SLA_BREACH_CLUSTER',
+          type: "FULFILLMENT_SLA_BREACH_CLUSTER",
           severity,
           title: `Fulfillment SLA Delay: ${breached.length} Orders Breached Deadline`,
           description: `${breached.length} customer orders have exceeded their committed dispatch SLA window.`,
-          metric: 'sla_breached_count',
+          metric: "sla_breached_count",
           currentValue: breached.length,
           thresholdValue: 2,
-          affectedEntityId: 'warehouse_main',
-          affectedEntityType: 'carrier',
-          recommendedAction: 'Deploy priority wave picking for past-due orders and escalate to warehouse manager.',
+          affectedEntityId: "warehouse_main",
+          affectedEntityType: "carrier",
+          recommendedAction:
+            "Deploy priority wave picking for past-due orders and escalate to warehouse manager.",
           detectedAt: now.toISOString(),
         });
       }
@@ -147,19 +152,20 @@ export class AnomalyDetectionService {
           const ratio = Number((item.unitsSoldLast24h / item.dailyAverage30d).toFixed(1));
           if (ratio >= 3.0) {
             const daysLeft = Math.floor(item.availableStock / Math.max(1, item.unitsSoldLast24h));
-            const severity: AnomalySeverity = daysLeft <= 3 ? 'critical' : 'medium';
+            const severity: AnomalySeverity = daysLeft <= 3 ? "critical" : "medium";
             anomalies.push({
               id: `anom-drain-${item.sku}-${now.getTime()}`,
-              type: 'UNUSUAL_VELOCITY_DRAIN',
+              type: "UNUSUAL_VELOCITY_DRAIN",
               severity,
               title: `Sudden Demand Spike on ${item.name} (${ratio}x normal velocity)`,
               description: `Sold ${item.unitsSoldLast24h} units in 24h vs baseline of ${item.dailyAverage30d}/day. Current stock: ${item.availableStock} (${daysLeft} days remaining).`,
-              metric: 'velocity_spike_ratio',
+              metric: "velocity_spike_ratio",
               currentValue: `${ratio}x`,
-              thresholdValue: '3.0x',
+              thresholdValue: "3.0x",
               affectedEntityId: item.sku,
-              affectedEntityType: 'sku',
-              recommendedAction: 'Trigger emergency reorder or enable quantity limits per checkout to prevent total stockout.',
+              affectedEntityType: "sku",
+              recommendedAction:
+                "Trigger emergency reorder or enable quantity limits per checkout to prevent total stockout.",
               detectedAt: now.toISOString(),
             });
           }

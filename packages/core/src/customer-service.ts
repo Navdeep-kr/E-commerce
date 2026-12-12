@@ -8,7 +8,7 @@ export interface RfmScores {
   frequencyScore: number; // 1-5
   monetaryScore: number; // 1-5
   totalScore: number; // 3-15
-  segment: 'Champions' | 'Loyal Customers' | 'Promising' | 'At Risk' | 'Churned' | 'First-Time';
+  segment: "Champions" | "Loyal Customers" | "Promising" | "At Risk" | "Churned" | "First-Time";
 }
 
 export interface CustomerProfile {
@@ -67,27 +67,31 @@ export class CustomerService {
 
     // 3. Monetary Score (1-5)
     let monetaryScore = 1;
-    if (totalSpentMinor >= 100000) monetaryScore = 5; // >= $1,000
-    else if (totalSpentMinor >= 50000) monetaryScore = 4; // >= $500
-    else if (totalSpentMinor >= 25000) monetaryScore = 3; // >= $250
-    else if (totalSpentMinor >= 10000) monetaryScore = 2; // >= $100
+    if (totalSpentMinor >= 100000)
+      monetaryScore = 5; // >= $1,000
+    else if (totalSpentMinor >= 50000)
+      monetaryScore = 4; // >= $500
+    else if (totalSpentMinor >= 25000)
+      monetaryScore = 3; // >= $250
+    else if (totalSpentMinor >= 10000)
+      monetaryScore = 2; // >= $100
     else monetaryScore = 1;
 
     // Segment assignment logic
-    let segment: RfmScores['segment'] = 'Promising';
+    let segment: RfmScores["segment"] = "Promising";
 
     if (ordersCount === 0) {
-      segment = 'Promising';
+      segment = "Promising";
     } else if (ordersCount === 1 && recencyScore >= 3) {
-      segment = 'First-Time';
+      segment = "First-Time";
     } else if (recencyScore >= 4 && frequencyScore >= 4 && monetaryScore >= 4) {
-      segment = 'Champions';
+      segment = "Champions";
     } else if (recencyScore <= 2 && frequencyScore >= 2) {
-      segment = 'At Risk';
+      segment = "At Risk";
     } else if (frequencyScore >= 3 && monetaryScore >= 3) {
-      segment = 'Loyal Customers';
+      segment = "Loyal Customers";
     } else if (recencyScore <= 1 && frequencyScore <= 2) {
-      segment = 'Churned';
+      segment = "Churned";
     }
 
     return {
@@ -123,10 +127,12 @@ export class CustomerService {
     }
 
     // Deduplicate tags
-    const combinedTags = Array.from(new Set([...primary.tags, ...secondary.tags, 'merged']));
+    const combinedTags = Array.from(new Set([...primary.tags, ...secondary.tags, "merged"]));
 
     // Deduplicate addresses by zip and street
-    const addressKeys = new Set(primary.addresses.map((a) => `${a.street1.toLowerCase()}-${a.zip}`));
+    const addressKeys = new Set(
+      primary.addresses.map((a) => `${a.street1.toLowerCase()}-${a.zip}`)
+    );
     const newAddresses = [...primary.addresses];
 
     for (const addr of secondary.addresses) {
@@ -149,7 +155,7 @@ export class CustomerService {
     const archivedSecondary: CustomerProfile = {
       ...secondary,
       mergedIntoId: primary.id,
-      tags: Array.from(new Set([...secondary.tags, 'archived-merged'])),
+      tags: Array.from(new Set([...secondary.tags, "archived-merged"])),
     };
 
     return {

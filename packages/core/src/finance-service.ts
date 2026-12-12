@@ -15,7 +15,8 @@ export interface LedgerTransaction {
   entryNumber: string;
   occurredAtIso: string;
   description: string;
-  category: 'revenue' | 'refund' | 'cogs' | 'shipping' | 'processor_fee' | 'ad_spend' | 'supplier_payment';
+  category:
+    "revenue" | "refund" | "cogs" | "shipping" | "processor_fee" | "ad_spend" | "supplier_payment";
   lines: LedgerEntryLine[];
 }
 
@@ -78,10 +79,14 @@ export class FinanceService {
 
     for (const line of entry.lines) {
       if (!Number.isInteger(line.debitMinor) || line.debitMinor < 0) {
-        throw new Error(`Debit amount must be non-negative integer minor units: got ${line.debitMinor}`);
+        throw new Error(
+          `Debit amount must be non-negative integer minor units: got ${line.debitMinor}`
+        );
       }
       if (!Number.isInteger(line.creditMinor) || line.creditMinor < 0) {
-        throw new Error(`Credit amount must be non-negative integer minor units: got ${line.creditMinor}`);
+        throw new Error(
+          `Credit amount must be non-negative integer minor units: got ${line.creditMinor}`
+        );
       }
       totalDebitsMinor += line.debitMinor;
       totalCreditsMinor += line.creditMinor;
@@ -104,8 +109,8 @@ export class FinanceService {
    */
   static compilePnL(
     transactions: LedgerTransaction[],
-    period: string = 'Trailing 30 Days',
-    currency: string = 'USD'
+    period: string = "Trailing 30 Days",
+    currency: string = "USD"
   ): PnLStatement {
     let grossSalesMinor = 0;
     let returnsAllowancesMinor = 0;
@@ -137,31 +142,31 @@ export class FinanceService {
       // Categorize entry
       const amount = balance.totalDebitsMinor;
       switch (tx.category) {
-        case 'revenue':
+        case "revenue":
           grossSalesMinor += amount;
           txMap.grossSales.push(tx.id);
           break;
-        case 'refund':
+        case "refund":
           returnsAllowancesMinor += amount;
           txMap.returns.push(tx.id);
           break;
-        case 'cogs':
+        case "cogs":
           totalCogsMinor += amount;
           txMap.cogs.push(tx.id);
           break;
-        case 'shipping':
+        case "shipping":
           shippingMinor += amount;
           txMap.shipping.push(tx.id);
           break;
-        case 'processor_fee':
+        case "processor_fee":
           processorFeesMinor += amount;
           txMap.fees.push(tx.id);
           break;
-        case 'ad_spend':
+        case "ad_spend":
           adSpendMinor += amount;
           txMap.ads.push(tx.id);
           break;
-        case 'supplier_payment':
+        case "supplier_payment":
           warehouseOpsMinor += amount;
           txMap.warehouse.push(tx.id);
           break;
@@ -170,51 +175,53 @@ export class FinanceService {
 
     const netSalesMinor = grossSalesMinor - returnsAllowancesMinor;
     const grossProfitMinor = netSalesMinor - totalCogsMinor;
-    const grossMarginBps = netSalesMinor > 0 ? Math.round((grossProfitMinor / netSalesMinor) * 10000) : 0;
+    const grossMarginBps =
+      netSalesMinor > 0 ? Math.round((grossProfitMinor / netSalesMinor) * 10000) : 0;
 
     const totalOpExMinor = shippingMinor + processorFeesMinor + adSpendMinor + warehouseOpsMinor;
     const netOperatingIncomeMinor = grossProfitMinor - totalOpExMinor;
-    const netMarginBps = netSalesMinor > 0 ? Math.round((netOperatingIncomeMinor / netSalesMinor) * 10000) : 0;
+    const netMarginBps =
+      netSalesMinor > 0 ? Math.round((netOperatingIncomeMinor / netSalesMinor) * 10000) : 0;
 
     const lineItems: PnLLineItem[] = [
       {
-        key: 'gross_revenue',
-        name: 'Gross Revenue',
+        key: "gross_revenue",
+        name: "Gross Revenue",
         amountMinor: grossSalesMinor,
         currency,
         transactionIds: txMap.grossSales,
       },
       {
-        key: 'returns_allowances',
-        name: 'Returns & Allowances',
+        key: "returns_allowances",
+        name: "Returns & Allowances",
         amountMinor: -returnsAllowancesMinor,
         currency,
         transactionIds: txMap.returns,
       },
       {
-        key: 'cogs',
-        name: 'Cost of Goods Sold (COGS)',
+        key: "cogs",
+        name: "Cost of Goods Sold (COGS)",
         amountMinor: -totalCogsMinor,
         currency,
         transactionIds: txMap.cogs,
       },
       {
-        key: 'shipping_fulfillment',
-        name: 'Shipping & Fulfillment',
+        key: "shipping_fulfillment",
+        name: "Shipping & Fulfillment",
         amountMinor: -shippingMinor,
         currency,
         transactionIds: txMap.shipping,
       },
       {
-        key: 'merchant_fees',
-        name: 'Payment Processor Fees',
+        key: "merchant_fees",
+        name: "Payment Processor Fees",
         amountMinor: -processorFeesMinor,
         currency,
         transactionIds: txMap.fees,
       },
       {
-        key: 'ad_spend',
-        name: 'Advertising & Marketing',
+        key: "ad_spend",
+        name: "Advertising & Marketing",
         amountMinor: -adSpendMinor,
         currency,
         transactionIds: txMap.ads,
@@ -255,10 +262,13 @@ export class FinanceService {
     reconciled: boolean;
     expectedDepositMinor: number;
     discrepancyMinor: number;
-    status: 'matched' | 'discrepancy_alert';
+    status: "matched" | "discrepancy_alert";
   } {
     const expectedDepositMinor =
-      input.grossSalesMinor - input.refundsMinor - input.processorFeesMinor - input.adjustmentsMinor;
+      input.grossSalesMinor -
+      input.refundsMinor -
+      input.processorFeesMinor -
+      input.adjustmentsMinor;
 
     const discrepancyMinor = input.bankDepositMinor - expectedDepositMinor;
     const reconciled = discrepancyMinor === 0;
@@ -267,7 +277,7 @@ export class FinanceService {
       reconciled,
       expectedDepositMinor,
       discrepancyMinor,
-      status: reconciled ? 'matched' : 'discrepancy_alert',
+      status: reconciled ? "matched" : "discrepancy_alert",
     };
   }
 }

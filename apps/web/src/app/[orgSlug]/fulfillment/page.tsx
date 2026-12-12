@@ -1,30 +1,25 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { EmptyState } from "@/components/ui/empty-state";
+import { KPICard as KpiCard } from "@/components/ui/kpi-card";
+import { FulfillmentService, type BackorderRecord, type PickItem } from "@storefront-ops/core";
 import {
-  Truck,
-  Package,
-  Clock,
   AlertTriangle,
-  CheckCircle2,
-  Barcode,
-  Layers,
   ArrowRight,
-  ExternalLink,
-  Printer,
-  RotateCcw,
-  RefreshCw,
-  Search,
-  Filter,
+  Barcode,
+  CheckCircle2,
+  Clock,
   Flame,
-} from 'lucide-react';
-import { KPICard as KpiCard } from '@/components/ui/kpi-card';
-import { StatusPill } from '@/components/ui/status-pill';
-import { DataTable, type Column } from '@/components/ui/data-table';
-import { EmptyState } from '@/components/ui/empty-state';
-import { FulfillmentService, type PickItem, type BackorderRecord } from '@storefront-ops/core';
+  Layers,
+  Package,
+  Printer,
+  RefreshCw,
+  RotateCcw,
+  Truck,
+} from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 interface SlaOrder {
   id: string;
@@ -34,7 +29,7 @@ interface SlaOrder {
   itemsCount: number;
   totalMinor: number;
   placedAt: string;
-  slaStatus: 'ok' | 'warning' | 'critical' | 'breached';
+  slaStatus: "ok" | "warning" | "critical" | "breached";
   hoursRemaining: number;
   deadlineIso: string;
 }
@@ -47,16 +42,18 @@ interface DeliveryException {
   customerName: string;
   destination: string;
   issue: string;
-  status: 'exception' | 'delayed' | 'investigating';
+  status: "exception" | "delayed" | "investigating";
   lastUpdated: string;
 }
 
 export default function FulfillmentPage() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
-  const [activeTab, setActiveTab] = useState<'sla' | 'batches' | 'exceptions' | 'backorders'>('sla');
-  const [slaFilter, setSlaFilter] = useState<'all' | 'critical' | 'warning' | 'ok'>('all');
+  const [activeTab, setActiveTab] = useState<"sla" | "batches" | "exceptions" | "backorders">(
+    "sla"
+  );
+  const [slaFilter, setSlaFilter] = useState<"all" | "critical" | "warning" | "ok">("all");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // SLA Orders Data
@@ -68,79 +65,151 @@ export default function FulfillmentPage() {
     zone: string;
     items: (PickItem & { picked?: boolean })[];
   }>({
-    batchId: 'BATCH-2026-1101',
-    zone: 'Zone A & B (Apparel)',
+    batchId: "BATCH-2026-1101",
+    zone: "Zone A & B (Apparel)",
     items: [
-      { sku: 'TEE-WHT-L', variantTitle: 'Tee (White / L)', binLocation: 'B-04-12', quantity: 2, orderNumber: 'ORD-10892', picked: false },
-      { sku: 'HOODIE-BLK-M', variantTitle: 'Hoodie (Black / M)', binLocation: 'A-01-05', quantity: 1, orderNumber: 'ORD-10892', picked: true },
-      { sku: 'CAP-NAVY-OS', variantTitle: 'Cap (Navy)', binLocation: 'A-01-02', quantity: 1, orderNumber: 'ORD-10893', picked: true },
-      { sku: 'HOODIE-BLK-XL', variantTitle: 'Hoodie (Black / XL)', binLocation: 'A-02-16', quantity: 2, orderNumber: 'ORD-10894', picked: false },
-      { sku: 'SOCKS-GRY', variantTitle: 'Wool Socks', binLocation: 'C-02-01', quantity: 3, orderNumber: 'ORD-10895', picked: false },
+      {
+        sku: "TEE-WHT-L",
+        variantTitle: "Tee (White / L)",
+        binLocation: "B-04-12",
+        quantity: 2,
+        orderNumber: "ORD-10892",
+        picked: false,
+      },
+      {
+        sku: "HOODIE-BLK-M",
+        variantTitle: "Hoodie (Black / M)",
+        binLocation: "A-01-05",
+        quantity: 1,
+        orderNumber: "ORD-10892",
+        picked: true,
+      },
+      {
+        sku: "CAP-NAVY-OS",
+        variantTitle: "Cap (Navy)",
+        binLocation: "A-01-02",
+        quantity: 1,
+        orderNumber: "ORD-10893",
+        picked: true,
+      },
+      {
+        sku: "HOODIE-BLK-XL",
+        variantTitle: "Hoodie (Black / XL)",
+        binLocation: "A-02-16",
+        quantity: 2,
+        orderNumber: "ORD-10894",
+        picked: false,
+      },
+      {
+        sku: "SOCKS-GRY",
+        variantTitle: "Wool Socks",
+        binLocation: "C-02-01",
+        quantity: 3,
+        orderNumber: "ORD-10895",
+        picked: false,
+      },
     ],
   });
 
   // Delivery Exceptions Data
-  const [exceptions, setExceptions] = useState<DeliveryException[]>([
+  const [exceptions] = useState<DeliveryException[]>([
     {
-      id: 'exc-1',
-      trackingNumber: '94001118995648123901',
-      carrier: 'USPS',
-      orderNumber: 'ORD-10840',
-      customerName: 'Sarah Jenkins',
-      destination: 'Austin, TX',
-      issue: 'Incorrect postal code / Undeliverable as addressed',
-      status: 'exception',
-      lastUpdated: '12 mins ago',
+      id: "exc-1",
+      trackingNumber: "94001118995648123901",
+      carrier: "USPS",
+      orderNumber: "ORD-10840",
+      customerName: "Sarah Jenkins",
+      destination: "Austin, TX",
+      issue: "Incorrect postal code / Undeliverable as addressed",
+      status: "exception",
+      lastUpdated: "12 mins ago",
     },
     {
-      id: 'exc-2',
-      trackingNumber: '1Z9999999984920192',
-      carrier: 'UPS',
-      orderNumber: 'ORD-10844',
-      customerName: 'Michael Chang',
-      destination: 'Chicago, IL',
-      issue: 'Severe weather delay at Hodgkins rail terminal',
-      status: 'delayed',
-      lastUpdated: '45 mins ago',
+      id: "exc-2",
+      trackingNumber: "1Z9999999984920192",
+      carrier: "UPS",
+      orderNumber: "ORD-10844",
+      customerName: "Michael Chang",
+      destination: "Chicago, IL",
+      issue: "Severe weather delay at Hodgkins rail terminal",
+      status: "delayed",
+      lastUpdated: "45 mins ago",
     },
     {
-      id: 'exc-3',
-      trackingNumber: '789048190284',
-      carrier: 'FedEx',
-      orderNumber: 'ORD-10851',
-      customerName: 'Elena Rostova',
-      destination: 'Denver, CO',
-      issue: 'Delivery attempted - Commercial security gate locked',
-      status: 'investigating',
-      lastUpdated: '2 hours ago',
+      id: "exc-3",
+      trackingNumber: "789048190284",
+      carrier: "FedEx",
+      orderNumber: "ORD-10851",
+      customerName: "Elena Rostova",
+      destination: "Denver, CO",
+      issue: "Delivery attempted - Commercial security gate locked",
+      status: "investigating",
+      lastUpdated: "2 hours ago",
     },
   ]);
 
   // Backorders Data
   const [backorders, setBackorders] = useState<BackorderRecord[]>([
-    { orderId: 'ord-b1', orderNumber: 'ORD-10810', sku: 'HOODIE-BLK-XL', quantityWaiting: 2, placedAt: '2026-10-28T09:15:00Z' },
-    { orderId: 'ord-b2', orderNumber: 'ORD-10822', sku: 'HOODIE-BLK-XL', quantityWaiting: 1, placedAt: '2026-10-29T14:20:00Z' },
-    { orderId: 'ord-b3', orderNumber: 'ORD-10855', sku: 'HOODIE-BLK-XL', quantityWaiting: 3, placedAt: '2026-10-31T11:05:00Z' },
-    { orderId: 'ord-b4', orderNumber: 'ORD-10860', sku: 'JACKET-DWN-M', quantityWaiting: 1, placedAt: '2026-10-31T16:40:00Z' },
+    {
+      orderId: "ord-b1",
+      orderNumber: "ORD-10810",
+      sku: "HOODIE-BLK-XL",
+      quantityWaiting: 2,
+      placedAt: "2026-10-28T09:15:00Z",
+    },
+    {
+      orderId: "ord-b2",
+      orderNumber: "ORD-10822",
+      sku: "HOODIE-BLK-XL",
+      quantityWaiting: 1,
+      placedAt: "2026-10-29T14:20:00Z",
+    },
+    {
+      orderId: "ord-b3",
+      orderNumber: "ORD-10855",
+      sku: "HOODIE-BLK-XL",
+      quantityWaiting: 3,
+      placedAt: "2026-10-31T11:05:00Z",
+    },
+    {
+      orderId: "ord-b4",
+      orderNumber: "ORD-10860",
+      sku: "JACKET-DWN-M",
+      quantityWaiting: 1,
+      placedAt: "2026-10-31T16:40:00Z",
+    },
   ]);
 
   useEffect(() => {
     const now = new Date();
     Promise.all([
-      fetch('/api/orders?pageSize=50').then((r) => (r.ok ? r.json() : null)),
-      fetch('/api/fulfillment/batches').then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/orders?pageSize=50").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/fulfillment/batches").then((r) => (r.ok ? r.json() : null)),
     ])
       .then(([ordJson, batchJson]) => {
-        const apiOrders = Array.isArray(ordJson?.items) ? ordJson.items : [];
+        const apiOrders = (Array.isArray(ordJson?.items) ? ordJson.items : []) as Array<{
+          id: string;
+          orderNumber: string;
+          status: string;
+          customerName?: string;
+          shippingMethod?: string;
+          itemsCount?: number;
+          totalMinor?: number;
+          placedAt?: string;
+        }>;
         const calculated: SlaOrder[] = apiOrders
-          .filter((o: any) => ['paid', 'ready_to_pack', 'unfulfilled', 'on_hold'].includes(o.status))
-          .map((o: any) => {
-            const sla = FulfillmentService.calculateSlaStatus(o.placedAt || now.toISOString(), now, 16);
+          .filter((o) => ["paid", "ready_to_pack", "unfulfilled", "on_hold"].includes(o.status))
+          .map((o) => {
+            const sla = FulfillmentService.calculateSlaStatus(
+              o.placedAt || now.toISOString(),
+              now,
+              16
+            );
             return {
               id: o.id,
               orderNumber: o.orderNumber,
-              customerName: o.customerName || 'Customer',
-              destination: o.shippingMethod || 'Verified US Address',
+              customerName: o.customerName || "Customer",
+              destination: o.shippingMethod || "Verified US Address",
               itemsCount: o.itemsCount || 1,
               totalMinor: o.totalMinor || 0,
               placedAt: o.placedAt || now.toISOString(),
@@ -153,9 +222,11 @@ export default function FulfillmentPage() {
 
         if (batchJson?.items && Array.isArray(batchJson.items)) {
           setPickBatch({
-            batchId: batchJson.batchId || 'BATCH-LIVE',
-            zone: batchJson.zone || 'Sorted Aisle-by-Aisle Wave Path',
-            items: FulfillmentService.optimizePickPath(batchJson.items) as (PickItem & { picked?: boolean })[],
+            batchId: batchJson.batchId || "BATCH-LIVE",
+            zone: batchJson.zone || "Sorted Aisle-by-Aisle Wave Path",
+            items: FulfillmentService.optimizePickPath(batchJson.items) as (PickItem & {
+              picked?: boolean;
+            })[],
           });
         }
       })
@@ -176,22 +247,23 @@ export default function FulfillmentPage() {
   };
 
   const handleSimulatePoReceipt = () => {
-    const result = FulfillmentService.releaseBackorders(
-      { 'HOODIE-BLK-XL': 4 },
-      backorders
-    );
+    const result = FulfillmentService.releaseBackorders({ "HOODIE-BLK-XL": 4 }, backorders);
 
     const releasedSet = new Set(result.releasedOrderIds);
     setBackorders((prev) => prev.filter((b) => !releasedSet.has(b.orderId)));
-    showToast(`FIFO Backorder Release: ${result.releasedOrderIds.length} orders automatically unblocked & routed to picking!`);
+    showToast(
+      `FIFO Backorder Release: ${result.releasedOrderIds.length} orders automatically unblocked & routed to picking!`
+    );
   };
 
   const filteredOrders = orders.filter((o) => {
-    if (slaFilter === 'all') return true;
+    if (slaFilter === "all") return true;
     return o.slaStatus === slaFilter;
   });
 
-  const criticalOrdersCount = orders.filter((o) => o.slaStatus === 'critical' || o.slaStatus === 'breached').length;
+  const criticalOrdersCount = orders.filter(
+    (o) => o.slaStatus === "critical" || o.slaStatus === "breached"
+  ).length;
 
   return (
     <div className="space-y-6 bg-white min-h-screen">
@@ -207,12 +279,16 @@ export default function FulfillmentPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-black">Warehouse Operations</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-black">
+              Warehouse Operations
+            </span>
             <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-black border border-zinc-300">
               East Coast DC
             </span>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">Fulfillment Workspace</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">
+            Fulfillment Workspace
+          </h1>
           <p className="mt-0.5 text-sm text-zinc-600">
             Wave picking path optimization, SLA cutoffs, pack verification, and carrier exceptions.
           </p>
@@ -263,11 +339,11 @@ export default function FulfillmentPage() {
       {/* Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-zinc-200">
         <button
-          onClick={() => setActiveTab('sla')}
+          onClick={() => setActiveTab("sla")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'sla'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "sla"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <Clock className="h-4 w-4" />
@@ -278,11 +354,11 @@ export default function FulfillmentPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('batches')}
+          onClick={() => setActiveTab("batches")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'batches'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "batches"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <Layers className="h-4 w-4" />
@@ -293,11 +369,11 @@ export default function FulfillmentPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('exceptions')}
+          onClick={() => setActiveTab("exceptions")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'exceptions'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "exceptions"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <AlertTriangle className="h-4 w-4 text-orange-600" />
@@ -308,11 +384,11 @@ export default function FulfillmentPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('backorders')}
+          onClick={() => setActiveTab("backorders")}
           className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition-colors ${
-            activeTab === 'backorders'
-              ? 'border-black text-black'
-              : 'border-transparent text-zinc-600 hover:text-black'
+            activeTab === "backorders"
+              ? "border-black text-black"
+              : "border-transparent text-zinc-600 hover:text-black"
           }`}
         >
           <RotateCcw className="h-4 w-4" />
@@ -324,24 +400,26 @@ export default function FulfillmentPage() {
       </div>
 
       {/* Tab 1: SLA Countdown Board */}
-      {activeTab === 'sla' && (
+      {activeTab === "sla" && (
         <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-white p-4 rounded-xl border border-zinc-200 shadow-sm">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-black">Filter Urgency:</span>
               <div className="flex items-center gap-1.5">
-                {(['all', 'critical', 'warning', 'ok'] as const).map((filter) => (
+                {(["all", "critical", "warning", "ok"] as const).map((filter) => (
                   <button
                     key={filter}
                     onClick={() => setSlaFilter(filter)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-bold capitalize transition-colors border ${
                       slaFilter === filter
-                        ? 'bg-black text-white border-black shadow-sm'
-                        : 'bg-white text-zinc-600 border-zinc-200 hover:text-black'
+                        ? "bg-black text-white border-black shadow-sm"
+                        : "bg-white text-zinc-600 border-zinc-200 hover:text-black"
                     }`}
                   >
-                    <span className={slaFilter === filter ? 'text-white font-bold' : 'text-zinc-600'}>
-                      {filter === 'all' ? 'All Orders' : filter}
+                    <span
+                      className={slaFilter === filter ? "text-white font-bold" : "text-zinc-600"}
+                    >
+                      {filter === "all" ? "All Orders" : filter}
                     </span>
                   </button>
                 ))}
@@ -377,11 +455,11 @@ export default function FulfillmentPage() {
                         title="All Caught Up! Zero Orders In Queue"
                         description="There are currently no orders waiting in the picking or packing queue. New orders from connected storefronts will automatically route here."
                         primaryAction={{
-                          label: 'Launch Pack Station Scanner',
+                          label: "Launch Pack Station Scanner",
                           href: `/${orgSlug}/fulfillment/pack-station`,
                         }}
                         secondaryAction={{
-                          label: 'View Order History',
+                          label: "View Order History",
                           href: `/${orgSlug}/orders`,
                         }}
                       />
@@ -396,21 +474,26 @@ export default function FulfillmentPage() {
                         </Link>
                       </td>
                       <td className="py-3.5 px-4 text-black font-semibold">{o.customerName}</td>
-                      <td className="py-3.5 px-4 text-zinc-600 text-xs font-medium">{o.destination}</td>
+                      <td className="py-3.5 px-4 text-zinc-600 text-xs font-medium">
+                        {o.destination}
+                      </td>
                       <td className="py-3.5 px-4 text-black">{o.itemsCount} units</td>
                       <td className="py-3.5 px-4 font-mono font-bold text-black">
                         ${(o.totalMinor / 100).toFixed(2)}
                       </td>
                       <td className="py-3.5 px-4 text-xs font-mono text-zinc-600 font-semibold">
-                        {new Date(o.deadlineIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {new Date(o.deadlineIso).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
                       </td>
                       <td className="py-3.5 px-4">
-                        {o.slaStatus === 'critical' ? (
+                        {o.slaStatus === "critical" ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-red-600 border border-red-500">
                             <span className="h-1.5 w-1.5 rounded-full bg-red-600" />
                             Critical ({o.hoursRemaining}h left)
                           </span>
-                        ) : o.slaStatus === 'warning' ? (
+                        ) : o.slaStatus === "warning" ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-orange-600 border border-orange-400">
                             Warning ({o.hoursRemaining}h left)
                           </span>
@@ -439,7 +522,7 @@ export default function FulfillmentPage() {
       )}
 
       {/* Tab 2: Wave & Batch Picking */}
-      {activeTab === 'batches' && (
+      {activeTab === "batches" && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between bg-white p-4 rounded-xl border border-zinc-200 shadow-sm gap-4">
             <div>
@@ -450,13 +533,14 @@ export default function FulfillmentPage() {
                 </span>
               </div>
               <p className="mt-1 text-xs text-zinc-600 font-medium">
-                Optimized bin sequence pick path (Zone &rarr; Aisle &rarr; Shelf &rarr; Bin) eliminates aisle backtracking.
+                Optimized bin sequence pick path (Zone &rarr; Aisle &rarr; Shelf &rarr; Bin)
+                eliminates aisle backtracking.
               </p>
             </div>
 
             <div className="flex items-center gap-2">
               <button
-                onClick={() => showToast('Pick sheet sent to warehouse zebra printer.')}
+                onClick={() => showToast("Pick sheet sent to warehouse zebra printer.")}
                 className="flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-bold text-black hover:bg-zinc-100 transition-colors shadow-sm"
               >
                 <Printer className="h-3.5 w-3.5 text-black" />
@@ -467,9 +551,12 @@ export default function FulfillmentPage() {
 
           <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden shadow-sm">
             <div className="bg-white px-4 py-3 border-b border-zinc-200 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase text-black">Pick Sequence (5 Items)</span>
+              <span className="text-xs font-bold uppercase text-black">
+                Pick Sequence (5 Items)
+              </span>
               <span className="text-xs text-zinc-600 font-medium">
-                {pickBatch.items.filter((i) => i.picked).length} of {pickBatch.items.length} items collected
+                {pickBatch.items.filter((i) => i.picked).length} of {pickBatch.items.length} items
+                collected
               </span>
             </div>
             <div className="divide-y divide-zinc-200 bg-white">
@@ -478,7 +565,7 @@ export default function FulfillmentPage() {
                   key={`${item.sku}-${idx}`}
                   onClick={() => togglePickedItem(idx)}
                   className={`flex items-center justify-between p-4 cursor-pointer transition-colors bg-white ${
-                    item.picked ? 'opacity-60 bg-zinc-50' : 'hover:bg-zinc-50'
+                    item.picked ? "opacity-60 bg-zinc-50" : "hover:bg-zinc-50"
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -515,25 +602,33 @@ export default function FulfillmentPage() {
       )}
 
       {/* Tab 3: Carrier Exceptions */}
-      {activeTab === 'exceptions' && (
+      {activeTab === "exceptions" && (
         <div className="space-y-4">
           <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden shadow-sm">
             <div className="bg-white px-4 py-3 border-b border-zinc-200">
               <h3 className="text-sm font-bold text-black">Active Delivery Exceptions & Delays</h3>
               <p className="text-xs text-zinc-600 font-medium">
-                Shipments requiring intervention, carrier inquiries, or recipient address verification.
+                Shipments requiring intervention, carrier inquiries, or recipient address
+                verification.
               </p>
             </div>
             <div className="divide-y divide-zinc-200 bg-white">
               {exceptions.map((exc) => (
-                <div key={exc.id} className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white">
+                <div
+                  key={exc.id}
+                  className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white"
+                >
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="rounded-md bg-white border border-red-400 px-2 py-0.5 text-xs font-bold text-red-600">
                         {exc.carrier}
                       </span>
-                      <span className="font-mono text-xs font-bold text-black">{exc.trackingNumber}</span>
-                      <span className="text-xs text-zinc-500 font-medium">&bull; {exc.lastUpdated}</span>
+                      <span className="font-mono text-xs font-bold text-black">
+                        {exc.trackingNumber}
+                      </span>
+                      <span className="text-xs text-zinc-500 font-medium">
+                        &bull; {exc.lastUpdated}
+                      </span>
                     </div>
                     <p className="mt-1.5 text-sm font-semibold text-red-600 flex items-center gap-1.5">
                       <AlertTriangle className="h-4 w-4 flex-shrink-0" />
@@ -542,7 +637,9 @@ export default function FulfillmentPage() {
                     <div className="mt-1 flex items-center gap-2 text-xs text-zinc-600 font-medium">
                       <span>Order: {exc.orderNumber}</span>
                       <span>&bull;</span>
-                      <span>Recipient: {exc.customerName} ({exc.destination})</span>
+                      <span>
+                        Recipient: {exc.customerName} ({exc.destination})
+                      </span>
                     </div>
                   </div>
 
@@ -562,13 +659,14 @@ export default function FulfillmentPage() {
       )}
 
       {/* Tab 4: Backorder FIFO Queue */}
-      {activeTab === 'backorders' && (
+      {activeTab === "backorders" && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between bg-white p-4 rounded-xl border border-zinc-200 shadow-sm gap-4">
             <div>
               <h3 className="text-sm font-bold text-black">FIFO Backorder Release Engine</h3>
               <p className="text-xs text-zinc-600 font-medium">
-                When incoming PO stock is received, the system releases pending orders in strict FIFO order (oldest first).
+                When incoming PO stock is received, the system releases pending orders in strict
+                FIFO order (oldest first).
               </p>
             </div>
 
@@ -596,17 +694,24 @@ export default function FulfillmentPage() {
               <tbody className="divide-y divide-zinc-200 font-medium bg-white">
                 {backorders.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-zinc-500 text-sm font-semibold bg-white">
+                    <td
+                      colSpan={6}
+                      className="py-8 text-center text-zinc-500 text-sm font-semibold bg-white"
+                    >
                       No orders currently blocked on backorders!
                     </td>
                   </tr>
                 ) : (
                   backorders.map((bo, index) => (
                     <tr key={bo.orderId} className="hover:bg-zinc-50 transition-colors bg-white">
-                      <td className="py-3 px-4 font-mono font-bold text-orange-600">#{index + 1}</td>
+                      <td className="py-3 px-4 font-mono font-bold text-orange-600">
+                        #{index + 1}
+                      </td>
                       <td className="py-3 px-4 font-mono font-bold text-black">{bo.orderNumber}</td>
                       <td className="py-3 px-4 font-mono text-black">{bo.sku}</td>
-                      <td className="py-3 px-4 text-black font-semibold">{bo.quantityWaiting} units</td>
+                      <td className="py-3 px-4 text-black font-semibold">
+                        {bo.quantityWaiting} units
+                      </td>
                       <td className="py-3 px-4 text-xs font-mono text-zinc-600 font-semibold">
                         {new Date(bo.placedAt).toLocaleString()}
                       </td>

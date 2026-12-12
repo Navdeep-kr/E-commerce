@@ -1,78 +1,73 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useParams } from 'next/navigation';
 import {
-  TrendingUp,
-  DollarSign,
-  Users,
   Activity,
-  Layers,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Sparkles,
   ArrowUpRight,
-  ShieldCheck,
-  ChevronRight,
-  Check,
   BarChart3,
+  Calendar,
+  Check,
+  Clock,
+  Cpu,
+  DollarSign,
   Globe,
+  Sparkles,
+  TrendingUp,
   Truck,
-  Cpu
-} from 'lucide-react';
+} from "lucide-react";
+import { useParams } from "next/navigation";
+import { useState } from "react";
 
 export default function GrowthDashboardPage() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
-  const [activeTab, setActiveTab] = useState<'metrics' | 'rhythm' | 'roadmap'>('metrics');
+  const [activeTab, setActiveTab] = useState<"metrics" | "rhythm" | "roadmap">("metrics");
 
   const roadmapMilestones = [
     {
-      quarter: 'Q1',
-      title: 'Autonomous AI Operations & Predictive Logistics',
-      status: 'IN PROGRESS',
+      quarter: "Q1",
+      title: "Autonomous AI Operations & Predictive Logistics",
+      status: "IN PROGRESS",
       icon: Sparkles,
       deliverables: [
-        'Autonomous warehouse dispatch balancing pick waves by carrier cut-offs',
-        'Intelligent restock PO automation with vendor confirmation loop',
-        'Real-time voice & chat support copilot with instant RMA generation'
-      ]
+        "Autonomous warehouse dispatch balancing pick waves by carrier cut-offs",
+        "Intelligent restock PO automation with vendor confirmation loop",
+        "Real-time voice & chat support copilot with instant RMA generation",
+      ],
     },
     {
-      quarter: 'Q2',
-      title: 'Cross-Border Commerce & Global Customs Routing',
-      status: 'PLANNED',
+      quarter: "Q2",
+      title: "Cross-Border Commerce & Global Customs Routing",
+      status: "PLANNED",
       icon: Globe,
       deliverables: [
-        'AI Harmonized System (HS) code classification for catalog exports',
-        'Multi-currency landed cost FX locking across 180 global currencies',
-        'Decoupled carrier mesh: DHL Express, DPD, Royal Mail, Australia Post'
-      ]
+        "AI Harmonized System (HS) code classification for catalog exports",
+        "Multi-currency landed cost FX locking across 180 global currencies",
+        "Decoupled carrier mesh: DHL Express, DPD, Royal Mail, Australia Post",
+      ],
     },
     {
-      quarter: 'Q3',
-      title: 'Multi-Node Edge Warehouses & 3PL Network',
-      status: 'PLANNED',
+      quarter: "Q3",
+      title: "Multi-Node Edge Warehouses & 3PL Network",
+      status: "PLANNED",
       icon: Truck,
       deliverables: [
-        'Distributed inventory order routing to closest geographic facility',
-        'B2B Wholesale portal with tiered price sheets and credit terms',
-        'Offline-first SQLite edge syncing for mobile warehouse pick carts'
-      ]
+        "Distributed inventory order routing to closest geographic facility",
+        "B2B Wholesale portal with tiered price sheets and credit terms",
+        "Offline-first SQLite edge syncing for mobile warehouse pick carts",
+      ],
     },
     {
-      quarter: 'Q4',
-      title: 'Headless Omnichannel POS & Retail Mesh',
-      status: 'PLANNED',
+      quarter: "Q4",
+      title: "Headless Omnichannel POS & Retail Mesh",
+      status: "PLANNED",
       icon: Cpu,
       deliverables: [
-        'In-store retail POS checkout unified with digital warehouse inventory',
-        'End-to-end serialized lot tracking with cryptographic chain of custody',
-        'Enterprise Custom Automation Studio with sandboxed WebAssembly'
-      ]
-    }
+        "In-store retail POS checkout unified with digital warehouse inventory",
+        "End-to-end serialized lot tracking with cryptographic chain of custody",
+        "Enterprise Custom Automation Studio with sandboxed WebAssembly",
+      ],
+    },
   ];
 
   return (
@@ -92,7 +87,8 @@ export default function GrowthDashboardPage() {
                 </span>
               </h1>
               <p className="text-sm text-zinc-600 mt-1">
-                Executive business vitals, operating cadences, and multi-quarter innovation roadmap for {orgSlug}.
+                Executive business vitals, operating cadences, and multi-quarter innovation roadmap
+                for {orgSlug}.
               </p>
             </div>
           </div>
@@ -101,31 +97,31 @@ export default function GrowthDashboardPage() {
         {/* Tab Controls */}
         <div className="flex items-center gap-2 bg-white p-1 rounded-lg border border-zinc-200 shadow-xs">
           <button
-            onClick={() => setActiveTab('metrics')}
+            onClick={() => setActiveTab("metrics")}
             className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${
-              activeTab === 'metrics'
-                ? 'bg-black text-white shadow-xs'
-                : 'text-zinc-600 hover:text-black'
+              activeTab === "metrics"
+                ? "bg-black text-white shadow-xs"
+                : "text-zinc-600 hover:text-black"
             }`}
           >
             SaaS &amp; Ops Vitals
           </button>
           <button
-            onClick={() => setActiveTab('rhythm')}
+            onClick={() => setActiveTab("rhythm")}
             className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${
-              activeTab === 'rhythm'
-                ? 'bg-black text-white shadow-xs'
-                : 'text-zinc-600 hover:text-black'
+              activeTab === "rhythm"
+                ? "bg-black text-white shadow-xs"
+                : "text-zinc-600 hover:text-black"
             }`}
           >
             Operating Rhythm
           </button>
           <button
-            onClick={() => setActiveTab('roadmap')}
+            onClick={() => setActiveTab("roadmap")}
             className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${
-              activeTab === 'roadmap'
-                ? 'bg-black text-white shadow-xs'
-                : 'text-zinc-600 hover:text-black'
+              activeTab === "roadmap"
+                ? "bg-black text-white shadow-xs"
+                : "text-zinc-600 hover:text-black"
             }`}
           >
             Q1–Q4 Roadmap
@@ -134,7 +130,7 @@ export default function GrowthDashboardPage() {
       </div>
 
       {/* METRICS TAB */}
-      {activeTab === 'metrics' && (
+      {activeTab === "metrics" && (
         <div className="space-y-8">
           {/* Financial Cards */}
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -201,27 +197,43 @@ export default function GrowthDashboardPage() {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div className="p-4 bg-white border border-zinc-200 rounded-xl shadow-xs">
-                <div className="text-xs text-zinc-500 font-bold uppercase">Platform Orders Processed</div>
+                <div className="text-xs text-zinc-500 font-bold uppercase">
+                  Platform Orders Processed
+                </div>
                 <div className="text-xl font-bold text-black mt-1">1,485,000</div>
-                <div className="text-[11px] text-green-700 font-semibold mt-0.5">0 Dropped Orders</div>
+                <div className="text-[11px] text-green-700 font-semibold mt-0.5">
+                  0 Dropped Orders
+                </div>
               </div>
 
               <div className="p-4 bg-white border border-zinc-200 rounded-xl shadow-xs">
-                <div className="text-xs text-zinc-500 font-bold uppercase">Inventory Stock Accuracy</div>
+                <div className="text-xs text-zinc-500 font-bold uppercase">
+                  Inventory Stock Accuracy
+                </div>
                 <div className="text-xl font-bold text-black mt-1">99.98%</div>
-                <div className="text-[11px] text-green-700 font-semibold mt-0.5">Append-only ledger verified</div>
+                <div className="text-[11px] text-green-700 font-semibold mt-0.5">
+                  Append-only ledger verified
+                </div>
               </div>
 
               <div className="p-4 bg-white border border-zinc-200 rounded-xl shadow-xs">
-                <div className="text-xs text-zinc-500 font-bold uppercase">WAU / MAU Stickiness</div>
+                <div className="text-xs text-zinc-500 font-bold uppercase">
+                  WAU / MAU Stickiness
+                </div>
                 <div className="text-xl font-bold text-black mt-1">79%</div>
-                <div className="text-[11px] text-green-700 font-semibold mt-0.5">Daily operational habituation</div>
+                <div className="text-[11px] text-green-700 font-semibold mt-0.5">
+                  Daily operational habituation
+                </div>
               </div>
 
               <div className="p-4 bg-white border border-zinc-200 rounded-xl shadow-xs">
-                <div className="text-xs text-zinc-500 font-bold uppercase">Fulfillment SLA Compliance</div>
+                <div className="text-xs text-zinc-500 font-bold uppercase">
+                  Fulfillment SLA Compliance
+                </div>
                 <div className="text-xl font-bold text-black mt-1">99.4%</div>
-                <div className="text-[11px] text-green-700 font-semibold mt-0.5">Dispatched within cutoff window</div>
+                <div className="text-[11px] text-green-700 font-semibold mt-0.5">
+                  Dispatched within cutoff window
+                </div>
               </div>
             </div>
           </div>
@@ -229,7 +241,7 @@ export default function GrowthDashboardPage() {
       )}
 
       {/* OPERATING RHYTHM TAB */}
-      {activeTab === 'rhythm' && (
+      {activeTab === "rhythm" && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="p-5 bg-white border border-zinc-200 rounded-xl shadow-sm space-y-4">
@@ -271,7 +283,9 @@ export default function GrowthDashboardPage() {
               <ul className="space-y-2 text-xs text-zinc-600">
                 <li className="flex items-start gap-2">
                   <Check className="w-3.5 h-3.5 text-green-600 shrink-0 mt-0.5" />
-                  <span>Infrastructure capacity audit (DB pool &lt; 65%, Redis hit ratio &gt; 85%)</span>
+                  <span>
+                    Infrastructure capacity audit (DB pool &lt; 65%, Redis hit ratio &gt; 85%)
+                  </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <Check className="w-3.5 h-3.5 text-green-600 shrink-0 mt-0.5" />
@@ -320,7 +334,7 @@ export default function GrowthDashboardPage() {
       )}
 
       {/* ROADMAP TAB */}
-      {activeTab === 'roadmap' && (
+      {activeTab === "roadmap" && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {roadmapMilestones.map((m) => {
@@ -335,13 +349,15 @@ export default function GrowthDashboardPage() {
                       <div className="p-2 bg-white border border-zinc-200 text-black rounded-lg shadow-xs">
                         <IconComp className="w-4 h-4 text-black" />
                       </div>
-                      <span className="font-mono text-xs font-bold text-zinc-600">{m.quarter} HORIZON</span>
+                      <span className="font-mono text-xs font-bold text-zinc-600">
+                        {m.quarter} HORIZON
+                      </span>
                     </div>
                     <span
                       className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-white border ${
-                        m.status === 'IN PROGRESS'
-                          ? 'border-orange-300 text-orange-600'
-                          : 'border-zinc-200 text-zinc-500'
+                        m.status === "IN PROGRESS"
+                          ? "border-orange-300 text-orange-600"
+                          : "border-zinc-200 text-zinc-500"
                       }`}
                     >
                       {m.status}

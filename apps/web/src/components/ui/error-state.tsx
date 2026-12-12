@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import React from "react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 
 interface ErrorStateProps {
   title?: string;
@@ -11,10 +11,10 @@ interface ErrorStateProps {
 }
 
 export function ErrorState({
-  title = 'Something went wrong',
+  title = "Something went wrong",
   message,
   onRetry,
-  className = '',
+  className = "",
 }: ErrorStateProps) {
   return (
     <div
@@ -40,4 +40,3 @@ export function ErrorState({
 }
 
 export default ErrorState;
-

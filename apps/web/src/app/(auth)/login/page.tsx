@@ -1,31 +1,52 @@
-'use client';
+"use client";
 
-import React, { useState, Suspense } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { ShieldCheck, UserCheck, Lock, AlertCircle, Loader2 } from 'lucide-react';
+import React, { useState, Suspense } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ShieldCheck, UserCheck, Lock, AlertCircle, Loader2 } from "lucide-react";
+import { invalidateWorkspaceCache } from "@/components/shell/workspace-context";
 
 const QUICK_ROLES = [
-  { id: 'admin', label: 'Owner / Admin', email: 'admin@acmecommerce.com', role: 'owner_admin' },
-  { id: 'manager', label: 'E-Comm Manager', email: 'manager@acmecommerce.com', role: 'manager' },
-  { id: 'fulfillment', label: 'Fulfillment Lead', email: 'warehouse@acmecommerce.com', role: 'fulfillment' },
-  { id: 'purchasing', label: 'Purchasing Planner', email: 'purchasing@acmecommerce.com', role: 'purchasing' },
-  { id: 'marketing', label: 'Marketing Lead', email: 'marketing@acmecommerce.com', role: 'marketing' },
-  { id: 'support', label: 'Customer Support', email: 'support@acmecommerce.com', role: 'support' },
-  { id: 'finance', label: 'Finance Controller', email: 'finance@acmecommerce.com', role: 'finance' },
-  { id: 'viewer', label: 'Read-Only Viewer', email: 'viewer@acmecommerce.com', role: 'viewer' },
+  { id: "admin", label: "Owner / Admin", email: "admin@acmecommerce.com", role: "owner_admin" },
+  { id: "manager", label: "E-Comm Manager", email: "manager@acmecommerce.com", role: "manager" },
+  {
+    id: "fulfillment",
+    label: "Fulfillment Lead",
+    email: "warehouse@acmecommerce.com",
+    role: "fulfillment",
+  },
+  {
+    id: "purchasing",
+    label: "Purchasing Planner",
+    email: "purchasing@acmecommerce.com",
+    role: "purchasing",
+  },
+  {
+    id: "marketing",
+    label: "Marketing Lead",
+    email: "marketing@acmecommerce.com",
+    role: "marketing",
+  },
+  { id: "support", label: "Customer Support", email: "support@acmecommerce.com", role: "support" },
+  {
+    id: "finance",
+    label: "Finance Controller",
+    email: "finance@acmecommerce.com",
+    role: "finance",
+  },
+  { id: "viewer", label: "Read-Only Viewer", email: "viewer@acmecommerce.com", role: "viewer" },
 ];
 
 const SHOW_DEMO_SWITCHER =
-  process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true';
+  process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get('callbackUrl');
-  const [email, setEmail] = useState(SHOW_DEMO_SWITCHER ? 'admin@acmecommerce.com' : '');
-  const [password, setPassword] = useState(SHOW_DEMO_SWITCHER ? 'password123' : '');
-  const [selectedRole, setSelectedRole] = useState(SHOW_DEMO_SWITCHER ? 'admin' : '');
+  const callbackUrl = searchParams.get("callbackUrl");
+  const [email, setEmail] = useState(SHOW_DEMO_SWITCHER ? "admin@acmecommerce.com" : "");
+  const [password, setPassword] = useState(SHOW_DEMO_SWITCHER ? "password123" : "");
+  const [selectedRole, setSelectedRole] = useState(SHOW_DEMO_SWITCHER ? "admin" : "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,18 +56,19 @@ function LoginForm() {
     setError(null);
 
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password, role: selectedRole }),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to authenticate');
+        throw new Error(data.error || "Failed to authenticate");
       }
 
-      router.push(callbackUrl || data.redirectUrl || '/acme-commerce/today');
+      invalidateWorkspaceCache();
+      router.push(callbackUrl || data.redirectUrl || "/acme-commerce/today");
     } catch (err: unknown) {
       const e = err as Error;
       setError(e.message);
@@ -55,10 +77,10 @@ function LoginForm() {
     }
   }
 
-  function selectQuickRole(r: typeof QUICK_ROLES[0]) {
+  function selectQuickRole(r: (typeof QUICK_ROLES)[0]) {
     setSelectedRole(r.id);
     setEmail(r.email);
-    setPassword('password123');
+    setPassword("password123");
   }
 
   return (
@@ -69,7 +91,9 @@ function LoginForm() {
             <ShieldCheck className="h-4 w-4 text-green-600" />
             <span>Storefront Ops Security</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-black">Sign in to your Workspace</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-black">
+            Sign in to your Workspace
+          </h1>
           <p className="text-xs text-zinc-600">
             Multi-tenant e-commerce operations with server-enforced RBAC.
           </p>
@@ -97,7 +121,10 @@ function LoginForm() {
           <div className="space-y-1">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-black">Password</label>
-              <Link href="/forgot-password" className="text-xs font-semibold text-zinc-600 hover:text-black hover:underline">
+              <Link
+                href="/forgot-password"
+                className="text-xs font-semibold text-zinc-600 hover:text-black hover:underline"
+              >
                 Forgot password?
               </Link>
             </div>
@@ -147,8 +174,8 @@ function LoginForm() {
                     onClick={() => selectQuickRole(r)}
                     className={`flex flex-col text-left p-2.5 rounded-lg border text-xs transition-colors ${
                       isSelected
-                        ? 'border-black bg-zinc-50 text-black font-bold'
-                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-black hover:text-black'
+                        ? "border-black bg-zinc-50 text-black font-bold"
+                        : "border-zinc-200 bg-white text-zinc-600 hover:border-black hover:text-black"
                     }`}
                   >
                     <span className="font-semibold">{r.label}</span>

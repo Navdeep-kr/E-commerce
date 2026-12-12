@@ -1,12 +1,12 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { AutomationEngine, type AutomationRule } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { AutomationEngine, type AutomationRule } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 export async function GET() {
-  const auth = await requireApiSession('automations', 'view');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("automations", "view");
+  if ("errorResponse" in auth) return auth.errorResponse;
 
   const recipes = AutomationEngine.getPrebuiltRecipes();
   const autoState = db.getAutomationState(auth.session.organizationId);
@@ -27,20 +27,23 @@ const installRecipeSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const auth = await requireApiSession('automations', 'create');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("automations", "create");
+  if ("errorResponse" in auth) return auth.errorResponse;
 
   try {
     const body = await request.json();
     const parsed = installRecipeSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid recipe installation payload', details: parsed.error.format() }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid recipe installation payload", details: parsed.error.format() },
+        { status: 400 }
+      );
     }
 
     const recipes = AutomationEngine.getPrebuiltRecipes();
     const target = recipes.find((r) => r.id === parsed.data.recipeId);
     if (!target) {
-      return NextResponse.json({ error: 'Recipe not found' }, { status: 404 });
+      return NextResponse.json({ error: "Recipe not found" }, { status: 404 });
     }
 
     db.saveAutomationState(auth.session.organizationId, (auto) => {
@@ -53,7 +56,7 @@ export async function POST(request: Request) {
         ruleName: target.name,
         eventId: `evt-install-${Date.now()}`,
         deduplicationKey: `${target.id}:installed`,
-        status: 'success',
+        status: "success",
         message: `Installed and activated automation rule "${target.name}".`,
         executedActionsCount: 1,
         timestampIso: new Date().toISOString(),
@@ -67,7 +70,7 @@ export async function POST(request: Request) {
       message: `Recipe "${target.name}" installed and activated successfully.`,
     });
   } catch (error) {
-    console.error('Install recipe error:', error);
-    return NextResponse.json({ error: 'Failed to install recipe' }, { status: 500 });
+    console.error("Install recipe error:", error);
+    return NextResponse.json({ error: "Failed to install recipe" }, { status: 500 });
   }
 }

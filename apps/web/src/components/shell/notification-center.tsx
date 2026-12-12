@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { X, Bell, AlertTriangle, CheckCircle, Package, Clock, ShoppingCart, Boxes, DollarSign } from 'lucide-react';
+import { Bell, Boxes, Clock, DollarSign, ShoppingCart, X } from "lucide-react";
+import { useState } from "react";
 
 interface NotificationCenterProps {
   isOpen: boolean;
@@ -13,41 +13,41 @@ interface NotificationItem {
   title: string;
   message: string;
   time: string;
-  type: 'order' | 'inventory' | 'payment' | 'task';
+  type: "order" | "inventory" | "payment" | "task";
   unread: boolean;
 }
 
 const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
-    id: 'notif-1',
-    title: 'High-Risk Order Auto-Held',
-    message: 'Order #ORD-10892 ($420.00) flagged for billing address mismatch.',
-    time: '5m ago',
-    type: 'order',
+    id: "notif-1",
+    title: "High-Risk Order Auto-Held",
+    message: "Order #ORD-10892 ($420.00) flagged for billing address mismatch.",
+    time: "5m ago",
+    type: "order",
     unread: true,
   },
   {
-    id: 'notif-2',
-    title: 'Low Stock Alert',
+    id: "notif-2",
+    title: "Low Stock Alert",
     message: 'SKU "HOODIE-BLK-XL" fell below reorder threshold (3 units left).',
-    time: '24m ago',
-    type: 'inventory',
+    time: "24m ago",
+    type: "inventory",
     unread: true,
   },
   {
-    id: 'notif-3',
-    title: 'SLA Breach Warning',
-    message: 'Ticket #TK-2041 waiting on first response for 3h 45m.',
-    time: '1h ago',
-    type: 'task',
+    id: "notif-3",
+    title: "SLA Breach Warning",
+    message: "Ticket #TK-2041 waiting on first response for 3h 45m.",
+    time: "1h ago",
+    type: "task",
     unread: true,
   },
   {
-    id: 'notif-4',
-    title: 'Payment Reconciliation Complete',
-    message: 'Stripe payout ($14,250.00) matched with 128 orders with $0 variance.',
-    time: '4h ago',
-    type: 'payment',
+    id: "notif-4",
+    title: "Payment Reconciliation Complete",
+    message: "Stripe payout ($14,250.00) matched with 128 orders with $0 variance.",
+    time: "4h ago",
+    type: "payment",
     unread: false,
   },
 ];
@@ -133,20 +133,20 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
                 <div
                   key={n.id}
                   className={`p-4 transition-colors relative group hover:bg-zinc-50 ${
-                    n.unread ? 'bg-zinc-50/70' : 'bg-white'
+                    n.unread ? "bg-zinc-50/70" : "bg-white"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <div
                         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
-                          n.type === 'order'
-                            ? 'bg-rose-50 text-rose-600 border border-rose-200'
-                            : n.type === 'inventory'
-                            ? 'bg-amber-50 text-amber-600 border border-amber-200'
-                            : n.type === 'payment'
-                            ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
-                            : 'bg-zinc-100 text-zinc-600'
+                          n.type === "order"
+                            ? "bg-rose-50 text-rose-600 border border-rose-200"
+                            : n.type === "inventory"
+                              ? "bg-amber-50 text-amber-600 border border-amber-200"
+                              : n.type === "payment"
+                                ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
+                                : "bg-zinc-100 text-zinc-600"
                         }`}
                       >
                         <IconComp className="h-3 w-3" />

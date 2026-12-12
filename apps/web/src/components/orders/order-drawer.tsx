@@ -1,26 +1,29 @@
-'use client';
+"use client";
 
-import React from 'react';
+import { SlideOverDrawer } from "@/components/ui/drawer";
+import { StatusPill } from "@/components/ui/status-pill";
+import { toast } from "@/components/ui/toast";
 import {
-  Printer,
   Copy,
-  CheckCircle2,
-  Clock,
-  ShieldAlert,
-  ShieldCheck,
-  User,
+  CreditCard,
   MapPin,
   Package,
-  CreditCard,
+  Printer,
+  ShieldAlert,
+  ShieldCheck,
   Truck,
-  ExternalLink,
-} from 'lucide-react';
-import { SlideOverDrawer } from '@/components/ui/drawer';
-import { StatusPill } from '@/components/ui/status-pill';
-import { toast } from '@/components/ui/toast';
+  User,
+} from "lucide-react";
+
+import type { OrderSummaryDto, AddressRecord } from "@/lib/types/api";
+
+export type OrderDrawerItem = OrderSummaryDto & {
+  currency?: string;
+  shippingAddress?: AddressRecord;
+};
 
 export interface OrderDetailDrawerProps {
-  order: any | null;
+  order: OrderDrawerItem | null;
   isOpen: boolean;
   onClose: () => void;
   onStatusChange?: (orderId: string, newStatus: string) => void;
@@ -33,41 +36,45 @@ export function OrderDetailDrawer({
   onStatusChange,
 }: OrderDetailDrawerProps) {
   if (!order) return null;
+  const currentOrder = order;
 
-  const totalFormatted = (order.totalMinor / 100).toLocaleString('en-US', {
-    style: 'currency',
-    currency: order.currency || 'USD',
+  const totalFormatted = (order.totalMinor / 100).toLocaleString("en-US", {
+    style: "currency",
+    currency: order.currency || "USD",
   });
 
-  const subtotalFormatted = ((order.totalMinor * 0.85) / 100).toLocaleString('en-US', {
-    style: 'currency',
-    currency: order.currency || 'USD',
+  const subtotalFormatted = ((order.totalMinor * 0.85) / 100).toLocaleString("en-US", {
+    style: "currency",
+    currency: order.currency || "USD",
   });
 
-  const shippingFormatted = ((order.totalMinor * 0.08) / 100).toLocaleString('en-US', {
-    style: 'currency',
-    currency: order.currency || 'USD',
+  const shippingFormatted = ((order.totalMinor * 0.08) / 100).toLocaleString("en-US", {
+    style: "currency",
+    currency: order.currency || "USD",
   });
 
-  const taxFormatted = ((order.totalMinor * 0.07) / 100).toLocaleString('en-US', {
-    style: 'currency',
-    currency: order.currency || 'USD',
+  const taxFormatted = ((order.totalMinor * 0.07) / 100).toLocaleString("en-US", {
+    style: "currency",
+    currency: order.currency || "USD",
   });
 
   function handlePrintLabel() {
-    toast.success('4x6 Thermal Label Generated', `Queued print job for ${order.orderNumber}`);
+    toast.success(
+      "4x6 Thermal Label Generated",
+      `Queued print job for ${currentOrder.orderNumber}`
+    );
   }
 
   function handleCopyReference() {
-    navigator.clipboard?.writeText(order.orderNumber);
-    toast.info('Copied to Clipboard', `Reference ${order.orderNumber} copied`);
+    navigator.clipboard?.writeText(currentOrder.orderNumber);
+    toast.info("Copied to Clipboard", `Reference ${currentOrder.orderNumber} copied`);
   }
 
   function handleMarkShipped() {
     if (onStatusChange) {
-      onStatusChange(order.id, 'shipped');
+      onStatusChange(currentOrder.id, "shipped");
     }
-    toast.success('Fulfillment Updated', `Order ${order.orderNumber} marked as Shipped.`);
+    toast.success("Fulfillment Updated", `Order ${currentOrder.orderNumber} marked as Shipped.`);
   }
 
   return (
@@ -75,7 +82,11 @@ export function OrderDetailDrawer({
       isOpen={isOpen}
       onClose={onClose}
       title={order.orderNumber}
-      subtitle={order.placedAt ? `Placed ${new Date(order.placedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : undefined}
+      subtitle={
+        order.placedAt
+          ? `Placed ${new Date(order.placedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
+          : undefined
+      }
       badge={<StatusPill status={order.status} type="order" />}
       maxWidth="max-w-xl"
       footer={
@@ -97,7 +108,7 @@ export function OrderDetailDrawer({
             </button>
           </div>
 
-          {order.status !== 'shipped' && order.status !== 'delivered' && (
+          {order.status !== "shipped" && order.status !== "delivered" && (
             <button
               onClick={handleMarkShipped}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-black text-xs font-bold text-white hover:bg-zinc-800 transition-colors shadow-xs active:scale-[0.98]"
@@ -124,7 +135,7 @@ export function OrderDetailDrawer({
             Channel
           </span>
           <span className="text-xs font-bold text-black truncate mt-0.5 block">
-            {order.channel || 'Shopify US'}
+            {order.channel || "Shopify US"}
           </span>
         </div>
         <div>
@@ -132,7 +143,7 @@ export function OrderDetailDrawer({
             Fraud Risk
           </span>
           <div className="flex items-center gap-1 mt-0.5">
-            {order.riskLevel === 'high' ? (
+            {order.riskLevel === "high" ? (
               <span className="inline-flex items-center gap-1 text-xs font-extrabold text-rose-600">
                 <ShieldAlert className="w-3.5 h-3.5" /> High Risk
               </span>
@@ -165,14 +176,17 @@ export function OrderDetailDrawer({
           </div>
 
           <div>
-            <span className="text-zinc-400 font-medium block text-[11px]">Shipping Destination</span>
+            <span className="text-zinc-400 font-medium block text-[11px]">
+              Shipping Destination
+            </span>
             <div className="flex items-start gap-1.5 mt-0.5">
               <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
               <span className="font-semibold text-black leading-tight">
-                {order.shippingAddress?.address1 || '142 Grand Street, Apt 4B'}
+                {order.shippingAddress?.address1 || "142 Grand Street, Apt 4B"}
                 <br />
                 <span className="text-zinc-500 font-normal">
-                  {order.shippingAddress?.city || 'Brooklyn'}, {order.shippingAddress?.postalCode || '11249'}
+                  {order.shippingAddress?.city || "Brooklyn"},{" "}
+                  {order.shippingAddress?.postalCode || "11249"}
                 </span>
               </span>
             </div>
@@ -200,7 +214,9 @@ export function OrderDetailDrawer({
               </div>
               <div>
                 <span className="font-bold text-black block">Heavyweight Cotton Crewneck</span>
-                <span className="text-[11px] text-zinc-400 font-mono">SKU: PROD-101 • Black / L</span>
+                <span className="text-[11px] text-zinc-400 font-mono">
+                  SKU: PROD-101 • Black / L
+                </span>
               </div>
             </div>
             <span className="font-extrabold text-black font-mono">{totalFormatted}</span>
@@ -221,7 +237,7 @@ export function OrderDetailDrawer({
             <span className="font-mono font-medium">{subtotalFormatted}</span>
           </div>
           <div className="flex justify-between text-zinc-600">
-            <span>Shipping ({order.shippingMethod || 'USPS Priority'})</span>
+            <span>Shipping ({order.shippingMethod || "USPS Priority"})</span>
             <span className="font-mono font-medium">{shippingFormatted}</span>
           </div>
           <div className="flex justify-between text-zinc-600">

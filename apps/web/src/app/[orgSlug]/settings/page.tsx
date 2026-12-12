@@ -1,8 +1,10 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import type { InvitationDto, TeamMemberDto } from "@/lib/types/api";
+import { useParams } from "next/navigation";
+import { useWorkspace } from "@/components/shell/workspace-context";
 import {
   CreditCard,
   Key,
@@ -22,23 +24,24 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
-} from 'lucide-react';
+} from "lucide-react";
 
 export default function SettingsHubPage() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
+  const workspace = useWorkspace();
 
-  const [orgName, setOrgName] = useState('Workspace');
-  const [currency, setCurrency] = useState('USD');
-  const [timezone, setTimezone] = useState('America/New_York (EST)');
-  const [orderPrefix, setOrderPrefix] = useState('ORD-');
-  const [planName, setPlanName] = useState('Growth Plan');
-  const [planStatus, setPlanStatus] = useState('Active');
-  const [teamMembers, setTeamMembers] = useState<any[]>([]);
-  const [invitations, setInvitations] = useState<any[]>([]);
+  const [orgName, setOrgName] = useState("Workspace");
+  const [currency, setCurrency] = useState("USD");
+  const [timezone, setTimezone] = useState("America/New_York (EST)");
+  const [orderPrefix, setOrderPrefix] = useState("ORD-");
+  const [planName, setPlanName] = useState("Growth Plan");
+  const [planStatus, setPlanStatus] = useState("Active");
+  const [teamMembers, setTeamMembers] = useState<TeamMemberDto[]>([]);
+  const [invitations, setInvitations] = useState<InvitationDto[]>([]);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState('fulfillment');
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState("fulfillment");
   const [devToolsOpen, setDevToolsOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -48,16 +51,32 @@ export default function SettingsHubPage() {
   };
 
   useEffect(() => {
+    const cachedOrg = (
+      workspace?.orgData as {
+        organization?: { name?: string; default_currency?: string; timezone?: string };
+      } | null
+    )?.organization;
+
+    if (cachedOrg) {
+      setOrgName(cachedOrg.name || orgSlug);
+      setCurrency(cachedOrg.default_currency || "USD");
+      setTimezone(cachedOrg.timezone || "America/New_York (EST)");
+    }
+
+    const orgPromise = cachedOrg
+      ? Promise.resolve(null)
+      : fetch("/api/organizations").then((r) => (r.ok ? r.json() : null));
+
     Promise.all([
-      fetch('/api/organizations').then((r) => (r.ok ? r.json() : null)),
-      fetch('/api/organizations/invitations').then((r) => (r.ok ? r.json() : null)),
-      fetch('/api/billing/subscription').then((r) => (r.ok ? r.json() : null)),
+      orgPromise,
+      fetch("/api/organizations/invitations").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/billing/subscription").then((r) => (r.ok ? r.json() : null)),
     ])
       .then(([orgData, invData, subData]) => {
         if (orgData?.organization) {
           setOrgName(orgData.organization.name || orgSlug);
-          setCurrency(orgData.organization.default_currency || 'USD');
-          setTimezone(orgData.organization.timezone || 'America/New_York (EST)');
+          setCurrency(orgData.organization.default_currency || "USD");
+          setTimezone(orgData.organization.timezone || "America/New_York (EST)");
         }
         if (Array.isArray(invData?.members)) setTeamMembers(invData.members);
         if (Array.isArray(invData?.invitations)) setInvitations(invData.invitations);
@@ -65,14 +84,14 @@ export default function SettingsHubPage() {
         if (subData?.subscription?.status) setPlanStatus(subData.subscription.status);
       })
       .catch(() => {});
-  }, [orgSlug]);
+  }, [orgSlug, workspace?.orgData]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch('/api/organizations', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/organizations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: orgName,
           defaultCurrency: currency,
@@ -81,12 +100,13 @@ export default function SettingsHubPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        showToast('Organization settings saved permanently!');
+        await workspace?.refreshWorkspace();
+        showToast("Organization settings saved permanently!");
       } else {
-        showToast(data.error || 'Failed to save organization settings.');
+        showToast(data.error || "Failed to save organization settings.");
       }
     } catch {
-      showToast('Network error saving settings.');
+      showToast("Network error saving settings.");
     }
   };
 
@@ -94,15 +114,15 @@ export default function SettingsHubPage() {
     e.preventDefault();
     if (!inviteEmail.trim()) return;
     try {
-      const res = await fetch('/api/organizations/invitations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/organizations/invitations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
       });
       const data = await res.json();
       if (res.ok && data.invitation) {
         setInvitations((prev) => [data.invitation, ...prev]);
-        setInviteEmail('');
+        setInviteEmail("");
         setInviteOpen(false);
         showToast(
           data.invitation.devInviteUrl
@@ -110,57 +130,63 @@ export default function SettingsHubPage() {
             : `Invitation sent to ${data.invitation.email}!`
         );
       } else {
-        showToast(data.error || 'Failed to send invitation.');
+        showToast(data.error || "Failed to send invitation.");
       }
     } catch {
-      showToast('Network error sending invitation.');
+      showToast("Network error sending invitation.");
     }
   };
 
   const handleRevokeInvite = async (invId: string) => {
     const res = await fetch(`/api/organizations/invitations?id=${encodeURIComponent(invId)}`, {
-      method: 'DELETE',
+      method: "DELETE",
     });
     if (res.ok) {
-      setInvitations((prev) => prev.map((i) => (i.id === invId ? { ...i, status: 'revoked' } : i)));
-      showToast('Invitation revoked.');
+      setInvitations((prev) => prev.map((i) => (i.id === invId ? { ...i, status: "revoked" } : i)));
+      showToast("Invitation revoked.");
     }
   };
 
   const businessSettingsModules = [
     {
-      title: 'Billing & Subscriptions',
-      description: 'Manage subscription plans, Stripe billing portal, payment methods, and usage quotas.',
+      title: "Billing & Subscriptions",
+      description:
+        "Manage subscription plans, Stripe billing portal, payment methods, and usage quotas.",
       href: `/${orgSlug}/settings/billing`,
       icon: CreditCard,
       status: `${planName} (${planStatus})`,
-      statusColor: 'text-green-700 bg-white border border-green-300',
+      statusColor: "text-green-700 bg-white border border-green-300",
     },
     {
-      title: 'API Keys & Webhooks',
-      description: 'Scoped REST v1 developer tokens, HMAC webhook signing, and endpoint docs.',
+      title: "API Keys & Webhooks",
+      description: "Scoped REST v1 developer tokens, HMAC webhook signing, and endpoint docs.",
       href: `/${orgSlug}/settings/api-keys`,
       icon: Key,
-      status: 'REST v1 & Webhooks',
-      statusColor: 'text-black bg-white border border-zinc-200',
+      status: "REST v1 & Webhooks",
+      statusColor: "text-black bg-white border border-zinc-200",
     },
     {
-      title: 'Privacy & GDPR Compliance',
-      description: 'Data subject access requests (DSAR), right-to-be-forgotten erasure, and audit exports.',
+      title: "Privacy & GDPR Compliance",
+      description:
+        "Data subject access requests (DSAR), right-to-be-forgotten erasure, and audit exports.",
       href: `/${orgSlug}/settings/privacy`,
       icon: ShieldCheck,
-      status: 'GDPR / CCPA Ready',
-      statusColor: 'text-green-700 bg-white border border-green-300',
+      status: "GDPR / CCPA Ready",
+      statusColor: "text-green-700 bg-white border border-green-300",
     },
   ];
 
   const diagnosticTools = [
-    { title: 'Observability & Telemetry', href: `/${orgSlug}/settings/observability`, icon: Activity },
-    { title: 'Performance & Benchmarking', href: `/${orgSlug}/settings/performance`, icon: Gauge },
-    { title: 'Deployments & CI/CD', href: `/${orgSlug}/settings/deployments`, icon: GitBranch },
-    { title: 'QA Acceptance Suite', href: `/${orgSlug}/settings/qa`, icon: CheckCircle2 },
-    { title: 'Staged Launch Gates', href: `/${orgSlug}/settings/launch`, icon: Rocket },
-    { title: 'Growth & Cohort Analytics', href: `/${orgSlug}/settings/growth`, icon: TrendingUp },
+    {
+      title: "Observability & Telemetry",
+      href: `/${orgSlug}/settings/observability`,
+      icon: Activity,
+    },
+    { title: "Performance & Benchmarking", href: `/${orgSlug}/settings/performance`, icon: Gauge },
+    { title: "Deployments & CI/CD", href: `/${orgSlug}/settings/deployments`, icon: GitBranch },
+    { title: "QA Acceptance Suite", href: `/${orgSlug}/settings/qa`, icon: CheckCircle2 },
+    { title: "Staged Launch Gates", href: `/${orgSlug}/settings/launch`, icon: Rocket },
+    { title: "Growth & Cohort Analytics", href: `/${orgSlug}/settings/growth`, icon: TrendingUp },
   ];
 
   return (
@@ -176,14 +202,19 @@ export default function SettingsHubPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-zinc-200 pb-4 gap-3 bg-white">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-orange-600">Workspace Settings</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-orange-600">
+              Workspace Settings
+            </span>
             <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-green-700 border border-green-300">
               Owner Admin Policy Active
             </span>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">Organization &amp; Store Settings</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-black">
+            Organization &amp; Store Settings
+          </h1>
           <p className="text-xs text-zinc-600 mt-0.5">
-            Manage store configuration, team invitations, billing plans, API credentials, and compliance.
+            Manage store configuration, team invitations, billing plans, API credentials, and
+            compliance.
           </p>
         </div>
 
@@ -199,7 +230,10 @@ export default function SettingsHubPage() {
 
       {/* Primary Settings Tabs */}
       <div className="flex items-center gap-1.5 border-b border-zinc-200 pb-2 overflow-x-auto text-xs bg-white">
-        <Link href={`/${orgSlug}/settings`} className="rounded-lg bg-black text-white px-3 py-1.5 font-bold whitespace-nowrap">
+        <Link
+          href={`/${orgSlug}/settings`}
+          className="rounded-lg bg-black text-white px-3 py-1.5 font-bold whitespace-nowrap"
+        >
           Overview &amp; Team
         </Link>
         <Link
@@ -230,7 +264,9 @@ export default function SettingsHubPage() {
             <CreditCard className="h-4 w-4 text-black" />
           </div>
           <div className="mt-2 text-xl font-bold text-black">{planName}</div>
-          <div className="mt-1 text-xs text-green-700 font-medium capitalize">Status: {planStatus}</div>
+          <div className="mt-1 text-xs text-green-700 font-medium capitalize">
+            Status: {planStatus}
+          </div>
         </div>
 
         <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
@@ -240,7 +276,7 @@ export default function SettingsHubPage() {
           </div>
           <div className="mt-2 text-xl font-bold text-black">{teamMembers.length} Members</div>
           <div className="mt-1 text-xs text-zinc-600 font-medium">
-            {invitations.filter((i) => i.status === 'pending').length} pending invite(s)
+            {invitations.filter((i) => i.status === "pending").length} pending invite(s)
           </div>
         </div>
 
@@ -250,7 +286,9 @@ export default function SettingsHubPage() {
             <Shield className="h-4 w-4 text-green-600" />
           </div>
           <div className="mt-2 text-xl font-bold text-black">RLS &amp; HMAC Enforced</div>
-          <div className="mt-1 text-xs text-green-700 font-medium">Strict tenant-boundary verification</div>
+          <div className="mt-1 text-xs text-green-700 font-medium">
+            Strict tenant-boundary verification
+          </div>
         </div>
       </div>
 
@@ -269,7 +307,9 @@ export default function SettingsHubPage() {
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-100 text-black group-hover:bg-black group-hover:text-white transition-colors">
                     <Icon className="h-4 w-4" />
                   </div>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${mod.statusColor}`}>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${mod.statusColor}`}
+                  >
                     {mod.status}
                   </span>
                 </div>
@@ -290,7 +330,9 @@ export default function SettingsHubPage() {
         <div className="lg:col-span-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm space-y-4">
           <div className="flex items-center gap-2 border-b border-zinc-200 pb-3">
             <Building2 className="h-4 w-4 text-black" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-black">Store Configuration</h2>
+            <h2 className="text-sm font-bold uppercase tracking-wider text-black">
+              Store Configuration
+            </h2>
           </div>
 
           <form onSubmit={handleSave} className="space-y-4 text-xs">
@@ -368,7 +410,9 @@ export default function SettingsHubPage() {
           <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-black" />
-              <h2 className="text-sm font-bold uppercase tracking-wider text-black">Team Members &amp; Invites</h2>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-black">
+                Team Members &amp; Invites
+              </h2>
             </div>
             <button
               type="button"
@@ -381,7 +425,10 @@ export default function SettingsHubPage() {
           </div>
 
           {inviteOpen && (
-            <form onSubmit={handleSendInvite} className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 space-y-3 text-xs">
+            <form
+              onSubmit={handleSendInvite}
+              className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 space-y-3 text-xs"
+            >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <input
                   type="email"
@@ -413,7 +460,10 @@ export default function SettingsHubPage() {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="rounded-lg bg-black px-3 py-1.5 text-xs font-bold text-white">
+                <button
+                  type="submit"
+                  className="rounded-lg bg-black px-3 py-1.5 text-xs font-bold text-white"
+                >
                   Send Invite Link
                 </button>
               </div>
@@ -424,32 +474,39 @@ export default function SettingsHubPage() {
             {teamMembers.map((member) => (
               <div key={member.email} className="py-2.5 flex items-center justify-between text-xs">
                 <div>
-                  <p className="font-bold text-black">{member.name}</p>
+                  <p className="font-bold text-black">
+                    {member.name || member.fullName || member.full_name || member.email}
+                  </p>
                   <p className="text-[11px] text-zinc-500 font-mono">{member.email}</p>
                 </div>
                 <div className="text-right">
                   <span className="rounded bg-white border border-zinc-200 px-1.5 py-0.5 text-[10px] font-bold text-black font-mono capitalize">
-                    {String(member.role).replace('_', ' ')}
+                    {String(member.role).replace("_", " ")}
                   </span>
-                  <p className="text-[10px] text-green-700 font-semibold mt-0.5">{member.status}</p>
+                  <p className="text-[10px] text-green-700 font-semibold mt-0.5">
+                    {member.status || "Active"}
+                  </p>
                 </div>
               </div>
             ))}
           </div>
 
-          {invitations.filter((i) => i.status === 'pending').length > 0 && (
+          {invitations.filter((i) => i.status === "pending").length > 0 && (
             <div className="pt-3 border-t border-zinc-200 space-y-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
                 Pending Invitations
               </span>
               {invitations
-                .filter((i) => i.status === 'pending')
+                .filter((i) => i.status === "pending")
                 .map((inv) => (
-                  <div key={inv.id} className="flex items-center justify-between rounded-lg border border-zinc-200 px-3 py-2 text-xs">
+                  <div
+                    key={inv.id}
+                    className="flex items-center justify-between rounded-lg border border-zinc-200 px-3 py-2 text-xs"
+                  >
                     <div>
                       <p className="font-bold text-black">{inv.email}</p>
                       <p className="text-[10px] text-orange-600 font-semibold capitalize">
-                        Role: {String(inv.role).replace('_', ' ')} • Pending acceptance
+                        Role: {String(inv.role).replace("_", " ")} • Pending acceptance
                       </p>
                     </div>
                     <button

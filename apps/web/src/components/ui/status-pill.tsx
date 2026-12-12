@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import React from 'react';
+import React from "react";
 import {
   Clock,
   CheckCircle2,
@@ -17,12 +17,12 @@ import {
   AlertTriangle,
   AlertCircle,
   Layers,
-} from 'lucide-react';
-import { ORDER_STATUS_CONFIGS, STOCK_STATUS_CONFIGS, type StatusVariant } from '@storefront-ops/ui';
+} from "lucide-react";
+import { ORDER_STATUS_CONFIGS, STOCK_STATUS_CONFIGS, type StatusVariant } from "@storefront-ops/ui";
 
 interface StatusPillProps {
   status: string;
-  type?: 'order' | 'stock';
+  type?: "order" | "stock";
   className?: string;
   showIcon?: boolean;
 }
@@ -46,27 +46,32 @@ const ICON_MAP: Record<string, React.ElementType> = {
 };
 
 const VARIANT_STYLES: Record<StatusVariant, string> = {
-  success: 'bg-emerald-50 text-emerald-800 border-emerald-200/80 font-semibold',
-  warning: 'bg-amber-50 text-amber-800 border-amber-200/80 font-semibold',
-  danger: 'bg-rose-50 text-rose-800 border-rose-200/80 font-semibold',
-  info: 'bg-zinc-100 text-zinc-900 border-zinc-200 font-semibold',
-  neutral: 'bg-zinc-50 text-zinc-700 border-zinc-200 font-medium',
+  success: "bg-emerald-50 text-emerald-800 border-emerald-200/80 font-semibold",
+  warning: "bg-amber-50 text-amber-800 border-amber-200/80 font-semibold",
+  danger: "bg-rose-50 text-rose-800 border-rose-200/80 font-semibold",
+  info: "bg-zinc-100 text-zinc-900 border-zinc-200 font-semibold",
+  neutral: "bg-zinc-50 text-zinc-700 border-zinc-200 font-medium",
 };
 
 const DOT_STYLES: Record<StatusVariant, string> = {
-  success: 'bg-emerald-500',
-  warning: 'bg-amber-500',
-  danger: 'bg-rose-500',
-  info: 'bg-zinc-900',
-  neutral: 'bg-zinc-400',
+  success: "bg-emerald-500",
+  warning: "bg-amber-500",
+  danger: "bg-rose-500",
+  info: "bg-zinc-900",
+  neutral: "bg-zinc-400",
 };
 
-export function StatusPill({ status, type = 'order', className = '', showIcon = false }: StatusPillProps) {
-  const configs = type === 'order' ? ORDER_STATUS_CONFIGS : STOCK_STATUS_CONFIGS;
+export function StatusPill({
+  status,
+  type = "order",
+  className = "",
+  showIcon = false,
+}: StatusPillProps) {
+  const configs = type === "order" ? ORDER_STATUS_CONFIGS : STOCK_STATUS_CONFIGS;
   const config = configs[status] || {
-    label: status.replace(/_/g, ' '),
-    variant: 'neutral',
-    iconName: 'Clock',
+    label: status.replace(/_/g, " "),
+    variant: "neutral",
+    iconName: "Clock",
   };
 
   const IconComponent = ICON_MAP[config.iconName] || Clock;

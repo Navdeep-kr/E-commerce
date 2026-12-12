@@ -1,8 +1,8 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { OrderStateMachine, type OrderStatus } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { OrderStateMachine, type OrderStatus } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 const transitionSchema = z.object({
   currentStatus: z.string(),
@@ -11,8 +11,8 @@ const transitionSchema = z.object({
 });
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiSession('orders', 'edit');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("orders", "edit");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
 
   try {
@@ -21,7 +21,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const parsed = transitionSchema.safeParse(body);
 
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid transition payload', details: parsed.error.format() }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid transition payload", details: parsed.error.format() },
+        { status: 400 }
+      );
     }
 
     const { currentStatus, toStatus, reason } = parsed.data;
@@ -37,19 +40,19 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
     const updated = db.saveOrderMetadata(orgId, id, (meta, order) => {
       order.status = toStatus as OrderStatus;
-      if (toStatus === 'shipped' || toStatus === 'delivered') {
-        order.fulfillment_status = 'fulfilled';
+      if (toStatus === "shipped" || toStatus === "delivered") {
+        order.fulfillment_status = "fulfilled";
       }
       meta.timeline.unshift({
         id: `ev-${Date.now()}`,
-        event: `Status transitioned from ${currentStatus.replace(/_/g, ' ')} to ${toStatus.replace(/_/g, ' ')}`,
-        time: 'Just now',
+        event: `Status transitioned from ${currentStatus.replace(/_/g, " ")} to ${toStatus.replace(/_/g, " ")}`,
+        time: "Just now",
         user: auth.session.fullName,
       });
     });
 
     if (!updated) {
-      return NextResponse.json({ error: 'Order not found in this organization' }, { status: 404 });
+      return NextResponse.json({ error: "Order not found in this organization" }, { status: 404 });
     }
     await db.flushAsync();
 

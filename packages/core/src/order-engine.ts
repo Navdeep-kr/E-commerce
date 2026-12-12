@@ -3,9 +3,6 @@
  * Playbook Step 8: Deterministic minor-unit calculations, discount stacking, tax rounding, and fraud risk scoring
  */
 
-import { MoneyMath, type Money } from './money.ts';
-import { OrderStateMachine, type OrderStatus } from './order-machine.ts';
-
 export interface CartLineInput {
   sku: string;
   variantTitle?: string;
@@ -51,9 +48,9 @@ export interface RiskInput {
 
 export interface RiskEvaluationResult {
   score: number; // 0 to 100
-  riskLevel: 'low' | 'medium' | 'high';
+  riskLevel: "low" | "medium" | "high";
   flags: string[];
-  recommendation: 'accept' | 'review' | 'auto_hold';
+  recommendation: "accept" | "review" | "auto_hold";
 }
 
 export class OrderEngine {
@@ -66,7 +63,7 @@ export class OrderEngine {
     discountMinor: number = 0,
     shippingMinor: number = 0,
     taxBasisPoints: number = 0,
-    currency: string = 'USD'
+    currency: string = "USD"
   ): OrderTotalsResult {
     if (lines.length === 0) {
       return {
@@ -132,7 +129,7 @@ export class OrderEngine {
     // Rule 1: High value order (> $500.00 / 50000 minor units)
     if (input.orderTotalMinor >= 50000) {
       score += 25;
-      flags.push('HIGH_ORDER_VALUE: Total exceeds $500 threshold');
+      flags.push("HIGH_ORDER_VALUE: Total exceeds $500 threshold");
     }
 
     // Rule 2: Billing & Shipping Country or Postal Code mismatch
@@ -144,10 +141,10 @@ export class OrderEngine {
 
     if (countryMismatch) {
       score += 45;
-      flags.push('CRITICAL_MISMATCH: Billing and shipping countries differ');
+      flags.push("CRITICAL_MISMATCH: Billing and shipping countries differ");
     } else if (postalMismatch) {
       score += 20;
-      flags.push('ADDRESS_MISMATCH: Postal codes differ between billing and shipping');
+      flags.push("ADDRESS_MISMATCH: Postal codes differ between billing and shipping");
     }
 
     // Rule 3: Repeated failed payment attempts
@@ -158,28 +155,33 @@ export class OrderEngine {
     }
 
     // Rule 4: Suspicious disposable email domain
-    const disposableDomains = ['tempmail.com', 'throwaway.email', 'mailinator.com', '10minutemail.com'];
-    const emailDomain = input.email.split('@')[1]?.toLowerCase() || '';
+    const disposableDomains = [
+      "tempmail.com",
+      "throwaway.email",
+      "mailinator.com",
+      "10minutemail.com",
+    ];
+    const emailDomain = input.email.split("@")[1]?.toLowerCase() || "";
     if (disposableDomains.includes(emailDomain)) {
       score += 35;
-      flags.push('DISPOSABLE_EMAIL: Customer registered with temporary email domain');
+      flags.push("DISPOSABLE_EMAIL: Customer registered with temporary email domain");
     }
 
     // First time customer bonus risk if high value
     if (input.customerPreviousOrdersCount === 0 && input.orderTotalMinor >= 30000) {
       score += 15;
-      flags.push('NEW_CUSTOMER_HIGH_TICKET: First order exceeds $300');
+      flags.push("NEW_CUSTOMER_HIGH_TICKET: First order exceeds $300");
     }
 
-    let riskLevel: 'low' | 'medium' | 'high' = 'low';
-    let recommendation: 'accept' | 'review' | 'auto_hold' = 'accept';
+    let riskLevel: "low" | "medium" | "high" = "low";
+    let recommendation: "accept" | "review" | "auto_hold" = "accept";
 
     if (score >= 60) {
-      riskLevel = 'high';
-      recommendation = 'auto_hold';
+      riskLevel = "high";
+      recommendation = "auto_hold";
     } else if (score >= 30) {
-      riskLevel = 'medium';
-      recommendation = 'review';
+      riskLevel = "medium";
+      recommendation = "review";
     }
 
     return {
@@ -198,7 +200,10 @@ export class IdempotencyGuard {
   private static readonly STORE = new Map<string, { orderId: string; createdAt: number }>();
   private static readonly TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-  static checkAndReserve(key: string, orderId: string): { isDuplicate: boolean; existingOrderId?: string } {
+  static checkAndReserve(
+    key: string,
+    orderId: string
+  ): { isDuplicate: boolean; existingOrderId?: string } {
     const existing = this.STORE.get(key);
     if (existing) {
       return { isDuplicate: true, existingOrderId: existing.orderId };

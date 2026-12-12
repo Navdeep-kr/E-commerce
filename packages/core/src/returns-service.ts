@@ -3,17 +3,15 @@
  * Playbook Step 10 (Spec Part 3.5): Eligibility rules, condition grading, and automated restock/refund processing
  */
 
-import { MoneyMath } from './money.ts';
-
-export type ReturnConditionGrade = 'restock' | 'quarantine' | 'dispose';
-export type ReturnResolution = 'refund' | 'store_credit' | 'exchange' | 'repair';
+export type ReturnConditionGrade = "restock" | "quarantine" | "dispose";
+export type ReturnResolution = "refund" | "store_credit" | "exchange" | "repair";
 
 export interface ReturnItemInput {
   orderItemId: string;
   sku: string;
   quantity: number;
   unitPriceMinor: number;
-  reason: 'wrong_size' | 'damaged' | 'not_as_described' | 'changed_mind' | 'defective';
+  reason: "wrong_size" | "damaged" | "not_as_described" | "changed_mind" | "defective";
   conditionGrade?: ReturnConditionGrade;
   isFinalSale?: boolean;
 }
@@ -32,7 +30,7 @@ export interface WarehouseIntakeResult {
   inventoryAdjustment: {
     sku: string;
     quantity: number;
-    reasonCode: 'return';
+    reasonCode: "return";
     binLocation: string;
   } | null;
   refundSummary: {
@@ -58,7 +56,7 @@ export class ReturnsService {
     if (isFinalSale) {
       return {
         eligible: false,
-        reason: 'Item is marked as Final Sale and cannot be returned.',
+        reason: "Item is marked as Final Sale and cannot be returned.",
         daysSinceDelivery: 0,
       };
     }
@@ -89,7 +87,7 @@ export class ReturnsService {
     items: ReturnItemInput[],
     deductReturnShipping: boolean = false,
     shippingDeductionMinor: number = 595, // $5.95 return label fee
-    currency: string = 'USD'
+    currency: string = "USD"
   ): {
     grossRefundMinor: number;
     deductionMinor: number;
@@ -122,16 +120,16 @@ export class ReturnsService {
     orderId: string,
     item: ReturnItemInput,
     grade: ReturnConditionGrade,
-    targetRestockBin: string = 'R-01-A'
+    targetRestockBin: string = "R-01-A"
   ): WarehouseIntakeResult {
-    const shouldRestock = grade === 'restock';
+    const shouldRestock = grade === "restock";
 
     // If restock grade, create an inventory adjustment payload to increment available stock
     const inventoryAdjustment = shouldRestock
       ? {
           sku: item.sku,
           quantity: item.quantity,
-          reasonCode: 'return' as const,
+          reasonCode: "return" as const,
           binLocation: targetRestockBin,
         }
       : null;

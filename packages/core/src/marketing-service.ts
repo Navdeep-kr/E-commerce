@@ -3,8 +3,8 @@
  * Playbook Step 12 (Spec Part 3.10): Promotional discounts with stacking rules, UTM attribution, and ROAS/CAC/MER calculations
  */
 
-export type DiscountType = 'percentage' | 'fixed_amount' | 'free_shipping' | 'tiered' | 'bogo';
-export type StackingRule = 'exclusive' | 'stackable_with_shipping' | 'unrestricted';
+export type DiscountType = "percentage" | "fixed_amount" | "free_shipping" | "tiered" | "bogo";
+export type StackingRule = "exclusive" | "stackable_with_shipping" | "unrestricted";
 
 export interface DiscountRule {
   id: string;
@@ -71,7 +71,7 @@ export class MarketingService {
   } {
     if (discounts.length <= 1) return { canStack: true };
 
-    const exclusive = discounts.find((d) => d.stackingRule === 'exclusive');
+    const exclusive = discounts.find((d) => d.stackingRule === "exclusive");
     if (exclusive) {
       return {
         canStack: false,
@@ -79,10 +79,10 @@ export class MarketingService {
       };
     }
 
-    const shippingOnly = discounts.filter((d) => d.stackingRule === 'stackable_with_shipping');
+    const shippingOnly = discounts.filter((d) => d.stackingRule === "stackable_with_shipping");
     if (shippingOnly.length > 0) {
       const nonShippingStackable = discounts.filter(
-        (d) => d.type !== 'free_shipping' && d.stackingRule === 'stackable_with_shipping'
+        (d) => d.type !== "free_shipping" && d.stackingRule === "stackable_with_shipping"
       );
       if (nonShippingStackable.length > 1) {
         return {
@@ -118,7 +118,7 @@ export class MarketingService {
     let itemDiscountTotalMinor = 0;
     let shippingDiscountMinor = 0;
     const appliedCodes: string[] = [];
-    const breakdown: DiscountApplicationResult['discountsBreakdown'] = [];
+    const breakdown: DiscountApplicationResult["discountsBreakdown"] = [];
 
     for (const rule of discounts) {
       // Check minimum spend
@@ -129,22 +129,22 @@ export class MarketingService {
       let discountAmountMinor = 0;
 
       switch (rule.type) {
-        case 'percentage':
+        case "percentage":
           discountAmountMinor = Math.round((cart.subtotalMinor * rule.value) / 100);
           itemDiscountTotalMinor += discountAmountMinor;
           break;
 
-        case 'fixed_amount':
+        case "fixed_amount":
           discountAmountMinor = Math.min(cart.subtotalMinor, rule.value);
           itemDiscountTotalMinor += discountAmountMinor;
           break;
 
-        case 'free_shipping':
+        case "free_shipping":
           shippingDiscountMinor = cart.shippingFeeMinor;
           discountAmountMinor = cart.shippingFeeMinor;
           break;
 
-        case 'tiered':
+        case "tiered":
           if (rule.tierThresholds && rule.tierThresholds.length > 0) {
             // Find highest matching tier threshold
             const sortedTiers = [...rule.tierThresholds].sort(
@@ -158,7 +158,7 @@ export class MarketingService {
           }
           break;
 
-        case 'bogo':
+        case "bogo":
           // Buy 1 get 1 item at specified percentage discount
           if (cart.items.length >= 2) {
             const sortedItems = [...cart.items].sort((a, b) => a.unitPriceMinor - b.unitPriceMinor);
@@ -201,10 +201,12 @@ export class MarketingService {
     const { adSpendMinor, attributedRevenueMinor, totalGrossSalesMinor, newCustomersCount } = input;
 
     // ROAS = Attributed Revenue / Channel Ad Spend
-    const roas = adSpendMinor > 0 ? Math.round((attributedRevenueMinor / adSpendMinor) * 100) / 100 : 0;
+    const roas =
+      adSpendMinor > 0 ? Math.round((attributedRevenueMinor / adSpendMinor) * 100) / 100 : 0;
 
     // MER (Marketing Efficiency Ratio) = Blended Gross Sales / Total Ad Spend
-    const mer = adSpendMinor > 0 ? Math.round((totalGrossSalesMinor / adSpendMinor) * 100) / 100 : 0;
+    const mer =
+      adSpendMinor > 0 ? Math.round((totalGrossSalesMinor / adSpendMinor) * 100) / 100 : 0;
 
     // CAC = Total Ad Spend / New Customers Acquired
     const cacMinor = newCustomersCount > 0 ? Math.round(adSpendMinor / newCustomersCount) : 0;
@@ -230,11 +232,11 @@ export class MarketingService {
     }
   ): string {
     const url = new URL(baseUrl);
-    url.searchParams.set('utm_source', params.source);
-    url.searchParams.set('utm_medium', params.medium);
-    url.searchParams.set('utm_campaign', params.campaign);
-    if (params.content) url.searchParams.set('utm_content', params.content);
-    if (params.term) url.searchParams.set('utm_term', params.term);
+    url.searchParams.set("utm_source", params.source);
+    url.searchParams.set("utm_medium", params.medium);
+    url.searchParams.set("utm_campaign", params.campaign);
+    if (params.content) url.searchParams.set("utm_content", params.content);
+    if (params.term) url.searchParams.set("utm_term", params.term);
     return url.toString();
   }
 }

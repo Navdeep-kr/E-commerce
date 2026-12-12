@@ -1,11 +1,11 @@
-import { NextResponse } from 'next/server';
-import { FinanceService, type PayoutReconciliationInput } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { FinanceService, type PayoutReconciliationInput } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 export async function GET() {
-  const auth = await requireApiSession('finance', 'view');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("finance", "view");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
 
   const orders = db.getOrders(orgId, 500);
@@ -23,7 +23,7 @@ export async function GET() {
   }
 
   for (const tx of transactions) {
-    if (tx.category === 'refund') {
+    if (tx.category === "refund") {
       const txTotal = tx.lines.reduce((s, l) => s + l.debitMinor, 0);
       if (txTotal > refundsMinor) refundsMinor = txTotal;
     }

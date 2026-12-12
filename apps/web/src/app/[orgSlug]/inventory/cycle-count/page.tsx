@@ -1,16 +1,10 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import {
-  ScanBarcode,
-  CheckCircle2,
-  AlertTriangle,
-  ArrowLeft,
-  Save,
-} from 'lucide-react';
-import { BarcodeScannerModal } from '@/components/ui/barcode-scanner-modal';
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ScanBarcode, CheckCircle2, AlertTriangle, ArrowLeft, Save } from "lucide-react";
+import { BarcodeScannerModal } from "@/components/ui/barcode-scanner-modal";
 
 interface CountRow {
   sku: string;
@@ -22,7 +16,7 @@ interface CountRow {
 
 export default function CycleCountPage() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
 
   const [items, setItems] = useState<CountRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,14 +28,21 @@ export default function CycleCountPage() {
   const loadInventory = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/inventory');
+      const res = await fetch("/api/inventory");
       const data = res.ok ? await res.json() : null;
       if (Array.isArray(data?.items)) {
         setItems(
-          data.items.map((inv: any) => ({
+          (
+            data.items as Array<{
+              sku: string;
+              title?: string;
+              binLocation?: string;
+              onHand?: number;
+            }>
+          ).map((inv) => ({
             sku: inv.sku,
             title: inv.title || inv.sku,
-            bin: inv.binLocation || 'A-01-01',
+            bin: inv.binLocation || "A-01-01",
             expected: Number(inv.onHand ?? 0),
             counted: Number(inv.onHand ?? 0),
           }))
@@ -83,7 +84,7 @@ export default function CycleCountPage() {
   async function handleApproveCount() {
     const variances = items.filter((it) => it.counted !== it.expected);
     if (variances.length === 0) {
-      setStatusMessage('Cycle count verified: zero discrepancies found across all SKUs.');
+      setStatusMessage("Cycle count verified: zero discrepancies found across all SKUs.");
       return;
     }
 
@@ -93,14 +94,14 @@ export default function CycleCountPage() {
     try {
       for (const row of variances) {
         const delta = row.counted - row.expected;
-        const res = await fetch('/api/inventory/adjust', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+        const res = await fetch("/api/inventory/adjust", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             sku: row.sku,
             quantityDelta: delta,
-            reason: 'correction',
-            referenceType: 'cycle_count',
+            reason: "correction",
+            referenceType: "cycle_count",
             notes: `Zone cycle count reconciliation (expected ${row.expected}, counted ${row.counted})`,
           }),
         });
@@ -111,7 +112,7 @@ export default function CycleCountPage() {
         `Cycle count approved: reconciled ${adjustedCount} variance SKU(s) and broadcasted updated stock levels.`
       );
     } catch {
-      setStatusMessage('Failed to save cycle count adjustments.');
+      setStatusMessage("Failed to save cycle count adjustments.");
     } finally {
       setIsSaving(false);
     }
@@ -133,7 +134,8 @@ export default function CycleCountPage() {
           <div>
             <h1 className="text-xl font-bold tracking-tight text-black">Warehouse Cycle Count</h1>
             <p className="text-xs text-zinc-600">
-              Scan bin items with barcode reader to reconcile live physical counts against workspace inventory.
+              Scan bin items with barcode reader to reconcile live physical counts against workspace
+              inventory.
             </p>
           </div>
         </div>
@@ -165,14 +167,16 @@ export default function CycleCountPage() {
         </div>
         <div className="rounded-xl border border-zinc-200 bg-white p-4">
           <span className="text-xs font-semibold text-zinc-500 uppercase">Discrepancy Units</span>
-          <p className={`mt-1 text-2xl font-bold font-mono ${totalVariance > 0 ? 'text-orange-600' : 'text-emerald-600'}`}>
+          <p
+            className={`mt-1 text-2xl font-bold font-mono ${totalVariance > 0 ? "text-orange-600" : "text-emerald-600"}`}
+          >
             {totalVariance} units
           </p>
         </div>
         <div className="rounded-xl border border-zinc-200 bg-white p-4">
           <span className="text-xs font-semibold text-zinc-500 uppercase">Audit Status</span>
           <p className="mt-1 text-sm font-bold text-black">
-            {totalVariance === 0 ? 'Matched' : 'Variance Pending Approval'}
+            {totalVariance === 0 ? "Matched" : "Variance Pending Approval"}
           </p>
         </div>
       </div>
@@ -181,7 +185,9 @@ export default function CycleCountPage() {
       <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden shadow-sm">
         <div className="divide-y divide-zinc-200">
           {loading ? (
-            <div className="p-8 text-center text-xs text-zinc-500">Loading workspace inventory...</div>
+            <div className="p-8 text-center text-xs text-zinc-500">
+              Loading workspace inventory...
+            </div>
           ) : items.length === 0 ? (
             <div className="p-8 text-center text-xs text-zinc-500">
               No SKUs in inventory yet. Add products in Catalog first.
@@ -249,7 +255,8 @@ export default function CycleCountPage() {
         {/* Footer submission bar */}
         <div className="flex items-center justify-between border-t border-zinc-200 bg-zinc-50 p-4">
           <span className="text-xs text-zinc-600">
-            Approving saves real stock adjustments and broadcasts updated quantities across connected sales channels.
+            Approving saves real stock adjustments and broadcasts updated quantities across
+            connected sales channels.
           </span>
           <button
             disabled={isSaving || loading || items.length === 0}
@@ -257,7 +264,7 @@ export default function CycleCountPage() {
             className="inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors shadow-sm"
           >
             <Save className="h-4 w-4" />
-            <span>{isSaving ? 'Reconciling...' : 'Approve & Reconcile Count'}</span>
+            <span>{isSaving ? "Reconciling..." : "Approve & Reconcile Count"}</span>
           </button>
         </div>
       </div>

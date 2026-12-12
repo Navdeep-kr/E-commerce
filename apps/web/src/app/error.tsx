@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useEffect } from 'react';
-import Link from 'next/link';
+import { useEffect } from "react";
+import Link from "next/link";
 
 interface ErrorPageProps {
   error: Error & { digest?: string };
@@ -11,7 +11,7 @@ interface ErrorPageProps {
 export default function GlobalErrorBoundary({ error, reset }: ErrorPageProps) {
   useEffect(() => {
     // Log exception to telemetry / monitoring
-    console.error('⚠️ [Storefront Ops] Unhandled runtime exception:', error);
+    console.error("⚠️ [Storefront Ops] Unhandled runtime exception:", error);
   }, [error]);
 
   return (
@@ -46,7 +46,8 @@ export default function GlobalErrorBoundary({ error, reset }: ErrorPageProps) {
           An Unexpected Error Occurred
         </h1>
         <p className="text-black/60 text-sm leading-relaxed mb-6">
-          The operational subsystem encountered an issue processing your request. Your persistent data and inventory states remain safeguarded.
+          The operational subsystem encountered an issue processing your request. Your persistent
+          data and inventory states remain safeguarded.
         </p>
 
         {error.digest && (
@@ -75,7 +76,10 @@ export default function GlobalErrorBoundary({ error, reset }: ErrorPageProps) {
 
       {/* Support Status */}
       <div className="mt-8 flex items-center gap-2 text-xs text-black/50">
-        <span>If this persists, please contact your organization administrator or Storefront Ops Support.</span>
+        <span>
+          If this persists, please contact your organization administrator or Storefront Ops
+          Support.
+        </span>
       </div>
     </div>
   );

@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
-import { CommunicationService } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { CommunicationService } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 const commsService = new CommunicationService();
 
@@ -13,7 +13,7 @@ const optOutSchema = z.object({
 
 export async function POST(req: NextRequest) {
   const auth = await requireApiSession();
-  if ('errorResponse' in auth) return auth.errorResponse;
+  if ("errorResponse" in auth) return auth.errorResponse;
 
   try {
     const json = await req.json();
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Invalid input', details: parsed.error.issues },
+        { error: "Invalid input", details: parsed.error.issues },
         { status: 400 }
       );
     }
@@ -43,9 +43,9 @@ export async function POST(req: NextRequest) {
       message: `Omnichannel preferences updated. Marketing opt-out: ${marketingOptOut}. Transactional notifications remain active.`,
       preferences: updated,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: err?.message || 'Failed to update preferences' },
+      { error: err instanceof Error ? err.message : "Failed to update preferences" },
       { status: 500 }
     );
   }

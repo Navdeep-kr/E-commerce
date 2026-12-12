@@ -1,18 +1,13 @@
-'use client';
+"use client";
 
-import React from 'react';
+import React from "react";
 
 interface SkeletonProps {
   className?: string;
 }
 
-export function Skeleton({ className = '' }: SkeletonProps) {
-  return (
-    <div
-      className={`animate-pulse rounded-md bg-muted/70 ${className}`}
-      aria-hidden="true"
-    />
-  );
+export function Skeleton({ className = "" }: SkeletonProps) {
+  return <div className={`animate-pulse rounded-md bg-muted/70 ${className}`} aria-hidden="true" />;
 }
 
 export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
@@ -35,4 +30,3 @@ export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: nu
 }
 
 export default Skeleton;
-

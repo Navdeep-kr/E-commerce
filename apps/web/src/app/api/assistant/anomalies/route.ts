@@ -1,13 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { AnomalyDetectionService, type AnomalyScanInput } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { requireApiSession } from "@/lib/auth/session-server";
+import { AnomalyDetectionService, type AnomalyScanInput } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { NextRequest, NextResponse } from "next/server";
 
 const anomalyService = new AnomalyDetectionService();
 
 export async function GET(_req: NextRequest) {
-  const auth = await requireApiSession('orders', 'view');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("orders", "view");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
 
   const orders = db.getOrders(orgId, 200);
@@ -29,23 +29,23 @@ export async function GET(_req: NextRequest) {
       name: inv?.title || sku,
       unitsShipped30d: Math.max(10, info.count * 4),
       unitsReturned30d: info.count,
-      primaryReturnReason: info.reason.replace(/_/g, ' '),
+      primaryReturnReason: info.reason.replace(/_/g, " "),
     };
   });
 
   const failedPayments = orders.filter((o) =>
-    ['failed', 'voided', 'pending'].includes(o.payment_status)
+    ["failed", "voided", "pending"].includes(o.payment_status)
   ).length;
 
   const fulfillmentOrders = orders
-    .filter((o) => ['paid', 'ready_to_pack', 'unfulfilled'].includes(o.status))
+    .filter((o) => ["paid", "ready_to_pack", "unfulfilled"].includes(o.status))
     .slice(0, 10)
     .map((o) => ({
       orderId: o.id,
       orderNumber: o.order_number,
       status: o.status,
       slaDeadline: o.placed_at || o.created_at,
-      carrier: 'Primary Carrier',
+      carrier: "Primary Carrier",
     }));
 
   const velocityChecks = inventory
@@ -64,12 +64,16 @@ export async function GET(_req: NextRequest) {
     paymentEvents: {
       totalAttempts24h: Math.max(1, orders.length),
       failedAttempts24h: failedPayments,
-      primaryDeclineCode: failedPayments > 0 ? 'card_declined' : 'none',
+      primaryDeclineCode: failedPayments > 0 ? "card_declined" : "none",
     },
     fulfillmentOrders,
     velocityChecks,
   };
 
   const anomalies = anomalyService.scan(scanInput);
-  return NextResponse.json({ anomalies, count: anomalies.length, scannedAt: new Date().toISOString() });
+  return NextResponse.json({
+    anomalies,
+    count: anomalies.length,
+    scannedAt: new Date().toISOString(),
+  });
 }

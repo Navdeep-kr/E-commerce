@@ -1,16 +1,16 @@
-import { NextResponse } from 'next/server';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { NextResponse } from "next/server";
+import { db } from "@storefront-ops/db";
+import { requireApiSession } from "@/lib/auth/session-server";
 
 export async function GET(request: Request) {
   try {
-    const auth = await requireApiSession('inventory', 'view');
-    if ('errorResponse' in auth) return auth.errorResponse;
+    const auth = await requireApiSession("inventory", "view");
+    if ("errorResponse" in auth) return auth.errorResponse;
     const orgId = auth.session.organizationId;
 
     const { searchParams } = new URL(request.url);
-    const q = searchParams.get('q')?.toLowerCase() || '';
-    const status = searchParams.get('status');
+    const q = searchParams.get("q")?.toLowerCase() || "";
+    const status = searchParams.get("status");
 
     const inventory = db.getInventory(orgId);
 
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
       );
     }
 
-    if (status && status !== 'all') {
+    if (status && status !== "all") {
       filtered = filtered.filter((i) => i.status === status);
     }
 
@@ -43,8 +43,11 @@ export async function GET(request: Request) {
       items: filtered,
       total: filtered.length,
     });
-  } catch (error: any) {
-    console.error('Inventory GET error:', error);
-    return NextResponse.json({ error: error.message || 'Failed to fetch inventory' }, { status: 500 });
+  } catch (error: unknown) {
+    console.error("Inventory GET error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to fetch inventory" },
+      { status: 500 }
+    );
   }
 }

@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, useRef } from 'react';
-import { Camera, X, CheckCircle, AlertTriangle, ScanBarcode, Video, VideoOff } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { Camera, X, CheckCircle, AlertTriangle, ScanBarcode, Video, VideoOff } from "lucide-react";
 
 interface BarcodeScannerModalProps {
   isOpen: boolean;
@@ -15,10 +15,10 @@ export function BarcodeScannerModal({
   isOpen,
   onClose,
   onScan,
-  title = 'Scan Barcode / SKU',
+  title = "Scan Barcode / SKU",
   expectedCode,
 }: BarcodeScannerModalProps) {
-  const [manualInput, setManualInput] = useState('');
+  const [manualInput, setManualInput] = useState("");
   const [lastScanned, setLastScanned] = useState<string | null>(null);
   const [mismatch, setMismatch] = useState<boolean>(false);
   const [cameraActive, setCameraActive] = useState(false);
@@ -28,6 +28,45 @@ export function BarcodeScannerModal({
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const cooldownRef = useRef<number>(0);
+
+  const processScan = useCallback(
+    (code: string) => {
+      const trimmed = code.trim();
+      if (!trimmed) return;
+
+      setLastScanned(trimmed);
+
+      try {
+        const ctx = new (
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+        )();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (expectedCode && trimmed.toLowerCase() !== expectedCode.toLowerCase()) {
+          setMismatch(true);
+          osc.frequency.setValueAtTime(220, ctx.currentTime);
+          osc.type = "sawtooth";
+          gain.gain.setValueAtTime(0.3, ctx.currentTime);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.3);
+        } else {
+          setMismatch(false);
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          osc.type = "sine";
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.15);
+        }
+      } catch {}
+
+      onScan(trimmed);
+    },
+    [expectedCode, onScan]
+  );
 
   function stopCamera() {
     if (rafRef.current) {
@@ -43,14 +82,14 @@ export function BarcodeScannerModal({
 
   async function startCamera() {
     setCameraError(null);
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Camera access requires HTTPS or localhost with browser camera permission.');
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Camera access requires HTTPS or localhost with browser camera permission.");
       return;
     }
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
+        video: { facingMode: { ideal: "environment" } },
         audio: false,
       });
       streamRef.current = stream;
@@ -63,16 +102,23 @@ export function BarcodeScannerModal({
         }
       });
 
-      const BarcodeDetectorCtor = (window as any).BarcodeDetector;
+      type BarcodeDetectorInstance = {
+        detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+      };
+      const BarcodeDetectorCtor = (
+        window as unknown as {
+          BarcodeDetector?: new (opts: { formats: string[] }) => BarcodeDetectorInstance;
+        }
+      ).BarcodeDetector;
       if (!BarcodeDetectorCtor) {
         setCameraError(
-          'Live webcam feed active! Native BarcodeDetector API is unavailable in this browser — use laser scanner or manual entry below.'
+          "Live webcam feed active! Native BarcodeDetector API is unavailable in this browser — use laser scanner or manual entry below."
         );
         return;
       }
 
       const detector = new BarcodeDetectorCtor({
-        formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'qr_code'],
+        formats: ["code_128", "code_39", "ean_13", "ean_8", "upc_a", "qr_code"],
       });
 
       const scanFrame = async () => {
@@ -92,11 +138,12 @@ export function BarcodeScannerModal({
       };
 
       rafRef.current = requestAnimationFrame(scanFrame);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errName = err instanceof Error ? err.name : "";
       setCameraError(
-        err?.name === 'NotAllowedError'
-          ? 'Camera permission denied. Allow camera access in your browser site settings.'
-          : 'No webcam detected. Connect a USB laser scanner or type SKU below.'
+        errName === "NotAllowedError"
+          ? "Camera permission denied. Allow camera access in your browser site settings."
+          : "No webcam detected. Connect a USB laser scanner or type SKU below."
       );
       stopCamera();
     }
@@ -115,71 +162,37 @@ export function BarcodeScannerModal({
   useEffect(() => {
     if (!isOpen) return;
 
-    let buffer = '';
+    let buffer = "";
     let lastKeyTime = Date.now();
 
     function handleKeyDown(e: KeyboardEvent) {
-      const tag = ((e.target as HTMLElement)?.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea') return;
+      const tag = ((e.target as HTMLElement)?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea") return;
 
       const now = Date.now();
       if (now - lastKeyTime > 100) {
-        buffer = '';
+        buffer = "";
       }
       lastKeyTime = now;
 
-      if (e.key === 'Enter') {
+      if (e.key === "Enter") {
         if (buffer.length > 2) {
           processScan(buffer);
-          buffer = '';
+          buffer = "";
         }
       } else if (e.key.length === 1) {
         buffer += e.key;
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, expectedCode]);
-
-  function processScan(code: string) {
-    const trimmed = code.trim();
-    if (!trimmed) return;
-
-    setLastScanned(trimmed);
-
-    try {
-      const ctx = new (window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      if (expectedCode && trimmed.toLowerCase() !== expectedCode.toLowerCase()) {
-        setMismatch(true);
-        osc.frequency.setValueAtTime(220, ctx.currentTime);
-        osc.type = 'sawtooth';
-        gain.gain.setValueAtTime(0.3, ctx.currentTime);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.3);
-      } else {
-        setMismatch(false);
-        osc.frequency.setValueAtTime(880, ctx.currentTime);
-        osc.type = 'sine';
-        gain.gain.setValueAtTime(0.2, ctx.currentTime);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.15);
-      }
-    } catch {}
-
-    onScan(trimmed);
-  }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, processScan]);
 
   function handleManualSubmit(e: React.FormEvent) {
     e.preventDefault();
     processScan(manualInput);
-    setManualInput('');
+    setManualInput("");
   }
 
   if (!isOpen) return null;
@@ -198,12 +211,16 @@ export function BarcodeScannerModal({
               onClick={cameraActive ? stopCamera : startCamera}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold border transition-colors ${
                 cameraActive
-                  ? 'border-red-300 text-red-600 bg-white'
-                  : 'border-black bg-black text-white'
+                  ? "border-red-300 text-red-600 bg-white"
+                  : "border-black bg-black text-white"
               }`}
             >
-              {cameraActive ? <VideoOff className="h-3.5 w-3.5" /> : <Video className="h-3.5 w-3.5" />}
-              <span>{cameraActive ? 'Stop Camera' : 'Start Webcam'}</span>
+              {cameraActive ? (
+                <VideoOff className="h-3.5 w-3.5" />
+              ) : (
+                <Video className="h-3.5 w-3.5" />
+              )}
+              <span>{cameraActive ? "Stop Camera" : "Start Webcam"}</span>
             </button>
             <button
               onClick={onClose}
@@ -226,7 +243,8 @@ export function BarcodeScannerModal({
               <div className="absolute inset-x-8 top-1/2 h-0.5 bg-red-500 shadow-[0_0_8px_#ef4444] animate-pulse" />
               <Camera className="h-10 w-10 text-white/50 mb-3" />
               <p className="text-xs text-white/90 font-medium max-w-[230px]">
-                Click &ldquo;Start Webcam&rdquo; for camera scanning, or scan directly with a handheld laser scanner
+                Click &ldquo;Start Webcam&rdquo; for camera scanning, or scan directly with a
+                handheld laser scanner
               </p>
             </div>
           )}
@@ -247,14 +265,17 @@ export function BarcodeScannerModal({
         {lastScanned && (
           <div
             className={`flex items-center gap-2 p-3 rounded-lg text-xs border ${
-              mismatch ? 'border-red-300 bg-white text-red-600' : 'border-green-300 bg-white text-green-700'
+              mismatch
+                ? "border-red-300 bg-white text-red-600"
+                : "border-green-300 bg-white text-green-700"
             }`}
           >
             {mismatch ? (
               <>
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>
-                  <strong>MISMATCH WARNING:</strong> Scanned {lastScanned} does not match expected {expectedCode}
+                  <strong>MISMATCH WARNING:</strong> Scanned {lastScanned} does not match expected{" "}
+                  {expectedCode}
                 </span>
               </>
             ) : (

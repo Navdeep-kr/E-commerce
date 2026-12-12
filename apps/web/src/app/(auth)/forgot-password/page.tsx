@@ -1,11 +1,11 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { Mail, ArrowLeft, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import React, { useState } from "react";
+import Link from "next/link";
+import { Mail, ArrowLeft, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentMessage, setSentMessage] = useState<string | null>(null);
@@ -19,21 +19,21 @@ export default function ForgotPasswordPage() {
     setDevResetUrl(null);
 
     try {
-      const res = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to request password reset');
+        throw new Error(data.error || "Failed to request password reset");
       }
       setSentMessage(data.message);
       if (data.devResetUrl) {
         setDevResetUrl(data.devResetUrl);
       }
-    } catch (err: any) {
-      setError(err?.message || 'Unable to process request');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Unable to process request");
     } finally {
       setLoading(false);
     }
@@ -99,7 +99,10 @@ export default function ForgotPasswordPage() {
         </form>
 
         <div className="text-center">
-          <Link href="/login" className="inline-flex items-center gap-1.5 text-xs font-bold text-black hover:underline">
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-black hover:underline"
+          >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Sign In</span>
           </Link>

@@ -3,11 +3,11 @@
  * Playbook Step 13 (Spec Part 3.13): Cross-entity linked task board (Kanban & List)
  */
 
-export type TaskStatus = 'todo' | 'in_progress' | 'blocked' | 'done';
-export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
+export type TaskStatus = "todo" | "in_progress" | "blocked" | "done";
+export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
 export interface LinkedEntity {
-  type: 'order' | 'product' | 'customer' | 'supplier' | 'return';
+  type: "order" | "product" | "customer" | "supplier" | "return";
   id: string;
   label: string;
   href?: string;
@@ -19,7 +19,7 @@ export interface OpsTask {
   description: string;
   status: TaskStatus;
   priority: TaskPriority;
-  assignedRole: 'fulfillment' | 'inventory' | 'support' | 'finance' | 'admin';
+  assignedRole: "fulfillment" | "inventory" | "support" | "finance" | "admin";
   assignedUser?: string;
   dueDateIso?: string;
   linkedEntities: LinkedEntity[];
@@ -53,14 +53,11 @@ export class TaskService {
   /**
    * Transition task status and timestamp completion
    */
-  static updateTaskStatus(
-    task: OpsTask,
-    nextStatus: TaskStatus
-  ): OpsTask {
+  static updateTaskStatus(task: OpsTask, nextStatus: TaskStatus): OpsTask {
     return {
       ...task,
       status: nextStatus,
-      completedAtIso: nextStatus === 'done' ? new Date().toISOString() : undefined,
+      completedAtIso: nextStatus === "done" ? new Date().toISOString() : undefined,
     };
   }
 }

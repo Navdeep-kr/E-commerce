@@ -1,22 +1,31 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import {
-  Boxes,
-  MapPin,
-  Barcode,
-  Layers,
-  ArrowUpRight,
-  ArrowDownRight,
-  Printer,
-  RotateCw,
-} from 'lucide-react';
-import { SlideOverDrawer } from '@/components/ui/drawer';
-import { StatusPill } from '@/components/ui/status-pill';
-import { toast } from '@/components/ui/toast';
+import { SlideOverDrawer } from "@/components/ui/drawer";
+import { StatusPill } from "@/components/ui/status-pill";
+import { toast } from "@/components/ui/toast";
+import { ArrowDownRight, ArrowUpRight, Barcode, MapPin, RotateCw } from "lucide-react";
+import { useState } from "react";
+
+export interface InventoryDrawerItem {
+  sku: string;
+  title: string;
+  status: "healthy" | "low" | "out" | "ok" | "overstock";
+  available?: number;
+  on_hand?: number;
+  onHand?: number;
+  committed?: number;
+  days_of_stock?: number;
+  daysOfStock?: number;
+  location_name?: string;
+  locationName?: string;
+  bin_location?: string;
+  binLocation?: string;
+  reorder_point?: number;
+  reorderPoint?: number;
+}
 
 export interface InventoryDetailDrawerProps {
-  item: any | null;
+  item: InventoryDrawerItem | null;
   isOpen: boolean;
   onClose: () => void;
   onAdjustStock?: (sku: string, delta: number, reason: string) => Promise<void>;
@@ -29,31 +38,35 @@ export function InventoryDetailDrawer({
   onAdjustStock,
 }: InventoryDetailDrawerProps) {
   const [adjustDelta, setAdjustDelta] = useState<number>(1);
-  const [adjustReason, setAdjustReason] = useState<string>('correction');
+  const [adjustReason, setAdjustReason] = useState<string>("correction");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!item) return null;
+  const currentItem = item;
 
   async function handleAdjust(isPositive: boolean) {
     const delta = isPositive ? Math.abs(adjustDelta) : -Math.abs(adjustDelta);
     setIsSubmitting(true);
     try {
       if (onAdjustStock) {
-        await onAdjustStock(item.sku, delta, adjustReason);
+        await onAdjustStock(currentItem.sku, delta, adjustReason);
       }
       toast.success(
-        'Inventory Calibrated',
-        `Adjusted ${item.sku} by ${delta > 0 ? '+' : ''}${delta} units (${adjustReason}).`
+        "Inventory Calibrated",
+        `Adjusted ${currentItem.sku} by ${delta > 0 ? "+" : ""}${delta} units (${adjustReason}).`
       );
     } catch {
-      toast.error('Adjustment Failed', 'Could not sync inventory update with server.');
+      toast.error("Adjustment Failed", "Could not sync inventory update with server.");
     } finally {
       setIsSubmitting(false);
     }
   }
 
   function handlePrintBarcode() {
-    toast.info('Barcode Label Printed', `Sent bin barcode label for ${item.sku} to printer.`);
+    toast.info(
+      "Barcode Label Printed",
+      `Sent bin barcode label for ${currentItem.sku} to printer.`
+    );
   }
 
   return (
@@ -134,12 +147,14 @@ export function InventoryDetailDrawer({
         <div className="grid grid-cols-3 gap-3 text-xs">
           <div>
             <span className="text-zinc-400 font-medium block text-[11px]">Facility</span>
-            <span className="font-bold text-black block mt-0.5">{item.location_name || item.locationName || 'East Coast DC'}</span>
+            <span className="font-bold text-black block mt-0.5">
+              {item.location_name || item.locationName || "East Coast DC"}
+            </span>
           </div>
           <div>
             <span className="text-zinc-400 font-medium block text-[11px]">Bin Location</span>
             <span className="font-mono font-extrabold text-black block mt-0.5 px-2 py-0.5 rounded bg-black/5 w-fit">
-              {item.bin_location || item.binLocation || 'A-01-01'}
+              {item.bin_location || item.binLocation || "A-01-01"}
             </span>
           </div>
           <div>
@@ -179,9 +194,7 @@ export function InventoryDetailDrawer({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-600 mb-1">
-                Reason
-              </label>
+              <label className="block text-[11px] font-semibold text-zinc-600 mb-1">Reason</label>
               <select
                 value={adjustReason}
                 onChange={(e) => setAdjustReason(e.target.value)}

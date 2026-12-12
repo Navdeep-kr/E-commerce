@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { ShieldCheck, CheckCircle2 } from 'lucide-react';
+import React from "react";
+import Link from "next/link";
+import { ShieldCheck, CheckCircle2 } from "lucide-react";
 
 export function PublicFooter() {
   return (
@@ -16,7 +16,8 @@ export function PublicFooter() {
             <span className="font-bold text-sm tracking-tight text-black">Storefront Ops</span>
           </div>
           <p className="text-xs text-zinc-600 leading-relaxed">
-            The mission-critical operations operating system for modern omnichannel e-commerce brands.
+            The mission-critical operations operating system for modern omnichannel e-commerce
+            brands.
           </p>
           <div className="flex items-center gap-2 pt-2 text-[11px] text-green-700 font-bold">
             <ShieldCheck className="h-4 w-4 text-green-600" />
@@ -25,36 +26,97 @@ export function PublicFooter() {
         </div>
 
         <div>
-          <h4 className="text-xs font-bold uppercase tracking-wider text-black mb-3">Platform Modules</h4>
+          <h4 className="text-xs font-bold uppercase tracking-wider text-black mb-3">
+            Platform Modules
+          </h4>
           <ul className="space-y-2 text-xs text-zinc-600 font-medium">
-            <li><Link href="/login" className="hover:text-black">Omnichannel Orders</Link></li>
-            <li><Link href="/login" className="hover:text-black">Wave Picking &amp; Pack Station</Link></li>
-            <li><Link href="/login" className="hover:text-black">Multi-Node Inventory</Link></li>
-            <li><Link href="/login" className="hover:text-black">Automated Returns (RMA)</Link></li>
-            <li><Link href="/login" className="hover:text-black">Purchasing &amp; 3-Way Matching</Link></li>
-            <li><Link href="/login" className="hover:text-black">Double-Entry Financial Ledger</Link></li>
+            <li>
+              <Link href="/login" className="hover:text-black">
+                Omnichannel Orders
+              </Link>
+            </li>
+            <li>
+              <Link href="/login" className="hover:text-black">
+                Wave Picking &amp; Pack Station
+              </Link>
+            </li>
+            <li>
+              <Link href="/login" className="hover:text-black">
+                Multi-Node Inventory
+              </Link>
+            </li>
+            <li>
+              <Link href="/login" className="hover:text-black">
+                Automated Returns (RMA)
+              </Link>
+            </li>
+            <li>
+              <Link href="/login" className="hover:text-black">
+                Purchasing &amp; 3-Way Matching
+              </Link>
+            </li>
+            <li>
+              <Link href="/login" className="hover:text-black">
+                Double-Entry Financial Ledger
+              </Link>
+            </li>
           </ul>
         </div>
 
         <div>
-          <h4 className="text-xs font-bold uppercase tracking-wider text-black mb-3">Architecture &amp; Trust</h4>
+          <h4 className="text-xs font-bold uppercase tracking-wider text-black mb-3">
+            Architecture &amp; Trust
+          </h4>
           <ul className="space-y-2 text-xs text-zinc-600 font-medium">
-            <li className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> PostgreSQL Row-Level Security</li>
-            <li className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Append-Only Stock Movements</li>
-            <li className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Integer Minor Units (Zero Floats)</li>
-            <li className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Cryptographic HMAC Webhooks</li>
-            <li className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> 99.9% Uptime Guarantee</li>
+            <li className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> PostgreSQL Row-Level Security
+            </li>
+            <li className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Append-Only Stock Movements
+            </li>
+            <li className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Integer Minor Units (Zero
+              Floats)
+            </li>
+            <li className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> Cryptographic HMAC Webhooks
+            </li>
+            <li className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> 99.9% Uptime Guarantee
+            </li>
           </ul>
         </div>
 
         <div>
-          <h4 className="text-xs font-bold uppercase tracking-wider text-black mb-3">Legal &amp; Compliance</h4>
+          <h4 className="text-xs font-bold uppercase tracking-wider text-black mb-3">
+            Legal &amp; Compliance
+          </h4>
           <ul className="space-y-2 text-xs text-zinc-600 font-medium">
-            <li><Link href="/terms" className="hover:text-black">Terms of Service</Link></li>
-            <li><Link href="/privacy" className="hover:text-black">Privacy Policy</Link></li>
-            <li><Link href="/dpa" className="hover:text-black">Data Processing Addendum (DPA)</Link></li>
-            <li><Link href="/login" className="hover:text-black">Sub-Processors Registry</Link></li>
-            <li><Link href="/login" className="hover:text-black">Security Bug Bounty</Link></li>
+            <li>
+              <Link href="/terms" className="hover:text-black">
+                Terms of Service
+              </Link>
+            </li>
+            <li>
+              <Link href="/privacy" className="hover:text-black">
+                Privacy Policy
+              </Link>
+            </li>
+            <li>
+              <Link href="/dpa" className="hover:text-black">
+                Data Processing Addendum (DPA)
+              </Link>
+            </li>
+            <li>
+              <Link href="/login" className="hover:text-black">
+                Sub-Processors Registry
+              </Link>
+            </li>
+            <li>
+              <Link href="/login" className="hover:text-black">
+                Security Bug Bounty
+              </Link>
+            </li>
           </ul>
         </div>
       </div>

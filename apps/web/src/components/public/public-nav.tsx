@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React from 'react';
-import Link from 'next/link';
-import { Layers, ArrowRight } from 'lucide-react';
+import React from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 
 export function PublicNav() {
   return (
@@ -19,11 +19,21 @@ export function PublicNav() {
         </Link>
 
         <div className="hidden md:flex items-center gap-6 text-xs font-semibold text-zinc-600">
-          <a href="/#features" className="hover:text-black transition-colors">Features</a>
-          <a href="/#demo" className="hover:text-black transition-colors">Interactive Demo</a>
-          <a href="/#pricing" className="hover:text-black transition-colors">Pricing &amp; Plans</a>
-          <Link href="/terms" className="hover:text-black transition-colors">Terms</Link>
-          <Link href="/privacy" className="hover:text-black transition-colors">Privacy</Link>
+          <Link href="/#features" className="hover:text-black transition-colors">
+            Features
+          </Link>
+          <Link href="/#demo" className="hover:text-black transition-colors">
+            Interactive Demo
+          </Link>
+          <Link href="/#pricing" className="hover:text-black transition-colors">
+            Pricing &amp; Plans
+          </Link>
+          <Link href="/terms" className="hover:text-black transition-colors">
+            Terms
+          </Link>
+          <Link href="/privacy" className="hover:text-black transition-colors">
+            Privacy
+          </Link>
         </div>
 
         <div className="flex items-center gap-3">

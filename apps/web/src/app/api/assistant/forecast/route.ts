@@ -1,13 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { ForecastingService, type SkuSalesHistory } from '@storefront-ops/core';
-import { db } from '@storefront-ops/db';
-import { requireApiSession } from '@/lib/auth/session-server';
+import { requireApiSession } from "@/lib/auth/session-server";
+import { ForecastingService, type SkuSalesHistory } from "@storefront-ops/core";
+import { db } from "@storefront-ops/db";
+import { NextRequest, NextResponse } from "next/server";
 
 const forecastingService = new ForecastingService();
 
 export async function GET(_req: NextRequest) {
-  const auth = await requireApiSession('inventory', 'view');
-  if ('errorResponse' in auth) return auth.errorResponse;
+  const auth = await requireApiSession("inventory", "view");
+  if ("errorResponse" in auth) return auth.errorResponse;
   const orgId = auth.session.organizationId;
 
   const inventory = db.getInventory(orgId);

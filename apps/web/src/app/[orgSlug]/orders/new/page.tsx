@@ -1,27 +1,23 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { useRouter, useParams, useSearchParams } from 'next/navigation';
+import { toast } from "@/components/ui/toast";
+import { MoneyMath, OrderEngine } from "@storefront-ops/core";
 import {
-  ArrowLeft,
-  Plus,
-  Trash2,
-  ShoppingCart,
-  ShieldCheck,
-  CheckCircle,
   AlertCircle,
-  Loader2,
-  Search,
-  User,
-  Package,
+  ArrowLeft,
   Boxes,
+  Loader2,
+  Package,
+  Plus,
+  Search,
+  ShoppingCart,
+  Trash2,
+  User,
   X,
-  Sparkles,
-  Percent,
-} from 'lucide-react';
-import { MoneyMath, OrderEngine } from '@storefront-ops/core';
-import { toast } from '@/components/ui/toast';
+} from "lucide-react";
+import Link from "next/link";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import React, { useEffect, useState } from "react";
 
 interface FormLine {
   sku: string;
@@ -53,51 +49,51 @@ interface CustomerOption {
 }
 
 const TAX_PRESETS = [
-  { label: 'NY State (8.25%)', basisPoints: 825 },
-  { label: 'CA State (7.25%)', basisPoints: 725 },
-  { label: 'FL State (6.00%)', basisPoints: 600 },
-  { label: 'TX State (6.25%)', basisPoints: 625 },
-  { label: 'Tax Exempt / Wholesale (0%)', basisPoints: 0 },
+  { label: "NY State (8.25%)", basisPoints: 825 },
+  { label: "CA State (7.25%)", basisPoints: 725 },
+  { label: "FL State (6.00%)", basisPoints: 600 },
+  { label: "TX State (6.25%)", basisPoints: 625 },
+  { label: "Tax Exempt / Wholesale (0%)", basisPoints: 0 },
 ];
 
 export default function CreateOrderPage() {
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
-  const preselectedCustomerId = searchParams.get('customer');
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
+  const preselectedCustomerId = searchParams.get("customer");
 
   // Customer State
-  const [customerName, setCustomerName] = useState('Sarah Jenkins');
-  const [customerEmail, setCustomerEmail] = useState('sarah.j@example.com');
-  const [address1, setAddress1] = useState('100 Broadway');
-  const [city, setCity] = useState('New York');
-  const [postalCode, setPostalCode] = useState('10001');
-  const [country, setCountry] = useState('US');
-  const [customerSegment, setCustomerSegment] = useState<string | null>('Champions');
+  const [customerName, setCustomerName] = useState("Sarah Jenkins");
+  const [customerEmail, setCustomerEmail] = useState("sarah.j@example.com");
+  const [address1, setAddress1] = useState("100 Broadway");
+  const [city, setCity] = useState("New York");
+  const [postalCode, setPostalCode] = useState("10001");
+  const [country, setCountry] = useState("US");
+  const [customerSegment, setCustomerSegment] = useState<string | null>("Champions");
 
   // Customer Autocomplete Data
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
-  const [customerSearchQuery, setCustomerSearchQuery] = useState('');
+  const [customerSearchQuery, setCustomerSearchQuery] = useState("");
   const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
 
   // Catalog Products Data
   const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
   const [productPickerOpen, setProductPickerOpen] = useState(false);
-  const [productSearchQuery, setProductSearchQuery] = useState('');
+  const [productSearchQuery, setProductSearchQuery] = useState("");
 
   // Order Lines
   const [lines, setLines] = useState<FormLine[]>([
     {
-      sku: 'HOODIE-BLK-M',
-      variantTitle: 'Heavyweight Fleece Hoodie (Black / M)',
+      sku: "HOODIE-BLK-M",
+      variantTitle: "Heavyweight Fleece Hoodie (Black / M)",
       quantity: 1,
       unitPriceMinor: 8500,
       availableStock: 8,
     },
     {
-      sku: 'TEE-WHT-L',
-      variantTitle: 'Classic Cotton Tee (White / L)',
+      sku: "TEE-WHT-L",
+      variantTitle: "Classic Cotton Tee (White / L)",
       quantity: 2,
       unitPriceMinor: 3500,
       availableStock: 150,
@@ -108,9 +104,11 @@ export default function CreateOrderPage() {
   const [discountMinor, setDiscountMinor] = useState(1000); // $10.00 discount
   const [shippingMinor, setShippingMinor] = useState(750); // $7.50 shipping
   const [taxBasisPoints, setTaxBasisPoints] = useState(825); // 8.25% default
-  const [locationName, setLocationName] = useState('East Coast DC');
-  const [paymentTerms, setPaymentTerms] = useState<'due_on_receipt' | 'net_15' | 'net_30'>('due_on_receipt');
-  const [warehouses, setWarehouses] = useState<string[]>(['East Coast DC', 'West Coast Hub']);
+  const [locationName, setLocationName] = useState("East Coast DC");
+  const [paymentTerms, setPaymentTerms] = useState<"due_on_receipt" | "net_15" | "net_30">(
+    "due_on_receipt"
+  );
+  const [warehouses, setWarehouses] = useState<string[]>(["East Coast DC", "West Coast Hub"]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,8 +116,8 @@ export default function CreateOrderPage() {
   // Fetch catalog, bundles, warehouses & customer data on mount
   useEffect(() => {
     Promise.all([
-      fetch('/api/products?pageSize=50').then((r) => (r.ok ? r.json() : null)),
-      fetch('/api/inventory/locations-bundles').then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/products?pageSize=50").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/inventory/locations-bundles").then((r) => (r.ok ? r.json() : null)),
     ])
       .then(([prodData, lbData]) => {
         const merged: CatalogProduct[] = [];
@@ -147,22 +145,36 @@ export default function CreateOrderPage() {
         }
         if (merged.length > 0) setCatalog(merged);
         if (Array.isArray(lbData?.locations) && lbData.locations.length > 0) {
-          setWarehouses(lbData.locations.map((l: any) => l.name));
+          setWarehouses((lbData.locations as Array<{ name: string }>).map((l) => l.name));
           setLocationName(lbData.locations[0].name);
         }
       })
       .catch(() => {});
 
     // 2. Fetch customers
-    fetch('/api/customers')
+    fetch("/api/customers")
       .then((r) => r.json())
       .then((data) => {
         if (data.customers) {
-          const list: CustomerOption[] = data.customers.map((c: any) => ({
+          const list: CustomerOption[] = (
+            data.customers as Array<{
+              id: string;
+              firstName?: string;
+              lastName?: string;
+              email: string;
+              rfm?: { segment?: string };
+              addresses?: Array<{
+                street1: string;
+                city: string;
+                zip: string;
+                country: string;
+              }>;
+            }>
+          ).map((c) => ({
             id: c.id,
-            name: `${c.firstName || ''} ${c.lastName || ''}`.trim() || c.email,
+            name: `${c.firstName || ""} ${c.lastName || ""}`.trim() || c.email,
             email: c.email,
-            segment: c.rfm?.segment || 'Active Customer',
+            segment: c.rfm?.segment || "Active Customer",
             address: c.addresses?.[0]
               ? {
                   street1: c.addresses[0].street1,
@@ -194,11 +206,11 @@ export default function CreateOrderPage() {
       setAddress1(cust.address.street1);
       setCity(cust.address.city);
       setPostalCode(cust.address.zip);
-      setCountry(cust.address.country || 'US');
+      setCountry(cust.address.country || "US");
     }
     setCustomerDropdownOpen(false);
-    setCustomerSearchQuery('');
-    toast.info('Customer Selected', `Auto-filled destination address for ${cust.name}`);
+    setCustomerSearchQuery("");
+    toast.info("Customer Selected", `Auto-filled destination address for ${cust.name}`);
   }
 
   function addProductToOrder(product: CatalogProduct) {
@@ -206,9 +218,7 @@ export default function CreateOrderPage() {
       // If already in lines, increment quantity
       const existingIdx = prev.findIndex((l) => l.sku === product.sku);
       if (existingIdx >= 0) {
-        return prev.map((l, i) =>
-          i === existingIdx ? { ...l, quantity: l.quantity + 1 } : l
-        );
+        return prev.map((l, i) => (i === existingIdx ? { ...l, quantity: l.quantity + 1 } : l));
       }
       return [
         ...prev,
@@ -222,8 +232,8 @@ export default function CreateOrderPage() {
       ];
     });
     setProductPickerOpen(false);
-    setProductSearchQuery('');
-    toast.success('Product Added', `Added ${product.title} to order lines.`);
+    setProductSearchQuery("");
+    toast.success("Product Added", `Added ${product.title} to order lines.`);
   }
 
   function removeLine(idx: number) {
@@ -231,9 +241,7 @@ export default function CreateOrderPage() {
   }
 
   function updateLine(idx: number, field: keyof FormLine, value: unknown) {
-    setLines((prev) =>
-      prev.map((l, i) => (i === idx ? { ...l, [field]: value } : l))
-    );
+    setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, [field]: value } : l)));
   }
 
   // Compute live totals
@@ -242,7 +250,7 @@ export default function CreateOrderPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (lines.length === 0) {
-      setError('Order must contain at least one line item.');
+      setError("Order must contain at least one line item.");
       return;
     }
 
@@ -251,14 +259,17 @@ export default function CreateOrderPage() {
 
     try {
       const idempotencyKey = `manual_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           idempotencyKey,
           customerName,
           customerEmail,
-          channel: paymentTerms === 'due_on_receipt' ? 'Phone / Manual Sales Order' : `B2B Wholesale (${paymentTerms.toUpperCase()})`,
+          channel:
+            paymentTerms === "due_on_receipt"
+              ? "Phone / Manual Sales Order"
+              : `B2B Wholesale (${paymentTerms.toUpperCase()})`,
           locationName,
           paymentTerms,
           lines,
@@ -272,18 +283,18 @@ export default function CreateOrderPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to create order');
+        throw new Error(data.error || "Failed to create order");
       }
 
       toast.success(
-        'Manual Order Created!',
-        `Order #${data.order?.orderNumber || 'ORD-NEW'} placed with immediate inventory reservation.`
+        "Manual Order Created!",
+        `Order #${data.order?.orderNumber || "ORD-NEW"} placed with immediate inventory reservation.`
       );
       router.push(`/${orgSlug}/orders`);
     } catch (err: unknown) {
       const e = err as Error;
       setError(e.message);
-      toast.error('Failed to Place Order', e.message);
+      toast.error("Failed to Place Order", e.message);
     } finally {
       setLoading(false);
     }
@@ -512,7 +523,7 @@ export default function CreateOrderPage() {
                       min={1}
                       value={line.quantity}
                       onChange={(e) =>
-                        updateLine(idx, 'quantity', parseInt(e.target.value, 10) || 1)
+                        updateLine(idx, "quantity", parseInt(e.target.value, 10) || 1)
                       }
                       className="w-full rounded-xl border border-black/[0.08] bg-zinc-50 px-2 py-1.5 font-mono font-bold text-center text-black"
                     />
@@ -530,7 +541,7 @@ export default function CreateOrderPage() {
                   <div className="w-24 text-right pt-4 font-mono font-black text-sm text-black">
                     {MoneyMath.format({
                       amount: line.quantity * line.unitPriceMinor,
-                      currency: 'USD',
+                      currency: "USD",
                     })}
                   </div>
 
@@ -561,7 +572,7 @@ export default function CreateOrderPage() {
               <div className="flex justify-between text-zinc-600 font-medium">
                 <span>Subtotal ({lines.reduce((s, l) => s + l.quantity, 0)} items)</span>
                 <span className="font-mono font-bold text-black">
-                  {MoneyMath.format({ amount: totals.subtotalMinor, currency: 'USD' })}
+                  {MoneyMath.format({ amount: totals.subtotalMinor, currency: "USD" })}
                 </span>
               </div>
 
@@ -573,7 +584,7 @@ export default function CreateOrderPage() {
                   step="0.01"
                   value={(discountMinor / 100).toFixed(2)}
                   onChange={(e) =>
-                    setDiscountMinor(Math.round(parseFloat(e.target.value || '0') * 100))
+                    setDiscountMinor(Math.round(parseFloat(e.target.value || "0") * 100))
                   }
                   className="w-20 text-right font-mono font-bold rounded-lg border border-black/[0.08] bg-zinc-50 px-2 py-1 text-xs text-black"
                 />
@@ -587,7 +598,7 @@ export default function CreateOrderPage() {
                   step="0.01"
                   value={(shippingMinor / 100).toFixed(2)}
                   onChange={(e) =>
-                    setShippingMinor(Math.round(parseFloat(e.target.value || '0') * 100))
+                    setShippingMinor(Math.round(parseFloat(e.target.value || "0") * 100))
                   }
                   className="w-20 text-right font-mono font-bold rounded-lg border border-black/[0.08] bg-zinc-50 px-2 py-1 text-xs text-black"
                 />
@@ -598,7 +609,7 @@ export default function CreateOrderPage() {
                 <div className="flex justify-between text-zinc-600 font-medium">
                   <span>Sales Tax</span>
                   <span className="font-mono font-bold text-black">
-                    {MoneyMath.format({ amount: totals.taxMinor, currency: 'USD' })}
+                    {MoneyMath.format({ amount: totals.taxMinor, currency: "USD" })}
                   </span>
                 </div>
                 <select
@@ -638,7 +649,9 @@ export default function CreateOrderPage() {
                   </label>
                   <select
                     value={paymentTerms}
-                    onChange={(e) => setPaymentTerms(e.target.value as any)}
+                    onChange={(e) =>
+                      setPaymentTerms(e.target.value as "due_on_receipt" | "net_15" | "net_30")
+                    }
                     className="w-full rounded-xl border border-black/[0.08] bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold text-black focus:outline-none"
                   >
                     <option value="due_on_receipt">Due on Receipt (D2C Immediate)</option>
@@ -652,7 +665,7 @@ export default function CreateOrderPage() {
               <div className="border-t border-black/[0.08] pt-3.5 flex justify-between items-baseline font-black text-sm text-black">
                 <span>Total Amount Due</span>
                 <span className="text-xl font-mono text-black">
-                  {MoneyMath.format({ amount: totals.totalMinor, currency: 'USD' })}
+                  {MoneyMath.format({ amount: totals.totalMinor, currency: "USD" })}
                 </span>
               </div>
             </div>

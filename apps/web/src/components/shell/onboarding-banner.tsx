@@ -1,7 +1,8 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useWorkspace } from "@/components/shell/workspace-context";
 import {
   CheckCircle2,
   Circle,
@@ -14,7 +15,7 @@ import {
   X,
   ChevronDown,
   ChevronUp,
-} from 'lucide-react';
+} from "lucide-react";
 
 interface OnboardingBannerProps {
   orgSlug: string;
@@ -30,7 +31,8 @@ interface Step {
   icon: React.ElementType;
 }
 
-export function OnboardingBanner({ orgSlug, orgName = 'Your Store' }: OnboardingBannerProps) {
+export function OnboardingBanner({ orgSlug, orgName = "Your Store" }: OnboardingBannerProps) {
+  const workspace = useWorkspace();
   const [completedSteps, setCompletedSteps] = useState<string[]>([]);
   const [hasSampleOrRealData, setHasSampleOrRealData] = useState(false);
   const [sampleLoading, setSampleLoading] = useState(false);
@@ -45,31 +47,41 @@ export function OnboardingBanner({ orgSlug, orgName = 'Your Store' }: Onboarding
         setCompletedSteps(JSON.parse(saved));
       }
       const dismissed = localStorage.getItem(`onboarding_dismissed_${orgSlug}`);
-      if (dismissed === 'true') {
+      if (dismissed === "true") {
         setIsDismissed(true);
       }
     } catch {}
 
-    fetch('/api/organizations')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data?.onboarding) return;
-        const autoDone: string[] = [];
-        if (data.onboarding.hasStores) autoDone.push('step-1');
-        if (data.onboarding.hasProducts) autoDone.push('step-2');
-        if (data.onboarding.hasLocations && data.onboarding.hasOrders) autoDone.push('step-3');
-        setHasSampleOrRealData(Boolean(data.onboarding.hasProducts || data.onboarding.hasOrders));
-        setCompletedSteps((prev) => Array.from(new Set([...prev, ...autoDone])));
-      })
-      .catch(() => {});
-  }, [orgSlug]);
+    const applyOnboardingData = (
+      data: {
+        onboarding?: {
+          hasStores?: boolean;
+          hasProducts?: boolean;
+          hasLocations?: boolean;
+          hasOrders?: boolean;
+        };
+      } | null
+    ) => {
+      if (!data?.onboarding) return;
+      const autoDone: string[] = [];
+      if (data.onboarding.hasStores) autoDone.push("step-1");
+      if (data.onboarding.hasProducts) autoDone.push("step-2");
+      if (data.onboarding.hasLocations && data.onboarding.hasOrders) autoDone.push("step-3");
+      setHasSampleOrRealData(Boolean(data.onboarding.hasProducts || data.onboarding.hasOrders));
+      setCompletedSteps((prev) => Array.from(new Set([...prev, ...autoDone])));
+    };
 
-  const handleToggleSampleData = async (action: 'load_sample_data' | 'clear_sample_data') => {
+    if (workspace?.orgData) {
+      applyOnboardingData(workspace.orgData);
+    }
+  }, [orgSlug, workspace?.orgData]);
+
+  const handleToggleSampleData = async (action: "load_sample_data" | "clear_sample_data") => {
     setSampleLoading(true);
     try {
-      const res = await fetch('/api/organizations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/organizations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
       });
       if (res.ok) {
@@ -93,7 +105,7 @@ export function OnboardingBanner({ orgSlug, orgName = 'Your Store' }: Onboarding
   const handleDismiss = () => {
     setIsDismissed(true);
     try {
-      localStorage.setItem(`onboarding_dismissed_${orgSlug}`, 'true');
+      localStorage.setItem(`onboarding_dismissed_${orgSlug}`, "true");
     } catch {}
   };
 
@@ -103,35 +115,36 @@ export function OnboardingBanner({ orgSlug, orgName = 'Your Store' }: Onboarding
 
   const steps: Step[] = [
     {
-      id: 'step-1',
-      title: 'Connect Sales Channel',
-      description: 'Link Shopify, WooCommerce, or custom API to stream live orders and inventory.',
+      id: "step-1",
+      title: "Connect Sales Channel",
+      description: "Link Shopify, WooCommerce, or custom API to stream live orders and inventory.",
       href: `/${orgSlug}/integrations`,
-      actionText: 'Connect Store',
+      actionText: "Connect Store",
       icon: Store,
     },
     {
-      id: 'step-2',
-      title: 'Import Catalog & SKUs',
-      description: 'Upload product variants with price minor units, weights, and reorder points.',
+      id: "step-2",
+      title: "Import Catalog & SKUs",
+      description: "Upload product variants with price minor units, weights, and reorder points.",
       href: `/${orgSlug}/catalog`,
-      actionText: 'View Catalog',
+      actionText: "View Catalog",
       icon: Boxes,
     },
     {
-      id: 'step-3',
-      title: 'Configure Pack Station & Bins',
-      description: 'Calibrate picking aisles, bin locations, and handheld USB/Bluetooth scanners.',
+      id: "step-3",
+      title: "Configure Pack Station & Bins",
+      description: "Calibrate picking aisles, bin locations, and handheld USB/Bluetooth scanners.",
       href: `/${orgSlug}/fulfillment`,
-      actionText: 'Setup Pack Dock',
+      actionText: "Setup Pack Dock",
       icon: Truck,
     },
     {
-      id: 'step-4',
-      title: 'Invite Operations Staff',
-      description: 'Add team members with server-enforced roles (Fulfillment, Support, Purchasing, Finance).',
+      id: "step-4",
+      title: "Invite Operations Staff",
+      description:
+        "Add team members with server-enforced roles (Fulfillment, Support, Purchasing, Finance).",
       href: `/${orgSlug}/settings`,
-      actionText: 'Manage Team',
+      actionText: "Manage Team",
       icon: Users,
     },
   ];
@@ -155,7 +168,8 @@ export function OnboardingBanner({ orgSlug, orgName = 'Your Store' }: Onboarding
             </span>
           </div>
           <p className="text-xs text-zinc-600">
-            Complete these 4 operational steps to begin receiving automated wave picks and live orders.
+            Complete these 4 operational steps to begin receiving automated wave picks and live
+            orders.
           </p>
         </div>
 
@@ -164,21 +178,21 @@ export function OnboardingBanner({ orgSlug, orgName = 'Your Store' }: Onboarding
             type="button"
             disabled={sampleLoading}
             onClick={() =>
-              handleToggleSampleData(hasSampleOrRealData ? 'clear_sample_data' : 'load_sample_data')
+              handleToggleSampleData(hasSampleOrRealData ? "clear_sample_data" : "load_sample_data")
             }
             className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-[11px] font-bold text-black hover:border-black transition-colors disabled:opacity-50"
           >
             {sampleLoading
-              ? 'Updating...'
+              ? "Updating..."
               : hasSampleOrRealData
-              ? 'Reset to Clean State'
-              : 'Load Sample Store Data'}
+                ? "Reset to Clean State"
+                : "Load Sample Store Data"}
           </button>
           <button
             type="button"
             onClick={() => setIsCollapsed(!isCollapsed)}
             className="rounded p-1 text-zinc-500 hover:bg-zinc-100 hover:text-black transition-colors"
-            title={isCollapsed ? 'Expand checklist' : 'Collapse checklist'}
+            title={isCollapsed ? "Expand checklist" : "Collapse checklist"}
           >
             {isCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
           </button>
@@ -213,8 +227,8 @@ export function OnboardingBanner({ orgSlug, orgName = 'Your Store' }: Onboarding
                 key={step.id}
                 className={`rounded-xl border p-3.5 flex flex-col justify-between space-y-3 transition-colors ${
                   isCompleted
-                    ? 'border-zinc-200 bg-zinc-50/60'
-                    : 'border-zinc-300 bg-white hover:border-black'
+                    ? "border-zinc-200 bg-zinc-50/60"
+                    : "border-zinc-300 bg-white hover:border-black"
                 }`}
               >
                 <div className="space-y-2">
@@ -229,15 +243,17 @@ export function OnboardingBanner({ orgSlug, orgName = 'Your Store' }: Onboarding
                       ) : (
                         <Circle className="h-4 w-4 text-zinc-400 group-hover:text-black flex-shrink-0" />
                       )}
-                      <span className={isCompleted ? 'line-through text-zinc-500 font-medium' : 'text-black'}>
+                      <span
+                        className={
+                          isCompleted ? "line-through text-zinc-500 font-medium" : "text-black"
+                        }
+                      >
                         {idx + 1}. {step.title}
                       </span>
                     </button>
                     <Icon className="h-3.5 w-3.5 text-zinc-400" />
                   </div>
-                  <p className="text-[11px] text-zinc-600 leading-snug">
-                    {step.description}
-                  </p>
+                  <p className="text-[11px] text-zinc-600 leading-snug">{step.description}</p>
                 </div>
 
                 <Link

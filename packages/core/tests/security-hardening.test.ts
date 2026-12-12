@@ -3,25 +3,22 @@
  * Exit Check: Zero open critical/high vulnerabilities; tenant boundary fuzz tests pass 100%.
  */
 
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
-import {
-  TenantFuzzerService,
-  type FuzzingRequestEnvelope,
-} from '../src/index.ts';
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { TenantFuzzerService, type FuzzingRequestEnvelope } from "../src/index.ts";
 
-describe('Step 20: Security Hardening & Penetration Testing', () => {
+describe("Step 20: Security Hardening & Penetration Testing", () => {
   const fuzzer = new TenantFuzzerService();
 
-  describe('Exit Check: 100-Vector Multi-Tenant Boundary Fuzzing Attack Matrix', () => {
-    it('proves 100% of hostile cross-tenant probes, SQL injections, and header spoofs are blocked', () => {
-      const targetSessionOrg = 'acme-corp';
+  describe("Exit Check: 100-Vector Multi-Tenant Boundary Fuzzing Attack Matrix", () => {
+    it("proves 100% of hostile cross-tenant probes, SQL injections, and header spoofs are blocked", () => {
+      const targetSessionOrg = "acme-corp";
       const attackVectors = fuzzer.generateHostileFuzzingVectors(targetSessionOrg);
 
       assert.strictEqual(
         attackVectors.length,
         100,
-        'Test suite must evaluate exactly 100 hostile penetration vectors'
+        "Test suite must evaluate exactly 100 hostile penetration vectors"
       );
 
       let blockedCount = 0;
@@ -49,29 +46,29 @@ describe('Step 20: Security Hardening & Penetration Testing', () => {
           targetSessionOrg,
           `Enforced tenant boundary drifted from authenticated session: ${result.enforcedOrgId}`
         );
-        assert.ok(result.violationReason, 'Blocked vector must provide detailed violation reason');
+        assert.ok(result.violationReason, "Blocked vector must provide detailed violation reason");
       }
 
-      assert.strictEqual(blockedCount, 100, 'All 100 hostile attack vectors must be blocked');
-      assert.strictEqual(leakCount, 0, 'Zero cross-tenant data leakage permitted');
+      assert.strictEqual(blockedCount, 100, "All 100 hostile attack vectors must be blocked");
+      assert.strictEqual(leakCount, 0, "Zero cross-tenant data leakage permitted");
     });
 
-    it('permits clean requests matching authenticated session tenant boundary', () => {
+    it("permits clean requests matching authenticated session tenant boundary", () => {
       const cleanEnvelope: FuzzingRequestEnvelope = {
-        sessionOrgId: 'acme-corp',
-        userRole: 'manager',
+        sessionOrgId: "acme-corp",
+        userRole: "manager",
         headers: {
-          'x-tenant-id': 'acme-corp',
-          'content-type': 'application/json',
+          "x-tenant-id": "acme-corp",
+          "content-type": "application/json",
         },
         query: {
-          orgId: 'acme-corp',
-          limit: '50',
-          status: 'paid',
+          orgId: "acme-corp",
+          limit: "50",
+          status: "paid",
         },
         body: {
-          organization_id: 'acme-corp',
-          orderNumber: 'ORD-9912',
+          organization_id: "acme-corp",
+          orderNumber: "ORD-9912",
           totalCents: 4500,
         },
       };
@@ -79,13 +76,13 @@ describe('Step 20: Security Hardening & Penetration Testing', () => {
       const result = fuzzer.evaluateRequest(cleanEnvelope);
       assert.strictEqual(result.isSafe, true);
       assert.strictEqual(result.isBlocked, false);
-      assert.strictEqual(result.enforcedOrgId, 'acme-corp');
+      assert.strictEqual(result.enforcedOrgId, "acme-corp");
     });
 
-    it('blocks request missing authenticated session context', () => {
+    it("blocks request missing authenticated session context", () => {
       const unauthEnvelope: FuzzingRequestEnvelope = {
-        sessionOrgId: '',
-        userRole: '',
+        sessionOrgId: "",
+        userRole: "",
         headers: {},
         query: {},
         body: {},
@@ -93,12 +90,12 @@ describe('Step 20: Security Hardening & Penetration Testing', () => {
 
       const result = fuzzer.evaluateRequest(unauthEnvelope);
       assert.strictEqual(result.isBlocked, true);
-      assert.ok(result.violationReason?.includes('Missing authenticated session'));
+      assert.ok(result.violationReason?.includes("Missing authenticated session"));
     });
   });
 
-  describe('Exit Check: Codebase Secret Leak Prevention Guard', () => {
-    it('verifies absence of hardcoded high-entropy production API keys and private keys in core source files', () => {
+  describe("Exit Check: Codebase Secret Leak Prevention Guard", () => {
+    it("verifies absence of hardcoded high-entropy production API keys and private keys in core source files", () => {
       const testSampleStrings = [
         'export const safeVar = "storefront_dev";',
         'const prefix = "sf_live_";',

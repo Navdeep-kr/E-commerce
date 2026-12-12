@@ -40,7 +40,11 @@ export interface ShippingProvider {
   /**
    * Rate shopping across carriers for parcel
    */
-  getRates(from: ShippingAddressInput, to: ShippingAddressInput, parcel: ParcelDimensions): Promise<ShippingRate[]>;
+  getRates(
+    from: ShippingAddressInput,
+    to: ShippingAddressInput,
+    parcel: ParcelDimensions
+  ): Promise<ShippingRate[]>;
 
   /**
    * Purchase shipping label by rate ID
@@ -55,5 +59,8 @@ export interface ShippingProvider {
   /**
    * Retrieve live tracking updates
    */
-  trackShipment(trackingNumber: string, carrier: string): Promise<{ status: string; estimatedDelivery?: string }>;
+  trackShipment(
+    trackingNumber: string,
+    carrier: string
+  ): Promise<{ status: string; estimatedDelivery?: string }>;
 }

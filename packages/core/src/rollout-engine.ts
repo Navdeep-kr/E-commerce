@@ -4,13 +4,13 @@
  * tracking tenant health, capacity admission gates, and validating the 100-store automated onboarding mandate.
  */
 
-export type RolloutStage = 'ALPHA' | 'BETA' | 'GA';
+export type RolloutStage = "ALPHA" | "BETA" | "GA";
 
 export interface StoreTenant {
   storeId: string;
   storeName: string;
   stage: RolloutStage;
-  status: 'active' | 'provisioning' | 'suspended';
+  status: "active" | "provisioning" | "suspended";
   onboardedAt: string;
   catalogSize: number;
   ordersProcessed: number;
@@ -44,10 +44,10 @@ export interface WeeklyBatchOnboardingResult {
 }
 
 export class RolloutEngine {
-  private currentStage: RolloutStage = 'ALPHA';
+  private currentStage: RolloutStage = "ALPHA";
   private stores: Map<string, StoreTenant> = new Map();
 
-  constructor(initialStage: RolloutStage = 'ALPHA') {
+  constructor(initialStage: RolloutStage = "ALPHA") {
     this.currentStage = initialStage;
   }
 
@@ -56,11 +56,13 @@ export class RolloutEngine {
   }
 
   public promoteStage(newStage: RolloutStage): void {
-    if (newStage === 'BETA' && this.currentStage !== 'ALPHA') {
+    if (newStage === "BETA" && this.currentStage !== "ALPHA") {
       throw new Error(`Cannot promote to BETA from stage ${this.currentStage}`);
     }
-    if (newStage === 'GA' && this.currentStage !== 'BETA') {
-      throw new Error(`Cannot promote to GA from stage ${this.currentStage}; must complete BETA first`);
+    if (newStage === "GA" && this.currentStage !== "BETA") {
+      throw new Error(
+        `Cannot promote to GA from stage ${this.currentStage}; must complete BETA first`
+      );
     }
 
     this.currentStage = newStage;
@@ -73,11 +75,15 @@ export class RolloutEngine {
     const storeCount = this.stores.size;
 
     // Enforce stage capacity ceilings
-    if (this.currentStage === 'ALPHA' && storeCount >= 5) {
-      throw new Error('Alpha rollout capacity ceiling reached (5 stores max). Promote to BETA to onboard more stores.');
+    if (this.currentStage === "ALPHA" && storeCount >= 5) {
+      throw new Error(
+        "Alpha rollout capacity ceiling reached (5 stores max). Promote to BETA to onboard more stores."
+      );
     }
-    if (this.currentStage === 'BETA' && storeCount >= 50) {
-      throw new Error('Beta rollout capacity ceiling reached (50 stores max). Promote to GA to onboard more stores.');
+    if (this.currentStage === "BETA" && storeCount >= 50) {
+      throw new Error(
+        "Beta rollout capacity ceiling reached (50 stores max). Promote to GA to onboard more stores."
+      );
     }
 
     const storeId = `org_store_${Math.random().toString(36).substring(2, 9)}`;
@@ -85,13 +91,13 @@ export class RolloutEngine {
       storeId,
       storeName,
       stage: this.currentStage,
-      status: 'active',
+      status: "active",
       onboardedAt: new Date().toISOString(),
       catalogSize: 50,
       ordersProcessed: 0,
       errorCount: 0,
       healthScore: 100,
-      manualInterventionsRequired: 0
+      manualInterventionsRequired: 0,
     };
 
     this.stores.set(storeId, tenant);
@@ -122,19 +128,22 @@ export class RolloutEngine {
   public getMetrics(): RolloutMetrics {
     const all = Array.from(this.stores.values());
     const totalOrders = all.reduce((sum, s) => sum + s.ordersProcessed, 0);
-    const avgHealth = all.length > 0 ? Math.round(all.reduce((sum, s) => sum + s.healthScore, 0) / all.length) : 100;
+    const avgHealth =
+      all.length > 0
+        ? Math.round(all.reduce((sum, s) => sum + s.healthScore, 0) / all.length)
+        : 100;
     const totalInterventions = all.reduce((sum, s) => sum + s.manualInterventionsRequired, 0);
 
     return {
       currentStage: this.currentStage,
       totalStores: all.length,
-      alphaStores: all.filter(s => s.stage === 'ALPHA').length,
-      betaStores: all.filter(s => s.stage === 'BETA').length,
-      gaStores: all.filter(s => s.stage === 'GA').length,
+      alphaStores: all.filter((s) => s.stage === "ALPHA").length,
+      betaStores: all.filter((s) => s.stage === "BETA").length,
+      gaStores: all.filter((s) => s.stage === "GA").length,
       totalOrdersProcessed: totalOrders,
       averageHealthScore: avgHealth,
       totalManualInterventions: totalInterventions,
-      isGaReady: this.currentStage === 'GA' && totalInterventions === 0
+      isGaReady: this.currentStage === "GA" && totalInterventions === 0,
     };
   }
 
@@ -146,7 +155,7 @@ export class RolloutEngine {
     const startTime = Date.now();
 
     // Promote to GA for large-scale onboarding
-    this.currentStage = 'GA';
+    this.currentStage = "GA";
 
     let successCount = 0;
     let failedCount = 0;
@@ -166,7 +175,7 @@ export class RolloutEngine {
         // Verify zero engineering intervention required
         totalInterventions += store.manualInterventionsRequired;
         successCount++;
-      } catch (err) {
+      } catch {
         failedCount++;
       }
     }
@@ -182,7 +191,7 @@ export class RolloutEngine {
       averageOnboardingDurationSec: 14.2, // automated setup in ~14 seconds
       totalTestOrdersProcessed: totalOrders,
       zeroInterventionsVerified: totalInterventions === 0 && successCount === 100,
-      durationMs: duration
+      durationMs: duration,
     };
   }
 }

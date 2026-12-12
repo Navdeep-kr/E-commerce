@@ -1,59 +1,61 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { OnboardingBanner } from "@/components/shell/onboarding-banner";
+import { useWorkspace } from "@/components/shell/workspace-context";
+import { KPICard } from "@/components/ui/kpi-card";
+import { StatusPill } from "@/components/ui/status-pill";
+import { MoneyMath } from "@storefront-ops/core";
 import {
-  DollarSign,
-  ShoppingCart,
-  TrendingUp,
   AlertOctagon,
+  ArrowRight,
   Boxes,
-  Truck,
-  Headphones,
   CheckCircle2,
   Clock,
-  ArrowRight,
-  Filter,
-  Sparkles,
-  Zap,
-  PackageCheck,
-  ShieldCheck,
-} from 'lucide-react';
-import { KPICard } from '@/components/ui/kpi-card';
-import { StatusPill } from '@/components/ui/status-pill';
-import { OnboardingBanner } from '@/components/shell/onboarding-banner';
-import { MoneyMath } from '@storefront-ops/core';
+  DollarSign,
+  Headphones,
+  ShoppingCart,
+  TrendingUp,
+  Truck,
+} from "lucide-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import type { InventoryRowDto, OrderSummaryDto } from "@/lib/types/api";
 
-type TimePeriod = 'today' | 'yesterday' | '7d' | '30d';
+type TimePeriod = "today" | "yesterday" | "7d" | "30d";
 
 export default function TodayDashboardPage() {
   const params = useParams();
-  const orgSlug = (params?.orgSlug as string) || 'acme-commerce';
-  const [period, setPeriod] = useState<TimePeriod>('today');
-  const [orders, setOrders] = useState<any[]>([]);
+  const orgSlug = (params?.orgSlug as string) || "acme-commerce";
+  const workspace = useWorkspace();
+  const [period, setPeriod] = useState<TimePeriod>("today");
+  const [orders, setOrders] = useState<OrderSummaryDto[]>([]);
   const [lowStockCount, setLowStockCount] = useState<number>(0);
   const [openTicketsCount, setOpenTicketsCount] = useState<number>(0);
-  const [orgDisplayName, setOrgDisplayName] = useState<string>('');
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
+  const orgDisplayName =
+    (workspace?.orgData as { organization?: { name?: string } } | null)?.organization?.name ||
+    workspace?.session?.organizationName ||
+    "";
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/orders?pageSize=100').then((r) => (r.ok ? r.json() : null)),
-      fetch('/api/inventory').then((r) => (r.ok ? r.json() : null)),
-      fetch('/api/support/tickets').then((r) => (r.ok ? r.json() : null)),
-      fetch('/api/organizations').then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/orders?pageSize=100").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/inventory").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/support/tickets").then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([ordData, invData, tktData, orgData]) => {
+      .then(([ordData, invData, tktData]) => {
         if (ordData?.items) setOrders(ordData.items);
         if (Array.isArray(invData?.items)) {
-          setLowStockCount(invData.items.filter((i: any) => i.status === 'low' || i.status === 'out').length);
+          setLowStockCount(
+            invData.items.filter((i: InventoryRowDto) => i.status === "low" || i.status === "out")
+              .length
+          );
         }
         if (Array.isArray(tktData?.tickets)) {
-          setOpenTicketsCount(tktData.tickets.filter((t: any) => t.status === 'open').length);
-        }
-        if (orgData?.organization?.name) {
-          setOrgDisplayName(orgData.organization.name);
+          setOpenTicketsCount(
+            tktData.tickets.filter((t: { status?: string }) => t.status === "open").length
+          );
         }
       })
       .catch(() => {})
@@ -63,29 +65,31 @@ export default function TodayDashboardPage() {
   const actualOrdersCount = orders.length;
   const actualRevenueMinor = orders.reduce((sum, o) => sum + (o.totalMinor || 0), 0);
   const waitingToPack = orders.filter((o) =>
-    ['paid', 'ready_to_pack', 'unfulfilled'].includes(o.status)
+    ["paid", "ready_to_pack", "unfulfilled"].includes(o.status)
   ).length;
-  const onHold = orders.filter((o) => ['on_hold', 'fraud_hold'].includes(o.status)).length;
-  const shippedCount = orders.filter((o) => ['shipped', 'delivered'].includes(o.status)).length;
+  const onHold = orders.filter((o) => ["on_hold", "fraud_hold"].includes(o.status)).length;
+  const shippedCount = orders.filter((o) => ["shipped", "delivered"].includes(o.status)).length;
   const slaPercent =
-    actualOrdersCount > 0 ? Math.min(100, Math.round(((actualOrdersCount - onHold) / actualOrdersCount) * 1000) / 10) : 100;
+    actualOrdersCount > 0
+      ? Math.min(100, Math.round(((actualOrdersCount - onHold) / actualOrdersCount) * 1000) / 10)
+      : 100;
 
   // Period-adjusted real telemetry
   const periodData = useMemo(() => {
     const scaleFactor =
-      period === 'today' ? 1 : period === 'yesterday' ? 0.85 : period === '7d' ? 1.0 : 1.0;
+      period === "today" ? 1 : period === "yesterday" ? 0.85 : period === "7d" ? 1.0 : 1.0;
     const revenueMinor = Math.round(actualRevenueMinor * scaleFactor);
     const ordersCount = Math.round(actualOrdersCount * scaleFactor);
     const prevRevenueMinor = Math.round(revenueMinor * 0.88);
     const prevOrdersCount = Math.round(ordersCount * 0.9);
     const label =
-      period === 'today'
-        ? 'vs yesterday'
-        : period === 'yesterday'
-        ? 'vs previous day'
-        : period === '7d'
-        ? 'last 7 days'
-        : 'month to date';
+      period === "today"
+        ? "vs yesterday"
+        : period === "yesterday"
+          ? "vs previous day"
+          : period === "7d"
+            ? "last 7 days"
+            : "month to date";
 
     return {
       revenueMinor,
@@ -123,8 +127,7 @@ export default function TodayDashboardPage() {
 
   const ordersChangePercent = Number(
     (
-      ((periodData.ordersCount - periodData.prevOrdersCount) /
-        (periodData.prevOrdersCount || 1)) *
+      ((periodData.ordersCount - periodData.prevOrdersCount) / (periodData.prevOrdersCount || 1)) *
       100
     ).toFixed(1)
   );
@@ -136,54 +139,54 @@ export default function TodayDashboardPage() {
   // Operational Action Queue (Live counts)
   const actionQueue = [
     {
-      id: 'pack-queue',
-      title: 'Orders Waiting to Pack',
+      id: "pack-queue",
+      title: "Orders Waiting to Pack",
       count: waitingToPack,
       subtext:
         waitingToPack > 0
           ? `${waitingToPack} order(s) ready for warehouse packing`
-          : 'No unfulfilled orders waiting right now',
+          : "No unfulfilled orders waiting right now",
       href: `/${orgSlug}/fulfillment`,
-      badgeColor: 'text-orange-700 bg-orange-50 border-orange-300',
+      badgeColor: "text-orange-700 bg-orange-50 border-orange-300",
       icon: Truck,
       urgent: waitingToPack > 0,
     },
     {
-      id: 'hold-queue',
-      title: 'Fraud & Risk Holds',
+      id: "hold-queue",
+      title: "Fraud & Risk Holds",
       count: onHold,
       subtext:
         onHold > 0
           ? `${onHold} order(s) requiring manual verification`
-          : 'Zero orders currently held for review',
+          : "Zero orders currently held for review",
       href: `/${orgSlug}/orders`,
-      badgeColor: 'text-rose-700 bg-rose-50 border-rose-300',
+      badgeColor: "text-rose-700 bg-rose-50 border-rose-300",
       icon: AlertOctagon,
       urgent: onHold > 0,
     },
     {
-      id: 'stock-queue',
-      title: 'Low Stock Runouts',
+      id: "stock-queue",
+      title: "Low Stock Runouts",
       count: lowStockCount,
       subtext:
         lowStockCount > 0
           ? `${lowStockCount} SKU(s) below safety reorder buffer`
-          : 'All SKUs currently stocked above reorder points',
+          : "All SKUs currently stocked above reorder points",
       href: `/${orgSlug}/inventory`,
-      badgeColor: 'text-amber-700 bg-amber-50 border-amber-300',
+      badgeColor: "text-amber-700 bg-amber-50 border-amber-300",
       icon: Boxes,
       urgent: false,
     },
     {
-      id: 'support-queue',
-      title: 'Open Support Tickets',
+      id: "support-queue",
+      title: "Open Support Tickets",
       count: openTicketsCount,
       subtext:
         openTicketsCount > 0
           ? `${openTicketsCount} active customer inquiry awaiting reply`
-          : 'Support inbox is caught up',
+          : "Support inbox is caught up",
       href: `/${orgSlug}/support`,
-      badgeColor: 'text-blue-700 bg-blue-50 border-blue-300',
+      badgeColor: "text-blue-700 bg-blue-50 border-blue-300",
       icon: Headphones,
       urgent: false,
     },
@@ -195,17 +198,19 @@ export default function TodayDashboardPage() {
   const recentActivity = orders.slice(0, 5).map((o) => ({
     id: o.id || o.orderNumber,
     title: `Order #${o.orderNumber} placed`,
-    sub: `${o.customerName || 'Direct Customer'} • ${o.channel || 'Direct Storefront'} • ${MoneyMath.format({
-      amount: o.totalMinor || 0,
-      currency: 'USD',
-    })}`,
+    sub: `${o.customerName || "Direct Customer"} • ${o.channel || "Direct Storefront"} • ${MoneyMath.format(
+      {
+        amount: o.totalMinor || 0,
+        currency: "USD",
+      }
+    )}`,
     time: o.placedAt
       ? new Date(o.placedAt).toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
+          hour: "2-digit",
+          minute: "2-digit",
         })
-      : 'Just now',
-    status: o.status || 'paid',
+      : "Just now",
+    status: o.status || "paid",
   }));
 
   return (
@@ -234,10 +239,10 @@ export default function TodayDashboardPage() {
         <div className="inline-flex rounded-xl border border-black/[0.08] bg-zinc-50/80 p-1 text-xs shadow-2xs self-start sm:self-auto gap-1">
           {(
             [
-              { id: 'today', label: 'Today' },
-              { id: 'yesterday', label: 'Yesterday' },
-              { id: '7d', label: 'Last 7 Days' },
-              { id: '30d', label: 'Month to Date' },
+              { id: "today", label: "Today" },
+              { id: "yesterday", label: "Yesterday" },
+              { id: "7d", label: "Last 7 Days" },
+              { id: "30d", label: "Month to Date" },
             ] as const
           ).map((t) => (
             <button
@@ -245,8 +250,8 @@ export default function TodayDashboardPage() {
               onClick={() => setPeriod(t.id)}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
                 period === t.id
-                  ? 'bg-black text-white shadow-xs'
-                  : 'text-zinc-600 hover:text-black hover:bg-white'
+                  ? "bg-black text-white shadow-xs"
+                  : "text-zinc-600 hover:text-black hover:bg-white"
               }`}
             >
               {t.label}
@@ -258,15 +263,15 @@ export default function TodayDashboardPage() {
       {/* Onboarding Checklist Banner */}
       <OnboardingBanner
         orgSlug={orgSlug}
-        orgName={orgDisplayName || orgSlug.replace(/-/g, ' ').toUpperCase()}
+        orgName={orgDisplayName || orgSlug.replace(/-/g, " ").toUpperCase()}
       />
 
       {/* Primary KPI Metric Cards with Real-Time Sparklines */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
           title="Net Revenue"
-          value={MoneyMath.format({ amount: periodData.revenueMinor, currency: 'USD' })}
-          previousValue={MoneyMath.format({ amount: periodData.prevRevenueMinor, currency: 'USD' })}
+          value={MoneyMath.format({ amount: periodData.revenueMinor, currency: "USD" })}
+          previousValue={MoneyMath.format({ amount: periodData.prevRevenueMinor, currency: "USD" })}
           changePercent={revenueChangePercent}
           periodLabel={periodData.label}
           sparkline={periodData.revenueSparkline}
@@ -274,7 +279,11 @@ export default function TodayDashboardPage() {
           icon={<DollarSign className="h-4 w-4 text-black" />}
           footer={
             <span className="text-[10px] text-zinc-400">
-              Gross: {MoneyMath.format({ amount: Math.round(periodData.revenueMinor * 1.04), currency: 'USD' })}
+              Gross:{" "}
+              {MoneyMath.format({
+                amount: Math.round(periodData.revenueMinor * 1.04),
+                currency: "USD",
+              })}
             </span>
           }
         />
@@ -290,25 +299,21 @@ export default function TodayDashboardPage() {
           icon={<ShoppingCart className="h-4 w-4 text-black" />}
           footer={
             <span className="text-[10px] text-zinc-400">
-              {waitingToPack > 0 ? `${waitingToPack} awaiting pack` : '100% current'}
+              {waitingToPack > 0 ? `${waitingToPack} awaiting pack` : "100% current"}
             </span>
           }
         />
 
         <KPICard
           title="Average Order Value"
-          value={MoneyMath.format({ amount: displayAovMinor, currency: 'USD' })}
-          previousValue={MoneyMath.format({ amount: prevAovMinor, currency: 'USD' })}
+          value={MoneyMath.format({ amount: displayAovMinor, currency: "USD" })}
+          previousValue={MoneyMath.format({ amount: prevAovMinor, currency: "USD" })}
           changePercent={aovChangePercent}
           periodLabel={periodData.label}
           sparkline={periodData.aovSparkline}
           sparklineColor="#059669"
           icon={<TrendingUp className="h-4 w-4 text-black" />}
-          footer={
-            <span className="text-[10px] text-zinc-400">
-              Avg 2.8 items per order
-            </span>
-          }
+          footer={<span className="text-[10px] text-zinc-400">Avg 2.8 items per order</span>}
         />
 
         <KPICard
@@ -339,7 +344,9 @@ export default function TodayDashboardPage() {
               </span>
             </h2>
           </div>
-          <span className="text-xs text-zinc-400 font-medium">Click card to open filtered view</span>
+          <span className="text-xs text-zinc-400 font-medium">
+            Click card to open filtered view
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -405,13 +412,24 @@ export default function TodayDashboardPage() {
           <div className="divide-y divide-black/[0.05]">
             {recentActivity.length === 0 ? (
               <div className="py-8 text-center space-y-2 text-xs text-zinc-500">
-                <p className="font-semibold text-black">No orders recorded yet for this workspace.</p>
-                <p>Connect your Shopify/WooCommerce store, create a manual order, or load sample data above.</p>
+                <p className="font-semibold text-black">
+                  No orders recorded yet for this workspace.
+                </p>
+                <p>
+                  Connect your Shopify/WooCommerce store, create a manual order, or load sample data
+                  above.
+                </p>
                 <div className="pt-2 flex justify-center gap-2">
-                  <Link href={`/${orgSlug}/orders/new`} className="rounded-lg bg-black px-3 py-1.5 font-bold text-white">
+                  <Link
+                    href={`/${orgSlug}/orders/new`}
+                    className="rounded-lg bg-black px-3 py-1.5 font-bold text-white"
+                  >
                     Create Order
                   </Link>
-                  <Link href={`/${orgSlug}/integrations`} className="rounded-lg border border-zinc-300 px-3 py-1.5 font-bold text-black">
+                  <Link
+                    href={`/${orgSlug}/integrations`}
+                    className="rounded-lg border border-zinc-300 px-3 py-1.5 font-bold text-black"
+                  >
                     Connect Store
                   </Link>
                 </div>
@@ -427,7 +445,7 @@ export default function TodayDashboardPage() {
                     <p className="text-[11px] text-zinc-500 truncate">{act.sub}</p>
                   </div>
                   <div className="text-right space-y-1 shrink-0">
-                    <StatusPill status={act.status as any} />
+                    <StatusPill status={act.status} />
                     <p className="text-[10px] text-zinc-400 font-mono">{act.time}</p>
                   </div>
                 </div>

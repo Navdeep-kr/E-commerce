@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { ArrowUpRight, ArrowDownRight, Minus } from 'lucide-react';
-import { Sparkline } from '@/components/ui/sparkline';
+import React from "react";
+import { ArrowUpRight, ArrowDownRight, Minus } from "lucide-react";
+import { Sparkline } from "@/components/ui/sparkline";
 
 export interface KPICardProps {
   title: string;
@@ -30,7 +30,7 @@ export function KPICard({
   value,
   previousValue,
   changePercent,
-  periodLabel = 'vs previous period',
+  periodLabel = "vs previous period",
   description,
   trend,
   icon,
@@ -39,12 +39,12 @@ export function KPICard({
   sparklineColor,
   badge,
   footer,
-  className = '',
+  className = "",
 }: KPICardProps) {
   // Support both changePercent and trend object
   const effectiveChange = trend ? trend.value : changePercent;
   const isPositive = trend
-    ? trend.isPositive ?? trend.value > 0
+    ? (trend.isPositive ?? trend.value > 0)
     : changePercent !== undefined && changePercent > 0;
   const isNegative = trend
     ? !isPositive && trend.value !== 0
@@ -52,12 +52,12 @@ export function KPICard({
 
   // Determine line color if not explicitly provided
   const computedSparklineColor =
-    sparklineColor || (isPositive ? '#059669' : isNegative ? '#dc2626' : '#000000');
+    sparklineColor || (isPositive ? "#059669" : isNegative ? "#dc2626" : "#000000");
 
   return (
     <div
       className={`relative overflow-hidden rounded-2xl border bg-white p-5 shadow-xs transition-all hover:shadow-md hover:border-black/30 flex flex-col justify-between ${
-        alert ? 'border-orange-500 bg-orange-50/20' : 'border-black/[0.08]'
+        alert ? "border-orange-500 bg-orange-50/20" : "border-black/[0.08]"
       } ${className}`}
     >
       {/* Top Header Row */}
@@ -91,17 +91,17 @@ export function KPICard({
               <span
                 className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold border ${
                   isPositive
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                     : isNegative
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : 'bg-zinc-50 text-zinc-700 border-zinc-200'
+                      ? "bg-rose-50 text-rose-700 border-rose-200"
+                      : "bg-zinc-50 text-zinc-700 border-zinc-200"
                 }`}
               >
                 {isPositive && <ArrowUpRight className="h-3 w-3 text-emerald-600" />}
                 {isNegative && <ArrowDownRight className="h-3 w-3 text-rose-600" />}
                 {!isPositive && !isNegative && <Minus className="h-3 w-3 text-zinc-500" />}
                 <span>
-                  {effectiveChange > 0 ? '+' : ''}
+                  {effectiveChange > 0 ? "+" : ""}
                   {effectiveChange}%
                 </span>
               </span>

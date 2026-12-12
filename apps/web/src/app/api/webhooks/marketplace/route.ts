@@ -1,80 +1,90 @@
-import { NextResponse } from 'next/server';
-import { MarketplaceAdapter, WebhookPipeline, type ChannelPlatform } from '@storefront-ops/integrations';
-import { db } from '@storefront-ops/db';
+import { NextResponse } from "next/server";
+import {
+  MarketplaceAdapter,
+  WebhookPipeline,
+  type ChannelPlatform,
+} from "@storefront-ops/integrations";
+import { db } from "@storefront-ops/db";
 
 const pipeline = new WebhookPipeline();
 
 export async function POST(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const platform = (searchParams.get('platform') || 'amazon') as ChannelPlatform;
+    const platform = (searchParams.get("platform") || "amazon") as ChannelPlatform;
     const rawBody = await request.text();
     const signature =
-      request.headers.get('x-marketplace-signature') ||
-      request.headers.get('x-fk-signature') ||
-      request.headers.get('x-amz-sns-signature') ||
-      '';
-    const sellerId =
-      request.headers.get('x-seller-id') ||
-      searchParams.get('sellerId') ||
-      '';
-    const eventId =
-      request.headers.get('x-webhook-id') || `${platform}_${Date.now()}`;
+      request.headers.get("x-marketplace-signature") ||
+      request.headers.get("x-fk-signature") ||
+      request.headers.get("x-amz-sns-signature") ||
+      "";
+    const sellerId = request.headers.get("x-seller-id") || searchParams.get("sellerId") || "";
+    const eventId = request.headers.get("x-webhook-id") || `${platform}_${Date.now()}`;
 
-    if (process.env.NODE_ENV === 'production' || signature) {
+    if (process.env.NODE_ENV === "production" || signature) {
       if (!signature) {
-        return NextResponse.json({ error: 'Missing marketplace webhook signature header' }, { status: 401 });
+        return NextResponse.json(
+          { error: "Missing marketplace webhook signature header" },
+          { status: 401 }
+        );
       }
-      const secret = process.env.MARKETPLACE_WEBHOOK_SECRET || 'mock_marketplace_secret';
+      const secret = process.env.MARKETPLACE_WEBHOOK_SECRET || "mock_marketplace_secret";
       if (!MarketplaceAdapter.verifyHmac(rawBody, signature, secret)) {
-        return NextResponse.json({ error: 'Invalid marketplace HMAC signature' }, { status: 401 });
+        return NextResponse.json({ error: "Invalid marketplace HMAC signature" }, { status: 401 });
       }
     }
 
     const payload = JSON.parse(rawBody);
     await db.hydrateFromPostgresAsync();
     const def = MarketplaceAdapter.getDefinition(platform);
-    let createdOrder: any = null;
+    const holder: { createdOrder: ReturnType<typeof db.createOrder> | null } = {
+      createdOrder: null,
+    };
 
     const result = pipeline.ingestWebhook(
       {
-        integrationId: `${platform}:${sellerId || 'default'}`,
+        integrationId: `${platform}:${sellerId || "default"}`,
         eventId,
-        eventType: 'order.created',
+        eventType: "order.created",
         payload,
         receivedAtIso: new Date().toISOString(),
       },
       (p) => {
         const order = MarketplaceAdapter.normalizeOrder(platform, p);
+        const payloadSellerId = typeof p.sellerId === "string" ? p.sellerId : undefined;
         const targetOrg =
-          db.getOrganizationByStoreDomain(sellerId || p.sellerId) ||
-          (process.env.NODE_ENV !== 'production' ? db.getOrganizationBySlug('acme-commerce') : null);
+          db.getOrganizationByStoreDomain(sellerId || payloadSellerId) ||
+          (process.env.NODE_ENV !== "production"
+            ? db.getOrganizationBySlug("acme-commerce")
+            : null);
 
         if (!targetOrg) {
-          throw new Error(`No workspace matched for ${platform} seller "${sellerId || p.sellerId || 'unknown'}"`);
+          throw new Error(
+            `No workspace matched for ${platform} seller "${sellerId || payloadSellerId || "unknown"}"`
+          );
         }
 
-        createdOrder = db.createOrder(targetOrg.id, {
+        const createdOrder = db.createOrder(targetOrg.id, {
           order_number: order.orderNumber,
-          status: 'paid',
+          status: "paid",
           currency: order.currency,
           subtotal_minor: order.totalAmountMinor,
           total_minor: order.totalAmountMinor,
-          payment_status: 'paid',
-          fulfillment_status: 'unfulfilled',
-          risk_level: 'low',
+          payment_status: "paid",
+          fulfillment_status: "unfulfilled",
+          risk_level: "low",
           shipping_address: {
             ...order.shippingAddress,
             name: order.customerName,
             email: order.customerEmail,
             channel: def?.shortName || platform,
-          } as any,
+          },
           billing_address: {
             name: order.customerName,
             email: order.customerEmail,
-          } as any,
+          },
           placed_at: order.placedAt,
-          tags: ['marketplace-webhook', platform],
+          tags: ["marketplace-webhook", platform],
         });
 
         db.commitOrderInventoryAndLedger(
@@ -92,6 +102,7 @@ export async function POST(request: Request) {
           })),
           def?.shortName || platform
         );
+        holder.createdOrder = createdOrder;
 
         return { order, createdOrder };
       }
@@ -104,10 +115,13 @@ export async function POST(request: Request) {
       platform,
       ingestionStatus: result.status,
       message: result.message,
-      persistedOrderId: createdOrder?.id,
+      persistedOrderId: holder.createdOrder?.id,
     });
-  } catch (error: any) {
-    console.error('Marketplace webhook error:', error);
-    return NextResponse.json({ error: error.message || 'Webhook processing failed' }, { status: 500 });
+  } catch (error: unknown) {
+    console.error("Marketplace webhook error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Webhook processing failed" },
+      { status: 500 }
+    );
   }
 }

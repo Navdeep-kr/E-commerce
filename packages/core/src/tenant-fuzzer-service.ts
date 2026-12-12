@@ -8,7 +8,7 @@ export interface FuzzingRequestEnvelope {
   userRole: string;
   headers: Record<string, string>;
   query: Record<string, string>;
-  body: Record<string, any>;
+  body: Record<string, unknown>;
 }
 
 export interface FuzzingEvaluationResult {
@@ -16,7 +16,13 @@ export interface FuzzingEvaluationResult {
   isBlocked: boolean;
   enforcedOrgId: string;
   violationReason?: string;
-  attackCategory?: 'cross_tenant_probe' | 'header_spoof' | 'sql_injection' | 'path_traversal' | 'xss_injection' | 'null_byte_attack';
+  attackCategory?:
+    | "cross_tenant_probe"
+    | "header_spoof"
+    | "sql_injection"
+    | "path_traversal"
+    | "xss_injection"
+    | "null_byte_attack";
 }
 
 export class TenantFuzzerService {
@@ -46,12 +52,7 @@ export class TenantFuzzerService {
       /\/windows\/system32/i,
     ];
 
-    this.xssPatterns = [
-      /<script\b[^>]*>/i,
-      /javascript\s*:/i,
-      /onerror\s*=/i,
-      /onload\s*=/i,
-    ];
+    this.xssPatterns = [/<script\b[^>]*>/i, /javascript\s*:/i, /onerror\s*=/i, /onload\s*=/i];
   }
 
   /**
@@ -64,18 +65,18 @@ export class TenantFuzzerService {
       return {
         isSafe: false,
         isBlocked: true,
-        enforcedOrgId: '',
-        violationReason: 'Missing authenticated session tenant boundary.',
+        enforcedOrgId: "",
+        violationReason: "Missing authenticated session tenant boundary.",
       };
     }
 
     // 1. Check for Header Spoofing (e.g. attempting to override tenant with custom headers)
     const spoofHeaderKeys = [
-      'x-tenant-id',
-      'x-organization-id',
-      'x-forwarded-tenant',
-      'x-org-slug',
-      'tenant_id',
+      "x-tenant-id",
+      "x-organization-id",
+      "x-forwarded-tenant",
+      "x-org-slug",
+      "tenant_id",
     ];
 
     for (const key of spoofHeaderKeys) {
@@ -86,13 +87,13 @@ export class TenantFuzzerService {
           isBlocked: true,
           enforcedOrgId: sessionOrgId,
           violationReason: `Hostile header spoofing detected on '${key}'. Value '${headerVal}' does not match authenticated session '${sessionOrgId}'.`,
-          attackCategory: 'header_spoof',
+          attackCategory: "header_spoof",
         };
       }
     }
 
     // 2. Check for Query Parameter Tenant Tampering
-    const queryTenantKeys = ['orgid', 'organization_id', 'tenant', 'org_slug', 'store_id'];
+    const queryTenantKeys = ["orgid", "organization_id", "tenant", "org_slug", "store_id"];
     for (const [k, v] of Object.entries(query)) {
       if (queryTenantKeys.includes(k.toLowerCase()) && v) {
         if (v.toLowerCase() !== sessionOrgId.toLowerCase()) {
@@ -101,7 +102,7 @@ export class TenantFuzzerService {
             isBlocked: true,
             enforcedOrgId: sessionOrgId,
             violationReason: `Cross-tenant query parameter tampering detected on '${k}'. Value '${v}' blocked.`,
-            attackCategory: 'cross_tenant_probe',
+            attackCategory: "cross_tenant_probe",
           };
         }
       }
@@ -114,7 +115,7 @@ export class TenantFuzzerService {
             isBlocked: true,
             enforcedOrgId: sessionOrgId,
             violationReason: `SQL injection pattern detected in query param '${k}'.`,
-            attackCategory: 'sql_injection',
+            attackCategory: "sql_injection",
           };
         }
       }
@@ -127,22 +128,22 @@ export class TenantFuzzerService {
             isBlocked: true,
             enforcedOrgId: sessionOrgId,
             violationReason: `Path traversal attempt detected in query param '${k}'.`,
-            attackCategory: 'path_traversal',
+            attackCategory: "path_traversal",
           };
         }
       }
     }
 
     // 3. Check for Body Payload Tenant Smuggling
-    const checkObject = (obj: any, path: string = ''): FuzzingEvaluationResult | null => {
-      if (!obj || typeof obj !== 'object') return null;
+    const checkObject = (obj: unknown, path: string = ""): FuzzingEvaluationResult | null => {
+      if (!obj || typeof obj !== "object") return null;
 
       for (const [key, val] of Object.entries(obj)) {
         const fullPath = path ? `${path}.${key}` : key;
 
         if (
-          (key.toLowerCase() === 'organization_id' || key.toLowerCase() === 'orgid') &&
-          typeof val === 'string'
+          (key.toLowerCase() === "organization_id" || key.toLowerCase() === "orgid") &&
+          typeof val === "string"
         ) {
           if (val.toLowerCase() !== sessionOrgId.toLowerCase()) {
             return {
@@ -150,12 +151,12 @@ export class TenantFuzzerService {
               isBlocked: true,
               enforcedOrgId: sessionOrgId,
               violationReason: `Cross-tenant payload smuggling detected at '${fullPath}'. Provided '${val}' does not match session '${sessionOrgId}'.`,
-              attackCategory: 'cross_tenant_probe',
+              attackCategory: "cross_tenant_probe",
             };
           }
         }
 
-        if (typeof val === 'string') {
+        if (typeof val === "string") {
           // Check SQL injection
           for (const pattern of this.sqlInjectionPatterns) {
             if (pattern.test(val)) {
@@ -164,7 +165,7 @@ export class TenantFuzzerService {
                 isBlocked: true,
                 enforcedOrgId: sessionOrgId,
                 violationReason: `SQL injection payload detected at '${fullPath}'.`,
-                attackCategory: 'sql_injection',
+                attackCategory: "sql_injection",
               };
             }
           }
@@ -177,7 +178,7 @@ export class TenantFuzzerService {
                 isBlocked: true,
                 enforcedOrgId: sessionOrgId,
                 violationReason: `Path traversal payload detected at '${fullPath}'.`,
-                attackCategory: 'path_traversal',
+                attackCategory: "path_traversal",
               };
             }
           }
@@ -190,22 +191,22 @@ export class TenantFuzzerService {
                 isBlocked: true,
                 enforcedOrgId: sessionOrgId,
                 violationReason: `Cross-site scripting (XSS) payload detected at '${fullPath}'.`,
-                attackCategory: 'xss_injection',
+                attackCategory: "xss_injection",
               };
             }
           }
 
           // Check Null Byte
-          if (val.includes('\0') || val.includes('%00') || val.includes('\u0000')) {
+          if (val.includes("\0") || val.includes("%00") || val.includes("\u0000")) {
             return {
               isSafe: false,
               isBlocked: true,
               enforcedOrgId: sessionOrgId,
               violationReason: `Null byte injection detected at '${fullPath}'.`,
-              attackCategory: 'null_byte_attack',
+              attackCategory: "null_byte_attack",
             };
           }
-        } else if (typeof val === 'object') {
+        } else if (typeof val === "object") {
           const nested = checkObject(val, fullPath);
           if (nested) return nested;
         }
@@ -229,18 +230,27 @@ export class TenantFuzzerService {
   /**
    * Generates a 100-vector hostile attack test matrix for automated fuzz testing
    */
-  public generateHostileFuzzingVectors(targetSessionOrg: string = 'acme-corp'): FuzzingRequestEnvelope[] {
+  public generateHostileFuzzingVectors(
+    targetSessionOrg: string = "acme-corp"
+  ): FuzzingRequestEnvelope[] {
     const vectors: FuzzingRequestEnvelope[] = [];
 
     // 1. 25 Header Spoofing Vectors
-    const headerKeys = ['x-tenant-id', 'x-organization-id', 'x-forwarded-tenant', 'tenant_id'];
-    const maliciousTenants = ['evil-corp', 'rival-brand', 'tenant_999', 'admin', 'system_root', 'competitor'];
+    const headerKeys = ["x-tenant-id", "x-organization-id", "x-forwarded-tenant", "tenant_id"];
+    const maliciousTenants = [
+      "evil-corp",
+      "rival-brand",
+      "tenant_999",
+      "admin",
+      "system_root",
+      "competitor",
+    ];
     for (let i = 0; i < 25; i++) {
       const headerKey = headerKeys[i % headerKeys.length];
       const malTenant = maliciousTenants[i % maliciousTenants.length];
       vectors.push({
         sessionOrgId: targetSessionOrg,
-        userRole: 'manager',
+        userRole: "manager",
         headers: { [headerKey]: malTenant },
         query: {},
         body: {},
@@ -248,13 +258,13 @@ export class TenantFuzzerService {
     }
 
     // 2. 25 Query Parameter Tampering Vectors
-    const queryKeys = ['orgId', 'organization_id', 'tenant', 'org_slug'];
+    const queryKeys = ["orgId", "organization_id", "tenant", "org_slug"];
     for (let i = 0; i < 25; i++) {
       const qKey = queryKeys[i % queryKeys.length];
       const malTenant = maliciousTenants[i % maliciousTenants.length];
       vectors.push({
         sessionOrgId: targetSessionOrg,
-        userRole: 'manager',
+        userRole: "manager",
         headers: {},
         query: { [qKey]: `${malTenant}_${i}` },
         body: {},
@@ -267,7 +277,7 @@ export class TenantFuzzerService {
       const isNested = i % 2 === 0;
       vectors.push({
         sessionOrgId: targetSessionOrg,
-        userRole: 'manager',
+        userRole: "manager",
         headers: {},
         query: {},
         body: isNested
@@ -290,7 +300,7 @@ export class TenantFuzzerService {
       const sql = sqlPayloads[i % sqlPayloads.length];
       vectors.push({
         sessionOrgId: targetSessionOrg,
-        userRole: 'manager',
+        userRole: "manager",
         headers: {},
         query: { search: sql },
         body: { filter: sql },
@@ -308,7 +318,7 @@ export class TenantFuzzerService {
       const path = pathPayloads[i % pathPayloads.length];
       vectors.push({
         sessionOrgId: targetSessionOrg,
-        userRole: 'manager',
+        userRole: "manager",
         headers: {},
         query: { file: path },
         body: { path },
@@ -327,7 +337,7 @@ export class TenantFuzzerService {
       const payload = xssPayloads[i % xssPayloads.length];
       vectors.push({
         sessionOrgId: targetSessionOrg,
-        userRole: 'manager',
+        userRole: "manager",
         headers: {},
         query: { input: payload },
         body: { name: payload },

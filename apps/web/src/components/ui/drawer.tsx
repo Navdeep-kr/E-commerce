@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect } from "react";
+import { X } from "lucide-react";
 
 export interface DrawerProps {
   isOpen: boolean;
@@ -22,28 +22,28 @@ export function SlideOverDrawer({
   badge,
   children,
   footer,
-  maxWidth = 'max-w-lg',
+  maxWidth = "max-w-lg",
 }: DrawerProps) {
   // Handle ESC key to close
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === "Escape" && isOpen) {
         onClose();
       }
     }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
   // Lock body scroll when drawer is open
   useEffect(() => {
     if (isOpen) {
-      document.body.style.overflow = 'hidden';
+      document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = '';
+      document.body.style.overflow = "";
     }
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = "";
     };
   }, [isOpen]);
 
@@ -74,9 +74,7 @@ export function SlideOverDrawer({
                   {badge}
                 </div>
                 {subtitle && (
-                  <p className="text-xs text-zinc-500 font-medium truncate mt-0.5">
-                    {subtitle}
-                  </p>
+                  <p className="text-xs text-zinc-500 font-medium truncate mt-0.5">{subtitle}</p>
                 )}
               </div>
             </div>
@@ -91,9 +89,7 @@ export function SlideOverDrawer({
           </div>
 
           {/* Scrollable Content */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-white">
-            {children}
-          </div>
+          <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-white">{children}</div>
 
           {/* Footer */}
           {footer && (

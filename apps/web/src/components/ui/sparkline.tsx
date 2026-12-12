@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import React, { useId } from 'react';
+import React, { useId } from "react";
 
 export interface SparklineProps {
   data: number[];
@@ -17,11 +17,11 @@ export function Sparkline({
   data,
   width = 120,
   height = 36,
-  color = '#000000',
+  color = "#000000",
   strokeWidth = 2,
   showGradient = true,
   showLastPoint = true,
-  className = '',
+  className = "",
 }: SparklineProps) {
   const gradientId = useId();
 
@@ -85,9 +85,7 @@ export function Sparkline({
       </defs>
 
       {/* Ambient Area Fill */}
-      {showGradient && (
-        <path d={areaPath} fill={`url(#${gradientId})`} />
-      )}
+      {showGradient && <path d={areaPath} fill={`url(#${gradientId})`} />}
 
       {/* Main Trajectory Stroke */}
       <path

@@ -1,4 +1,4 @@
-import type { OrderStatus } from '@storefront-ops/core';
+import type { OrderStatus } from "@storefront-ops/core";
 
 export interface ExternalOrderLine {
   externalLineId: string;
@@ -45,7 +45,11 @@ export interface OrdersProvider {
   /**
    * Push fulfillment and tracking number upstream to store
    */
-  fulfillOrder(externalId: string, trackingNumber: string, carrier: string): Promise<{ success: boolean }>;
+  fulfillOrder(
+    externalId: string,
+    trackingNumber: string,
+    carrier: string
+  ): Promise<{ success: boolean }>;
 
   /**
    * Push cancellation upstream

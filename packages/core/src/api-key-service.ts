@@ -3,21 +3,21 @@
  * Playbook Step 15 (Spec Part 4): Scoped API keys, SHA-256 key hashing, and sliding rate limiter
  */
 
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes } from "crypto";
 
 export type ApiScope =
-  | 'orders:read'
-  | 'orders:write'
-  | 'inventory:read'
-  | 'inventory:write'
-  | 'products:read'
-  | 'products:write'
-  | 'webhooks:manage';
+  | "orders:read"
+  | "orders:write"
+  | "inventory:read"
+  | "inventory:write"
+  | "products:read"
+  | "products:write"
+  | "webhooks:manage";
 
 export interface ApiKeyRecord {
   id: string;
   name: string;
-  keyPrefix: 'sf_live_' | 'sf_test_';
+  keyPrefix: "sf_live_" | "sf_test_";
   hashedKey: string;
   preview: string;
   scopes: ApiScope[];
@@ -40,16 +40,16 @@ export class ApiKeyService {
    * Generate a secure API Key with prefix (sf_live_ or sf_test_) and its SHA-256 hash
    */
   static generateApiKey(
-    environment: 'live' | 'test' = 'live',
-    name: string = 'Default API Key',
-    scopes: ApiScope[] = ['orders:read', 'inventory:read'],
+    environment: "live" | "test" = "live",
+    name: string = "Default API Key",
+    scopes: ApiScope[] = ["orders:read", "inventory:read"],
     rateLimitPerMin: number = 120
   ): {
     rawKey: string;
     apiKeyRecord: ApiKeyRecord;
   } {
-    const prefix: ApiKeyRecord['keyPrefix'] = environment === 'live' ? 'sf_live_' : 'sf_test_';
-    const randomHex = randomBytes(24).toString('hex');
+    const prefix: ApiKeyRecord["keyPrefix"] = environment === "live" ? "sf_live_" : "sf_test_";
+    const randomHex = randomBytes(24).toString("hex");
     const rawKey = `${prefix}${randomHex}`;
 
     const hashedKey = this.hashKey(rawKey);
@@ -76,7 +76,7 @@ export class ApiKeyService {
    * Cryptographically hash an API key with SHA-256 for secure database storage
    */
   static hashKey(rawKey: string): string {
-    return createHash('sha256').update(rawKey, 'utf8').digest('hex');
+    return createHash("sha256").update(rawKey, "utf8").digest("hex");
   }
 
   /**
@@ -92,13 +92,13 @@ export class ApiKeyService {
   } {
     const candidateHash = this.hashKey(rawKey);
     if (candidateHash !== apiKeyRecord.hashedKey) {
-      return { authorized: false, error: 'Invalid API key credentials.' };
+      return { authorized: false, error: "Invalid API key credentials." };
     }
 
     if (requiredScope && !apiKeyRecord.scopes.includes(requiredScope)) {
       return {
         authorized: false,
-        error: `Insufficient API key scope. Required: "${requiredScope}". Granted scopes: [${apiKeyRecord.scopes.join(', ')}]`,
+        error: `Insufficient API key scope. Required: "${requiredScope}". Granted scopes: [${apiKeyRecord.scopes.join(", ")}]`,
       };
     }
 

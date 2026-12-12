@@ -60,7 +60,7 @@ export class LoadSimulator {
     const orderIndices = Array.from({ length: config.totalOrders }, (_, i) => i);
     const workerCount = config.concurrency;
 
-    const processOrder = async (orderIndex: number) => {
+    const processOrder = async (_orderIndex: number) => {
       const orderStart = performance.now();
 
       try {
@@ -76,7 +76,7 @@ export class LoadSimulator {
           // Out of stock, but not a dropped order
           failedOrders++;
         }
-      } catch (err) {
+      } catch {
         droppedOrders++;
       } finally {
         const orderEnd = performance.now();

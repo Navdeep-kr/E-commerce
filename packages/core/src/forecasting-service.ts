@@ -23,7 +23,7 @@ export interface SkuDemandForecast {
   daysOfInventoryRemaining: number;
   projectedStockoutDate: string | null; // ISO Date string or null if velocity is 0
   isStockoutImminent: boolean; // true if daysOfInventoryRemaining <= leadTimeDays
-  urgency: 'critical' | 'high' | 'medium' | 'healthy' | 'excess';
+  urgency: "critical" | "high" | "medium" | "healthy" | "excess";
   recommendedReorderQuantity: number;
   estimatedReorderCostCents: number;
 }
@@ -52,28 +52,28 @@ export class ForecastingService {
       );
 
       const stockoutDate = new Date(now.getTime() + daysOfInventoryRemaining * 24 * 60 * 60 * 1000);
-      projectedStockoutDate = stockoutDate.toISOString().split('T')[0];
+      projectedStockoutDate = stockoutDate.toISOString().split("T")[0];
     } else {
       daysOfInventoryRemaining = skuData.currentAvailableStock > 0 ? 999 : 0;
       if (skuData.currentAvailableStock === 0) {
-        projectedStockoutDate = now.toISOString().split('T')[0];
+        projectedStockoutDate = now.toISOString().split("T")[0];
       }
     }
 
     const reorderThresholdDays = skuData.leadTimeDays + skuData.safetyStockDays;
     const isStockoutImminent = daysOfInventoryRemaining <= skuData.leadTimeDays;
 
-    let urgency: 'critical' | 'high' | 'medium' | 'healthy' | 'excess' = 'healthy';
+    let urgency: "critical" | "high" | "medium" | "healthy" | "excess" = "healthy";
     if (skuData.currentAvailableStock === 0) {
-      urgency = 'critical';
+      urgency = "critical";
     } else if (daysOfInventoryRemaining <= skuData.leadTimeDays) {
-      urgency = 'critical';
+      urgency = "critical";
     } else if (daysOfInventoryRemaining <= reorderThresholdDays) {
-      urgency = 'high';
+      urgency = "high";
     } else if (daysOfInventoryRemaining <= reorderThresholdDays * 1.5) {
-      urgency = 'medium';
+      urgency = "medium";
     } else if (daysOfInventoryRemaining > 120 && weightedDailyVelocity > 0) {
-      urgency = 'excess';
+      urgency = "excess";
     }
 
     // Recommended reorder quantity: target coverage = lead time + safety stock + 30 days buffer
@@ -100,7 +100,10 @@ export class ForecastingService {
   /**
    * Forecast demand across multiple SKUs and sort by stockout urgency
    */
-  public generateCatalogForecast(skus: SkuSalesHistory[], now: Date = new Date()): SkuDemandForecast[] {
+  public generateCatalogForecast(
+    skus: SkuSalesHistory[],
+    now: Date = new Date()
+  ): SkuDemandForecast[] {
     return skus
       .map((sku) => this.calculateSkuForecast(sku, now))
       .sort((a, b) => a.daysOfInventoryRemaining - b.daysOfInventoryRemaining);

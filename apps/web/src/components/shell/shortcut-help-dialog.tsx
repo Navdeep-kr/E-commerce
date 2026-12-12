@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { X, Keyboard, Navigation, Layers, Command } from 'lucide-react';
+import React from "react";
+import { X, Keyboard, Navigation, Layers, Command } from "lucide-react";
 
 interface ShortcutHelpDialogProps {
   isOpen: boolean;
@@ -24,39 +24,39 @@ export function ShortcutHelpDialog({ isOpen, onClose }: ShortcutHelpDialogProps)
 
   const groups: ShortcutGroup[] = [
     {
-      title: 'Global Navigation Chords (press sequentially)',
+      title: "Global Navigation Chords (press sequentially)",
       icon: Navigation,
       items: [
-        { key: 'g then t', description: 'Jump to Today Dashboard' },
-        { key: 'g then o', description: 'Jump to Orders Management' },
-        { key: 'g then i', description: 'Jump to Multi-Location Inventory' },
-        { key: 'g then f', description: 'Jump to Fulfillment & Pack Station' },
-        { key: 'g then c', description: 'Jump to Customer Directory' },
-        { key: 'g then s', description: 'Jump to Customer Support Inbox' },
-        { key: 'g then a', description: 'Jump to Operations AI Copilot' },
-        { key: 'g then p', description: 'Jump to Purchasing & Suppliers' },
-        { key: 'g then r', description: 'Jump to Executive Reports' },
-        { key: 'g then k', description: 'Jump to Tasks & Kanban Board' },
+        { key: "g then t", description: "Jump to Today Dashboard" },
+        { key: "g then o", description: "Jump to Orders Management" },
+        { key: "g then i", description: "Jump to Multi-Location Inventory" },
+        { key: "g then f", description: "Jump to Fulfillment & Pack Station" },
+        { key: "g then c", description: "Jump to Customer Directory" },
+        { key: "g then s", description: "Jump to Customer Support Inbox" },
+        { key: "g then a", description: "Jump to Operations AI Copilot" },
+        { key: "g then p", description: "Jump to Purchasing & Suppliers" },
+        { key: "g then r", description: "Jump to Executive Reports" },
+        { key: "g then k", description: "Jump to Tasks & Kanban Board" },
       ],
     },
     {
-      title: 'Overlays & Modals',
+      title: "Overlays & Modals",
       icon: Command,
       items: [
-        { key: 'Cmd / Ctrl + K', description: 'Toggle Global Command Palette & Omnisearch' },
-        { key: 'n', description: 'Open Quick-Create menu (Order, SKU, Ticket, Task)' },
-        { key: '?', description: 'Open this Keyboard Shortcuts Cheat Sheet' },
-        { key: 'Esc', description: 'Dismiss any modal, slide-over drawer, or search' },
+        { key: "Cmd / Ctrl + K", description: "Toggle Global Command Palette & Omnisearch" },
+        { key: "n", description: "Open Quick-Create menu (Order, SKU, Ticket, Task)" },
+        { key: "?", description: "Open this Keyboard Shortcuts Cheat Sheet" },
+        { key: "Esc", description: "Dismiss any modal, slide-over drawer, or search" },
       ],
     },
     {
-      title: 'Lists & In-Page Productivity',
+      title: "Lists & In-Page Productivity",
       icon: Layers,
       items: [
-        { key: '/', description: 'Focus table search filter' },
-        { key: 'b', description: 'Launch warehouse Barcode Scanner' },
-        { key: '↑ ↓', description: 'Navigate items in Command Palette' },
-        { key: 'Enter', description: 'Execute selected command or open record' },
+        { key: "/", description: "Focus table search filter" },
+        { key: "b", description: "Launch warehouse Barcode Scanner" },
+        { key: "↑ ↓", description: "Navigate items in Command Palette" },
+        { key: "Enter", description: "Execute selected command or open record" },
       ],
     },
   ];
