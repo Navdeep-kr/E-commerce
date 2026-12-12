@@ -17,6 +17,7 @@ storefront-ops/
 ```
 
 ### Dependency Rules:
+
 1. `packages/core` has **ZERO** framework dependencies. It can be run anywhere (Node, browser, edge workers) and holds pure, testable domain rules.
 2. `packages/integrations` implements adapter interfaces defined in `core` or `integrations`. UI components **never** directly invoke vendor SDKs.
 3. `apps/web` consumes `packages/core`, `packages/integrations`, and `packages/ui`.
@@ -63,6 +64,7 @@ classDiagram
 ---
 
 ## 3. Strict Inventory Math & State Transition Engine
+
 - **Available-to-Promise Rule**:
   $$\text{Available} = \text{On Hand} - \text{Committed}$$
 - **Ledger Rule**: Every unit increment or decrement MUST be accompanied by an append-only row in `inventory_movements`.

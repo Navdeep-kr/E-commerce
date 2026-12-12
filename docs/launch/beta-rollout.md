@@ -7,9 +7,9 @@
 
 ## 1. Beta Cohort Composition
 
-* Cohort A (Stores 6–20): Apparel & Fashion (multi-variant sizing, barcode-heavy packing).
-* Cohort B (Stores 21–35): Consumer Packaged Goods (expiry dates, lot tracking).
-* Cohort C (Stores 36–50): Electronics & High-Value Goods (serial numbers, strict RMA return inspection).
+- Cohort A (Stores 6–20): Apparel & Fashion (multi-variant sizing, barcode-heavy packing).
+- Cohort B (Stores 21–35): Consumer Packaged Goods (expiry dates, lot tracking).
+- Cohort C (Stores 36–50): Electronics & High-Value Goods (serial numbers, strict RMA return inspection).
 
 ---
 
@@ -24,8 +24,8 @@
 
 ## 3. Exit Gates to General Availability (GA)
 
-* Total Beta volume exceeds 10,000 completed orders.
-* 100% of tenants onboarded without manual engineering code patches or hotfixes.
-* Peak load benchmark: system sustains 50 concurrent orders/sec with $p95 < 50\text{ms}$.
-* System uptime $\ge 99.95\%$ during beta test window.
-* All 15 operational runbooks validated against synthetic staging injects.
+- Total Beta volume exceeds 10,000 completed orders.
+- 100% of tenants onboarded without manual engineering code patches or hotfixes.
+- Peak load benchmark: system sustains 50 concurrent orders/sec with $p95 < 50\text{ms}$.
+- System uptime $\ge 99.95\%$ during beta test window.
+- All 15 operational runbooks validated against synthetic staging injects.

@@ -1,11 +1,14 @@
 ## Summary of Changes
+
 Provide a concise overview of what this PR introduces or fixes.
 
 ## Module / Step
+
 - Playbook Step: Step __
 - Spec Section: Part __
 
 ## Definition of Done Checklist (Appendix B)
+
 - [ ] Matches the spec and acceptance criteria in writing
 - [ ] Permission checks verified on server and UI (RBAC)
 - [ ] Loading, empty, error, and permission-denied states implemented

@@ -6,17 +6,20 @@
 ---
 
 ## 1. Symptoms & Impact
-* Fulfillment pack stations fail to generate shipping labels; carrier API responds with `429 Too Many Requests`.
-* Warehouse pack station displays `Carrier Gateway Throttled`.
+
+- Fulfillment pack stations fail to generate shipping labels; carrier API responds with `429 Too Many Requests`.
+- Warehouse pack station displays `Carrier Gateway Throttled`.
 
 ## 2. Immediate Triage & Diagnostics
+
 1. Determine which carrier endpoint breached rate limits (USPS, UPS, or FedEx).
 2. Check if a high-volume batch print job was initiated without rate-limiting spacing.
 
 ## 3. Mitigation & Recovery Steps
+
 1. **Activate Secondary Carrier Failover**:
-   * Switch default rate-shopping routing rule to secondary carrier (e.g., failover from UPS to FedEx Ground).
+   - Switch default rate-shopping routing rule to secondary carrier (e.g., failover from UPS to FedEx Ground).
 2. **Throttle Batch Queue**:
-   * Set Inngest queue concurrency limit to 5 concurrent label generation workers with exponential backoff jitter.
+   - Set Inngest queue concurrency limit to 5 concurrent label generation workers with exponential backoff jitter.
 3. **Verify Recovery**:
-   * Pack stations resume 1-click label generation in $< 30\text{s}$.
+   - Pack stations resume 1-click label generation in $< 30\text{s}$.

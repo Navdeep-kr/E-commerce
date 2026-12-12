@@ -12,8 +12,8 @@ All requests must be served over HTTPS and include your secret API key in the `A
 Authorization: Bearer sk_live_your_api_key_here
 ```
 
-* **Base URL**: `https://api.storefrontops.com/v1`
-* **Content-Type**: `application/json`
+- **Base URL**: `https://api.storefrontops.com/v1`
+- **Content-Type**: `application/json`
 
 ---
 
@@ -21,7 +21,7 @@ Authorization: Bearer sk_live_your_api_key_here
 
 > **CRITICAL**: Storefront Ops never uses floating-point numbers for money. All monetary amounts must be transmitted as 64-bit integer minor units (e.g., cents, pence) accompanied by a 3-letter ISO 4217 currency code.
 >
-> * Example: `$129.50 USD` $\to$ `total_amount_cents: 12950, currency: "USD"`
+> - Example: `$129.50 USD` $\to$ `total_amount_cents: 12950, currency: "USD"`
 
 ---
 
@@ -32,6 +32,7 @@ Authorization: Bearer sk_live_your_api_key_here
 Ingests a new customer order into the fulfillment queue.
 
 #### Request Payload
+
 ```json
 {
   "external_id": "SHOP-10928",
@@ -60,6 +61,7 @@ Ingests a new customer order into the fulfillment queue.
 ```
 
 #### Response (`201 Created`)
+
 ```json
 {
   "order_id": "ord_88192a71",
@@ -75,6 +77,7 @@ Ingests a new customer order into the fulfillment queue.
 Returns on-hand, committed, and freely available inventory.
 
 #### Response (`200 OK`)
+
 ```json
 {
   "sku": "SKU-TSHIRT-BLK-M",
@@ -93,6 +96,7 @@ Returns on-hand, committed, and freely available inventory.
 Creates a shipment record, updates tracking, and moves order to `SHIPPED`.
 
 #### Request Payload
+
 ```json
 {
   "carrier": "USPS",
@@ -102,6 +106,7 @@ Creates a shipment record, updates tracking, and moves order to `SHIPPED`.
 ```
 
 #### Response (`200 OK`)
+
 ```json
 {
   "fulfillment_id": "ful_99812",
@@ -115,8 +120,8 @@ Creates a shipment record, updates tracking, and moves order to `SHIPPED`.
 
 ## 4. Rate Limiting & Error Codes
 
-* **Rate Limit**: 100 requests per second per tenant API key. Responses include `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers.
-* **401 Unauthorized**: Missing or invalid bearer token.
-* **403 Forbidden**: Token lacks permissions for the requested resource.
-* **422 Unprocessable Entity**: Validation failure (e.g., negative money amount, invalid SKU).
-* **429 Too Many Requests**: Rate limit ceiling exceeded; back off exponentially.
+- **Rate Limit**: 100 requests per second per tenant API key. Responses include `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers.
+- **401 Unauthorized**: Missing or invalid bearer token.
+- **403 Forbidden**: Token lacks permissions for the requested resource.
+- **422 Unprocessable Entity**: Validation failure (e.g., negative money amount, invalid SKU).
+- **429 Too Many Requests**: Rate limit ceiling exceeded; back off exponentially.

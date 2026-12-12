@@ -1,15 +1,16 @@
 ---
 name: Bug report
 about: Create a report to help us improve Storefront Ops
-title: '[BUG] '
+title: "[BUG] "
 labels: bug
-assignees: ''
+assignees: ""
 ---
 
 **Describe the bug**
 A clear and concise description of what the bug is.
 
 **Module Affected**
+
 - [ ] Today Dashboard (3.2)
 - [ ] Orders (3.3)
 - [ ] Fulfillment & Pack Station (3.4)
@@ -22,6 +23,7 @@ A clear and concise description of what the bug is.
 
 **To Reproduce**
 Steps to reproduce the behavior:
+
 1. Go to '...'
 2. Click on '....'
 3. Scroll down to '....'

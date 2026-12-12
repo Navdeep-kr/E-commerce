@@ -26,6 +26,7 @@ You are building Storefront Ops, a multi-tenant e-commerce operations SaaS.
 ---
 
 ## Session Rhythm:
+
 1. **Start**: "Read the working agreement, spec, decisions and git log. Summarize current state in 10 lines and propose the next smallest step."
 2. **Plan**: The agent lists files and approach; the user approves or corrects.
 3. **Build**: Code plus tests.

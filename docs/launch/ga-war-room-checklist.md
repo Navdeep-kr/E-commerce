@@ -18,29 +18,30 @@
 
 ## 2. Launch War Room On-Call Roster
 
-| Role | Primary Engineer | Secondary Engineer | Escalation Channel |
-| :--- | :--- | :--- | :--- |
-| **Incident Commander** | Lead Systems Architect | VP of Engineering | `#war-room-ops` |
-| **Backend & Database** | Senior Database Lead | Core Engine Engineer | `#war-room-db` |
+| Role                       | Primary Engineer       | Secondary Engineer    | Escalation Channel      |
+| :------------------------- | :--------------------- | :-------------------- | :---------------------- |
+| **Incident Commander**     | Lead Systems Architect | VP of Engineering     | `#war-room-ops`         |
+| **Backend & Database**     | Senior Database Lead   | Core Engine Engineer  | `#war-room-db`          |
 | **Fulfillment & Hardware** | Warehouse Systems Lead | Integrations Engineer | `#war-room-fulfillment` |
-| **Customer Success** | Lead Support Concierge | Customer Operations | `#war-room-support` |
+| **Customer Success**       | Lead Support Concierge | Customer Operations   | `#war-room-support`     |
 
 ---
 
 ## 3. Incident Severity & Escalation Tree
 
-* **P0 (Critical Security / Outage)**: Immediate page to Incident Commander within 5 minutes.
-  * *Trigger*: Cross-tenant RLS violation attempt (`RB-08`), zero-downtime cutover failure, or global database lock.
-  * *Remediation*: Follow runbook immediately; session invalidation or automatic rollback.
-* **P1 (High Operational Impact)**: Page on-call engineer within 15 minutes.
-  * *Trigger*: Database pool utilization $> 90\%$ (`RB-01`), Stripe webhook lag $> 15\text{m}$ (`RB-03`), or inventory deadlock (`RB-05`).
-* **P2 (Degraded Performance)**: Address within 1 hour.
-  * *Trigger*: Carrier rate-limit 429 surges (`RB-04`), Inngest queue lag $> 5\text{m}$ (`RB-06`), cache eviction surge (`RB-07`).
+- **P0 (Critical Security / Outage)**: Immediate page to Incident Commander within 5 minutes.
+  - _Trigger_: Cross-tenant RLS violation attempt (`RB-08`), zero-downtime cutover failure, or global database lock.
+  - _Remediation_: Follow runbook immediately; session invalidation or automatic rollback.
+- **P1 (High Operational Impact)**: Page on-call engineer within 15 minutes.
+  - _Trigger_: Database pool utilization $> 90\%$ (`RB-01`), Stripe webhook lag $> 15\text{m}$ (`RB-03`), or inventory deadlock (`RB-05`).
+- **P2 (Degraded Performance)**: Address within 1 hour.
+  - _Trigger_: Carrier rate-limit 429 surges (`RB-04`), Inngest queue lag $> 5\text{m}$ (`RB-06`), cache eviction surge (`RB-07`).
 
 ---
 
 ## 4. Exit Check: Zero Manual Engineering Intervention Mandate
 
 To satisfy the GA readiness standard:
+
 1. **Automated Tenant Provisioning**: 100 new stores onboarded in a week through the self-serve wizard.
 2. **Zero Engineering Code Modifications**: All provisioning, webhook establishment, catalog syncs, and financial postings occur automatically via microservice pipelines without engineering touching production databases or source code.
