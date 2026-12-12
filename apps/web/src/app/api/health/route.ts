@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { db } from "@storefront-ops/db";
+import { validateServerEnv } from "@/env";
 
 export async function GET() {
   try {
     const memory = process.memoryUsage();
     const uptimeSec = Math.floor(process.uptime());
+    const envCheck = validateServerEnv();
 
     // Database connectivity probe
     const defaultOrg = db.getOrganizationBySlug("acme-commerce");
@@ -17,6 +19,10 @@ export async function GET() {
         timestamp: new Date().toISOString(),
         version: "0.1.0",
         uptimeSeconds: uptimeSec,
+        env: {
+          valid: envCheck.valid,
+          warningsCount: envCheck.warnings.length,
+        },
         database: {
           status: defaultOrg ? "connected" : "degraded",
           primaryOrg: defaultOrg?.name,

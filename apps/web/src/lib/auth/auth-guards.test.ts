@@ -27,6 +27,7 @@ import {
   type UserSession,
 } from "./session.ts";
 import { RateLimiter, getClientIp } from "./rate-limiter.ts";
+import { validateServerEnv } from "../../env.ts";
 
 describe("Auth Guards & Server RBAC Matrix (Step 4)", () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "storefront-auth-guards-"));
@@ -311,5 +312,29 @@ describe("Auth Guards & Server RBAC Matrix (Step 4)", () => {
       if (prevToken === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN;
       else process.env.UPSTASH_REDIS_REST_TOKEN = prevToken;
     }
+  });
+
+  it("validates production secrets and Redis pair completeness in validateServerEnv", () => {
+    const missingProdSecret = validateServerEnv({ NODE_ENV: "production" });
+    assert.equal(missingProdSecret.valid, false);
+    assert.ok(missingProdSecret.errors.some((e) => e.includes("AUTH_SECRET")));
+
+    const incompleteRedis = validateServerEnv({
+      NODE_ENV: "production",
+      AUTH_SECRET: "strong-production-secret-32-chars",
+      UPSTASH_REDIS_REST_URL: "https://redis.example.com",
+    });
+    assert.equal(incompleteRedis.valid, false);
+    assert.ok(incompleteRedis.errors.some((e) => e.includes("UPSTASH_REDIS_REST_TOKEN")));
+
+    const validProd = validateServerEnv({
+      NODE_ENV: "production",
+      AUTH_SECRET: "strong-production-secret-32-chars",
+      UPSTASH_REDIS_REST_URL: "https://redis.example.com",
+      UPSTASH_REDIS_REST_TOKEN: "redis-token-abc",
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/app",
+    });
+    assert.equal(validProd.valid, true);
+    assert.equal(validProd.errors.length, 0);
   });
 });
