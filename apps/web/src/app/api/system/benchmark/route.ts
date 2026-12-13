@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
         { name: "idx_orders_org_created_id", table: "orders", type: "BTREE", status: "ACTIVE" },
         { name: "idx_orders_org_status", table: "orders", type: "BTREE", status: "ACTIVE" },
         {
-          name: "idx_inventory_org_sku",
+          name: "idx_inventory_org_variant",
           table: "inventory_levels",
           type: "BTREE",
           status: "ACTIVE",

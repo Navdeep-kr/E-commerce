@@ -91,9 +91,9 @@ export default function PerformancePage() {
       status: "OPTIMIZED",
     },
     {
-      name: "idx_inventory_org_sku",
+      name: "idx_inventory_org_variant",
       table: "inventory_levels",
-      columns: "(organization_id, sku)",
+      columns: "(organization_id, variant_id, location_id)",
       purpose: "Instant stock balance check and atomic reservation locks",
       status: "OPTIMIZED",
     },

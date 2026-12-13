@@ -9,9 +9,9 @@ ON orders (organization_id, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_org_status 
 ON orders (organization_id, status);
 
--- 3. Inventory SKU rapid balance lookup index
-CREATE INDEX IF NOT EXISTS idx_inventory_org_sku 
-ON inventory_levels (organization_id, sku);
+-- 3. Inventory variant rapid balance lookup index
+CREATE INDEX IF NOT EXISTS idx_inventory_org_variant 
+ON inventory_levels (organization_id, variant_id, location_id);
 
 -- 4. Inventory movements audit ledger index
 CREATE INDEX IF NOT EXISTS idx_inventory_movements_org_created 
