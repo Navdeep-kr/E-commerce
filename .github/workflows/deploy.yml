@@ -41,16 +41,17 @@ jobs:
         run: npm ci
 
       - name: Validate Expand-Contract Migration Safety
-        run: node --experimental-strip-types -e "
-          import { MigrationEngine } from './packages/core/src/migration-engine.ts';
-          const engine = new MigrationEngine();
-          const audit = engine.auditMigrationsDirectory('./packages/db/migrations');
-          if (!audit.safe) {
-            console.error('Breaking migration detected! Aborting deployment:', audit.violations);
-            process.exit(1);
-          }
-          console.log('All migrations verified safe for zero-downtime expand-contract.');
-        "
+        run: |
+          node --experimental-strip-types -e "
+            import { MigrationEngine } from './packages/core/src/migration-engine.ts';
+            const engine = new MigrationEngine();
+            const audit = engine.auditMigrationsDirectory('./packages/db/migrations');
+            if (!audit.safe) {
+              console.error('Breaking migration detected! Aborting deployment:', audit.violations);
+              process.exit(1);
+            }
+            console.log('All migrations verified safe for zero-downtime expand-contract.');
+          "
 
       - name: Run Phase 1 Expand Migrations
         run: npm run db:migrate -- --phase=expand
