@@ -25,10 +25,27 @@ export default function BillingPage() {
     teamSeatsUsed: 1,
   });
   const [billingCadence, setBillingCadence] = useState<"monthly" | "annual">("monthly");
+  const [stripeCustomerId, setStripeCustomerId] = useState<string>("");
+  const [stripeSubscriptionId, setStripeSubscriptionId] = useState<string>("");
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("success") === "true") {
+        const plan = params.get("upgraded")?.toUpperCase();
+        setSuccessMessage(
+          plan
+            ? `Stripe checkout completed for ${plan}. Subscription status updates automatically via webhook.`
+            : "Stripe checkout completed! Subscription status updates automatically via webhook."
+        );
+      } else if (params.get("cancelled") === "true") {
+        setErrorMessage("Stripe checkout was cancelled. No charge was made.");
+      }
+    }
+
     fetch("/api/billing/subscription")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -36,6 +53,10 @@ export default function BillingPage() {
         if (data?.subscription?.status) setSubscriptionStatus(data.subscription.status);
         if (data?.subscription?.currentPeriodEnd)
           setPeriodEndIso(data.subscription.currentPeriodEnd);
+        if (data?.subscription?.stripeCustomerId)
+          setStripeCustomerId(data.subscription.stripeCustomerId);
+        if (data?.subscription?.stripeSubscriptionId)
+          setStripeSubscriptionId(data.subscription.stripeSubscriptionId);
         if (data?.usage) {
           setUsageStats({
             monthlyOrdersUsed: Number(data.usage.monthlyOrdersUsed || 0),
@@ -122,21 +143,47 @@ export default function BillingPage() {
   const handleUpgrade = async (planId: "starter" | "growth" | "scale") => {
     setIsUpgrading(true);
     setSuccessMessage(null);
+    setErrorMessage(null);
     try {
-      const res = await fetch("/api/billing/upgrade", {
+      const checkoutRes = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ planId, cadence: billingCadence }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setCurrentPlanId(planId);
-        setSuccessMessage(`Plan successfully updated to ${data.plan.name}!`);
+      const checkoutData = await checkoutRes.json();
+
+      if (!checkoutRes.ok) {
+        setErrorMessage(checkoutData.error || "Unable to initiate subscription checkout.");
+        return;
+      }
+
+      if (
+        typeof checkoutData.checkoutUrl === "string" &&
+        checkoutData.checkoutUrl.startsWith("http")
+      ) {
+        window.location.href = checkoutData.checkoutUrl;
+        return;
+      }
+
+      if (checkoutData.simulated) {
+        const upgradeRes = await fetch("/api/billing/upgrade", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ planId, cadence: billingCadence }),
+        });
+        const upgradeData = await upgradeRes.json();
+        if (upgradeRes.ok && upgradeData.success) {
+          setCurrentPlanId(planId);
+          setSubscriptionStatus("active");
+          setSuccessMessage(
+            `Sandbox checkout completed: plan updated to ${upgradeData.plan.name}.`
+          );
+        } else {
+          setErrorMessage(upgradeData.error || "Unable to activate sandbox upgrade.");
+        }
       }
     } catch {
-      // Fallback local update
-      setCurrentPlanId(planId);
-      setSuccessMessage(`Plan updated to ${planId.toUpperCase()}!`);
+      setErrorMessage("Network error while connecting to Stripe Checkout.");
     } finally {
       setIsUpgrading(false);
     }
@@ -175,6 +222,18 @@ export default function BillingPage() {
           </div>
           <button
             onClick={() => setSuccessMessage(null)}
+            className="text-xs text-black font-bold hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="p-4 bg-white border-2 border-red-400 text-red-700 rounded-xl text-sm flex items-center justify-between shadow-md">
+          <span className="font-semibold text-red-700">{errorMessage}</span>
+          <button
+            onClick={() => setErrorMessage(null)}
             className="text-xs text-black font-bold hover:underline"
           >
             Dismiss
@@ -398,82 +457,79 @@ export default function BillingPage() {
         })}
       </div>
 
-      {/* Invoice History Section */}
+      {/* Billing Account & Receipt Section */}
       <div className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 className="text-base font-bold text-black flex items-center gap-2">
-            <Receipt className="h-4 w-4 text-black" /> Recent Billing Invoices
+            <Receipt className="h-4 w-4 text-black" /> Subscription Billing Record
           </h2>
-          <span className="text-xs text-zinc-500 font-medium">Billed to Visa ending in 4242</span>
+          <span className="text-xs text-zinc-500 font-mono">
+            {stripeCustomerId && !stripeCustomerId.startsWith("cus_mock")
+              ? `Stripe Customer: ${stripeCustomerId}`
+              : "No live Stripe customer attached yet"}
+          </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-white border-b border-zinc-200 text-black uppercase font-bold">
               <tr>
-                <th className="py-2.5 px-4">Invoice #</th>
-                <th className="py-2.5 px-4">Date</th>
+                <th className="py-2.5 px-4">Reference</th>
+                <th className="py-2.5 px-4">Period End</th>
                 <th className="py-2.5 px-4">Plan / Description</th>
-                <th className="py-2.5 px-4">Amount</th>
+                <th className="py-2.5 px-4">Rate</th>
                 <th className="py-2.5 px-4">Status</th>
-                <th className="py-2.5 px-4 text-right">PDF</th>
+                <th className="py-2.5 px-4 text-right">Receipt</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-200">
-              <tr className="hover:bg-zinc-50">
-                <td className="py-3 px-4 font-mono font-bold text-black">INV-2026-11</td>
-                <td className="py-3 px-4 text-zinc-600">Nov 1, 2026</td>
-                <td className="py-3 px-4 text-black">Growth Monthly Subscription</td>
-                <td className="py-3 px-4 font-bold text-black">$149.00</td>
-                <td className="py-3 px-4">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-green-700 border border-green-300">
-                    PAID
-                  </span>
-                </td>
-                <td className="py-3 px-4 text-right">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadInvoiceReceipt(
-                        "INV-2026-11",
-                        "Nov 1, 2026",
-                        `$${(plans.find((p) => p.id === currentPlanId)?.monthlyPrice || 149).toFixed(2)}`,
-                        `${currentPlanId.toUpperCase()} Monthly Subscription`
-                      )
-                    }
-                    className="text-black font-bold hover:underline"
-                  >
-                    Download
-                  </button>
-                </td>
-              </tr>
-              <tr className="hover:bg-zinc-50">
-                <td className="py-3 px-4 font-mono font-bold text-black">INV-2026-10</td>
-                <td className="py-3 px-4 text-zinc-600">Oct 1, 2026</td>
-                <td className="py-3 px-4 text-black">Growth Monthly Subscription</td>
-                <td className="py-3 px-4 font-bold text-black">$149.00</td>
-                <td className="py-3 px-4">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-green-700 border border-green-300">
-                    PAID
-                  </span>
-                </td>
-                <td className="py-3 px-4 text-right">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadInvoiceReceipt(
-                        "INV-2026-10",
-                        "Oct 1, 2026",
-                        "$149.00",
-                        "Growth Monthly Subscription"
-                      )
-                    }
-                    className="text-black font-bold hover:underline"
-                  >
-                    Download
-                  </button>
-                </td>
-              </tr>
+              {(() => {
+                const activePlan = plans.find((p) => p.id === currentPlanId) || plans[1];
+                const rateDollars =
+                  billingCadence === "annual" ? activePlan.annualPrice : activePlan.monthlyPrice;
+                const refId =
+                  stripeSubscriptionId && !stripeSubscriptionId.startsWith("sub_mock")
+                    ? stripeSubscriptionId
+                    : `SUB-${orgSlug.toUpperCase()}`;
+                const endLabel = periodEndIso
+                  ? new Date(periodEndIso).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })
+                  : "Current Cycle";
+                return (
+                  <tr className="hover:bg-zinc-50">
+                    <td className="py-3 px-4 font-mono font-bold text-black">{refId}</td>
+                    <td className="py-3 px-4 text-zinc-600">{endLabel}</td>
+                    <td className="py-3 px-4 text-black">
+                      {activePlan.name} ({billingCadence === "annual" ? "Annual" : "Monthly"})
+                    </td>
+                    <td className="py-3 px-4 font-bold text-black">${rateDollars.toFixed(2)}</td>
+                    <td className="py-3 px-4">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white text-green-700 border border-green-300">
+                        {subscriptionStatus}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadInvoiceReceipt(
+                            refId,
+                            endLabel,
+                            `$${rateDollars.toFixed(2)}`,
+                            `${activePlan.name} (${billingCadence})`
+                          )
+                        }
+                        className="text-black font-bold hover:underline"
+                      >
+                        Download
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })()}
             </tbody>
           </table>
         </div>

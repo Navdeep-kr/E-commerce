@@ -22,9 +22,9 @@ export default function MarketingLandingPage() {
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
   const [simStep, setSimStep] = useState<number>(0);
 
-  // ROI Math
-  const planTier = orderVolume > 5000 ? "Scale" : orderVolume > 500 ? "Growth" : "Starter";
-  const planPrice = planTier === "Scale" ? 299 : planTier === "Growth" ? 149 : 49;
+  // ROI Math aligned with SUBSCRIPTION_PLANS ($49 / $149 / $399)
+  const planTier = orderVolume > 2500 ? "Scale" : orderVolume > 500 ? "Growth" : "Starter";
+  const planPrice = planTier === "Scale" ? 399 : planTier === "Growth" ? 149 : 49;
   const hoursSaved = Math.round((orderVolume * 1.5) / 60);
   const laborSavings = hoursSaved * 22;
   const revenueProtected = Math.round(orderVolume * 65 * 0.02);
@@ -379,13 +379,13 @@ export default function MarketingLandingPage() {
 
                 <ul className="mt-6 space-y-2.5 text-xs text-zinc-700 font-medium">
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-green-600" /> Up to 5,000 orders/month
+                    <Check className="h-4 w-4 text-green-600" /> Up to 2,500 orders/month
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-green-600" /> 3 Warehouse locations &amp; bins
+                    <Check className="h-4 w-4 text-green-600" /> Up to 1,000 active SKUs
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-green-600" /> 10 Team seats with RBAC
+                    <Check className="h-4 w-4 text-green-600" /> 5 Team seats with RBAC
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 text-green-600" /> Automated Returns Portal (RMA)
@@ -411,7 +411,7 @@ export default function MarketingLandingPage() {
                   Scale
                 </span>
                 <div className="mt-2 text-3xl font-black text-black">
-                  $299<span className="text-xs font-medium text-zinc-500">/month</span>
+                  $399<span className="text-xs font-medium text-zinc-500">/month</span>
                 </div>
                 <p className="mt-1 text-xs text-zinc-600">
                   For multi-node 3PLs, enterprise retail, and omni-channel high-velocity brands.
@@ -419,13 +419,13 @@ export default function MarketingLandingPage() {
 
                 <ul className="mt-6 space-y-2.5 text-xs text-zinc-700 font-medium">
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-green-600" /> Unlimited monthly orders
+                    <Check className="h-4 w-4 text-green-600" /> Unlimited monthly orders &amp; SKUs
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 text-green-600" /> Unlimited locations &amp; 3PL nodes
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-green-600" /> 25+ Seats with Custom Roles
+                    <Check className="h-4 w-4 text-green-600" /> 20 Team seats with RBAC
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 text-green-600" /> Dedicated 99.9% SLA &amp; Support

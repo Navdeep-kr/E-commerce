@@ -37,14 +37,46 @@ export async function POST(request: Request) {
         ? db.getOrganizationBySlug("acme-commerce")?.id || null
         : null);
 
+    const resolvePlanId = (): "starter" | "growth" | "scale" | undefined => {
+      const candidate = obj.metadata?.plan_id;
+      return candidate === "starter" || candidate === "growth" || candidate === "scale"
+        ? candidate
+        : undefined;
+    };
+
     // Handle Stripe Subscription Lifecycle Events
     if (eventType === "checkout.session.completed") {
       const orgId = resolveOrgId();
       if (orgId) {
+        const planId = resolvePlanId();
+        const durationDays = obj.metadata?.cadence === "annual" ? 365 : 30;
+        const periodStart = new Date().toISOString();
+        const periodEnd = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
         db.updateSubscription(orgId, {
+          ...(planId ? { planId } : {}),
           status: "active",
+          currentPeriodStart: periodStart,
+          currentPeriodEnd: periodEnd,
+          trialEnd: null,
+          gracePeriodEnd: null,
           stripeCustomerId: obj.customer || `cus_${orgId.slice(0, 8)}`,
           stripeSubscriptionId: obj.subscription || `sub_${Date.now()}`,
+          isReadOnly: false,
+        });
+        updatedOrgId = orgId;
+      }
+    } else if (eventType === "invoice.payment_succeeded") {
+      const orgId = resolveOrgId();
+      if (orgId) {
+        const planId = resolvePlanId();
+        const periodStart = new Date().toISOString();
+        const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        db.updateSubscription(orgId, {
+          ...(planId ? { planId } : {}),
+          status: "active",
+          currentPeriodStart: periodStart,
+          currentPeriodEnd: periodEnd,
+          gracePeriodEnd: null,
           isReadOnly: false,
         });
         updatedOrgId = orgId;
@@ -56,8 +88,11 @@ export async function POST(request: Request) {
         orgId &&
         ["active", "past_due", "canceled", "unpaid", "trialing"].includes(stripeStatus)
       ) {
+        const planId = resolvePlanId();
         db.updateSubscription(orgId, {
+          ...(planId ? { planId } : {}),
           status: stripeStatus,
+          ...(stripeStatus === "active" ? { gracePeriodEnd: null } : {}),
           isReadOnly: ["canceled", "unpaid"].includes(stripeStatus),
         });
         updatedOrgId = orgId;

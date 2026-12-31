@@ -17,6 +17,20 @@ export async function POST(req: NextRequest) {
   try {
     const auth = await requireApiSession("settings", "edit");
     if ("errorResponse" in auth) return auth.errorResponse;
+
+    if (
+      process.env.NODE_ENV === "production" &&
+      process.env.ALLOW_UNVERIFIED_PLAN_UPGRADES !== "true"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Direct unverified plan upgrades are disabled in production. Complete checkout via Stripe Billing.",
+        },
+        { status: 402 }
+      );
+    }
+
     const orgId = auth.session.organizationId;
 
     const json = await req.json();

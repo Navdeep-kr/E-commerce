@@ -7,5 +7,6 @@
   "00006_performance_indexes",
   "00007_launch_and_channels",
   "00008_stock_sync_outbox",
-  "00009_auth_token_revocation"
+  "00009_auth_token_revocation",
+  "00010_security_hardening"
 ]

@@ -1,7 +1,7 @@
 "use client";
 
 import { Lock, Search, ShieldAlert, Unlock } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface TenantRow {
   organizationId: string;
@@ -19,69 +19,37 @@ interface TenantRow {
 export default function AdminTenantsPage() {
   const [search, setSearch] = useState("");
   const [auditLog, setAuditLog] = useState<string | null>(null);
+  const [tenants, setTenants] = useState<TenantRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [accessError, setAccessError] = useState<string | null>(null);
 
-  const [tenants, setTenants] = useState<TenantRow[]>([
-    {
-      organizationId: "org-acme",
-      name: "Acme Corporation",
-      slug: "acme-corp",
-      ownerEmail: "admin@acme-corp.com",
-      planId: "growth",
-      status: "active",
-      monthlyOrderVolume: 1420,
-      totalSeats: 4,
-      mrrCents: 14900,
-      isFrozen: false,
-    },
-    {
-      organizationId: "org-nexus",
-      name: "Nexus Supply Co",
-      slug: "nexus-supply",
-      ownerEmail: "ops@nexus.com",
-      planId: "scale",
-      status: "active",
-      monthlyOrderVolume: 12400,
-      totalSeats: 16,
-      mrrCents: 39900,
-      isFrozen: false,
-    },
-    {
-      organizationId: "org-solis",
-      name: "Solis Atelier",
-      slug: "solis-atelier",
-      ownerEmail: "founder@solis.com",
-      planId: "starter",
-      status: "past_due",
-      monthlyOrderVolume: 340,
-      totalSeats: 2,
-      mrrCents: 4900,
-      isFrozen: false,
-    },
-    {
-      organizationId: "org-kinesis",
-      name: "Kinesis Athletics",
-      slug: "kinesis-athletics",
-      ownerEmail: "billing@kinesis.com",
-      planId: "growth",
-      status: "trialing",
-      monthlyOrderVolume: 95,
-      totalSeats: 3,
-      mrrCents: 0,
-      isFrozen: false,
-    },
-    {
-      organizationId: "org-vanguard",
-      name: "Vanguard Vintage",
-      slug: "vanguard-vintage",
-      ownerEmail: "support@vanguard.com",
-      planId: "starter",
-      status: "canceled",
-      monthlyOrderVolume: 0,
-      totalSeats: 1,
-      mrrCents: 0,
-      isFrozen: false,
-    },
-  ]);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/tenants")
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (active) {
+            setAccessError(
+              data.error || "Platform superadmin authentication is required to view tenants."
+            );
+          }
+          return;
+        }
+        if (active && Array.isArray(data.tenants)) {
+          setTenants(data.tenants);
+        }
+      })
+      .catch(() => {
+        if (active) setAccessError("Unable to load platform tenant directory.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handlePlanOverride = async (orgId: string, newPlan: "starter" | "growth" | "scale") => {
     const reason = prompt("Enter justification for superadmin plan override:");
@@ -99,28 +67,15 @@ export default function AdminTenantsPage() {
         }),
       });
       const data = await res.json();
-      if (data.success) {
-        setAuditLog(data.auditLog);
+      if (!res.ok) {
+        setAccessError(data.error || "Superadmin plan override rejected.");
+        return;
       }
+      if (data.message) setAuditLog(data.message);
+      if (Array.isArray(data.tenants)) setTenants(data.tenants);
     } catch {
-      // fallback
+      setAccessError("Network error while executing superadmin plan override.");
     }
-
-    setTenants((prev) =>
-      prev.map((t) => {
-        if (t.organizationId === orgId) {
-          const prices = { starter: 4900, growth: 14900, scale: 39900 };
-          return {
-            ...t,
-            planId: newPlan,
-            mrrCents: prices[newPlan],
-            status: "active",
-            isFrozen: false,
-          };
-        }
-        return t;
-      })
-    );
   };
 
   const handleToggleFreeze = async (orgId: string, currentFrozen: boolean) => {
@@ -140,26 +95,15 @@ export default function AdminTenantsPage() {
         }),
       });
       const data = await res.json();
-      if (data.success) {
-        setAuditLog(data.auditLog);
+      if (!res.ok) {
+        setAccessError(data.error || "Superadmin freeze action rejected.");
+        return;
       }
+      if (data.message) setAuditLog(data.message);
+      if (Array.isArray(data.tenants)) setTenants(data.tenants);
     } catch {
-      // fallback
+      setAccessError("Network error while toggling tenant freeze state.");
     }
-
-    setTenants((prev) =>
-      prev.map((t) => {
-        if (t.organizationId === orgId) {
-          const nextFrozen = !currentFrozen;
-          return {
-            ...t,
-            isFrozen: nextFrozen,
-            status: nextFrozen ? "frozen" : "active",
-          };
-        }
-        return t;
-      })
-    );
   };
 
   // Aggregated platform stats
@@ -171,7 +115,7 @@ export default function AdminTenantsPage() {
   );
   const arrCents = totalMrrCents * 12;
   const churnedTenants = tenants.filter((t) => t.status === "canceled").length;
-  const churnRate = ((churnedTenants / totalTenants) * 100).toFixed(1);
+  const churnRate = totalTenants > 0 ? ((churnedTenants / totalTenants) * 100).toFixed(1) : "0.0";
 
   const filteredTenants = tenants.filter(
     (t) =>
@@ -200,9 +144,21 @@ export default function AdminTenantsPage() {
         </div>
 
         <span className="px-3 py-1 rounded-full text-xs font-bold bg-white text-red-600 border border-red-300 shadow-xs">
-          Superadmin Role Verified
+          {accessError ? "Admin Auth Required" : "Superadmin Console"}
         </span>
       </div>
+
+      {accessError && (
+        <div className="p-4 bg-white border-2 border-red-400 text-red-700 rounded-xl text-sm flex items-center justify-between shadow-xs">
+          <span className="font-semibold">{accessError}</span>
+          <button
+            onClick={() => setAccessError(null)}
+            className="text-xs text-black font-bold hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {auditLog && (
         <div className="p-3 bg-white border-2 border-orange-400 text-black rounded-xl text-xs font-mono flex items-center justify-between shadow-xs">
@@ -249,7 +205,9 @@ export default function AdminTenantsPage() {
         <div className="bg-white border border-zinc-200 rounded-xl p-4 shadow-sm">
           <div className="text-xs text-zinc-600 font-bold uppercase">Platform Churn Rate</div>
           <div className="text-2xl font-extrabold text-red-600 mt-1">{churnRate}%</div>
-          <div className="text-[11px] text-zinc-500 font-medium mt-1">1 canceled tenant</div>
+          <div className="text-[11px] text-zinc-500 font-medium mt-1">
+            {churnedTenants} canceled tenant(s)
+          </div>
         </div>
       </div>
 
@@ -286,6 +244,22 @@ export default function AdminTenantsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-200 font-medium">
+              {loading && (
+                <tr>
+                  <td colSpan={7} className="py-8 px-4 text-center text-zinc-500">
+                    Loading live organizations...
+                  </td>
+                </tr>
+              )}
+              {!loading && filteredTenants.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-8 px-4 text-center text-zinc-500">
+                    {accessError
+                      ? "Sign in with a platform admin account to view tenants."
+                      : "No matching organizations found."}
+                  </td>
+                </tr>
+              )}
               {filteredTenants.map((t) => {
                 const statusStyles = {
                   active: "bg-white text-green-700 border border-green-300",
