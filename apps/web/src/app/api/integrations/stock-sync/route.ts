@@ -1,8 +1,73 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@storefront-ops/db";
+import { ShopifyAdapter, WooCommerceAdapter } from "@storefront-ops/integrations";
 import { defaultEventBus } from "@storefront-ops/jobs";
 import { requireApiSession } from "@/lib/auth/session-server";
+
+function isLiveCredential(token?: string): token is string {
+  return Boolean(token && token.trim().length > 8 && !token.toLowerCase().includes("mock"));
+}
+
+async function dispatchLiveStoreStockPush(
+  orgId: string,
+  events: Array<{
+    store_id: string;
+    platform: string;
+    sku: string;
+    pushed_quantity: number;
+    status: string;
+  }>
+): Promise<{ liveUpdated: number; liveErrors: string[] }> {
+  const synced = events.filter((e) => e.status === "synced");
+  if (synced.length === 0) return { liveUpdated: 0, liveErrors: [] };
+
+  const stores = db.getStores(orgId);
+  const byStore = new Map<string, typeof synced>();
+  for (const ev of synced) {
+    const list = byStore.get(ev.store_id) || [];
+    list.push(ev);
+    byStore.set(ev.store_id, list);
+  }
+
+  let liveUpdated = 0;
+  const liveErrors: string[] = [];
+
+  for (const [storeId, storeEvents] of byStore.entries()) {
+    const store = stores.find((s) => s.id === storeId);
+    if (!store || !isLiveCredential(store.api_key)) continue;
+
+    const updates = storeEvents.map((e) => ({
+      sku: e.sku,
+      availableStock: e.pushed_quantity,
+    }));
+
+    if (store.platform === "shopify" && store.shop_domain) {
+      const adapter = new ShopifyAdapter({
+        shopDomain: store.shop_domain,
+        accessToken: store.api_key,
+      });
+      const res = await adapter.pushStockLevels(updates);
+      liveUpdated += res.updatedCount;
+      liveErrors.push(...res.errors);
+    } else if (store.platform === "woocommerce" && store.store_url) {
+      const [consumerKey = "", consumerSecret = ""] = store.api_key.split(":");
+      if (consumerKey && consumerSecret) {
+        const adapter = new WooCommerceAdapter({
+          siteUrl: store.store_url,
+          consumerKey,
+          consumerSecret,
+          webhookSecret: "",
+        });
+        const res = await adapter.pushStockLevels(updates);
+        liveUpdated += res.updatedCount;
+        liveErrors.push(...res.errors);
+      }
+    }
+  }
+
+  return { liveUpdated, liveErrors };
+}
 
 export async function GET() {
   const auth = await requireApiSession("integrations", "view");
@@ -67,20 +132,27 @@ export async function POST(request: Request) {
 
     if (data.action === "broadcast_all") {
       const pushed = db.broadcastAllSkusToChannels(orgId, data.storeId);
+      const liveDispatch = await dispatchLiveStoreStockPush(orgId, pushed);
       await db.flushAsync();
       await defaultEventBus.publish({
         id: `stock-sync-${orgId}-${Date.now()}`,
         name: "stock.synced",
         organizationId: orgId,
         timestamp: new Date().toISOString(),
-        data: { pushedCount: pushed.length, storeId: data.storeId ?? null },
+        data: {
+          pushedCount: pushed.length,
+          liveUpdated: liveDispatch.liveUpdated,
+          storeId: data.storeId ?? null,
+        },
       });
       return NextResponse.json({
         success: true,
         pushedCount: pushed.length,
+        liveUpdated: liveDispatch.liveUpdated,
+        liveErrors: liveDispatch.liveErrors,
         message:
           pushed.length > 0
-            ? `Broadcasted ${pushed.length} SKU stock update(s) across connected sales channels.`
+            ? `Broadcasted ${pushed.length} SKU stock update(s)${liveDispatch.liveUpdated > 0 ? ` (${liveDispatch.liveUpdated} pushed to live store API)` : ""}.`
             : "No inventory-enabled connected channels found to broadcast.",
       });
     }

@@ -9,6 +9,7 @@ import {
   MarketplaceAdapter,
   MARKETPLACE_CATALOG,
   StockBroadcastEngine,
+  SelfHostedShippingAdapter,
   type WebhookEventPayload,
 } from "../src/index.ts";
 
@@ -348,6 +349,40 @@ describe("Step 14: Integrations Layer & Webhook Resiliency", () => {
       assert.equal(jobs.length, 2);
       assert.equal(jobs.find((j) => j.platform === "amazon")?.pushedQuantity, 10);
       assert.equal(jobs.find((j) => j.platform === "flipkart")?.pushedQuantity, 12);
+    });
+  });
+
+  describe("Self-Hosted Zero-Cost Shipping Adapter", () => {
+    test("computes dimensional weight rates and generates in-app 4x6 label URLs", async () => {
+      const shipping = new SelfHostedShippingAdapter();
+      const from = {
+        name: "Warehouse",
+        street1: "100 Main",
+        city: "Philadelphia",
+        state: "PA",
+        zip: "19104",
+        country: "US",
+      };
+      const to = {
+        name: "Buyer",
+        street1: "200 Oak",
+        city: "Austin",
+        state: "TX",
+        zip: "78701",
+        country: "US",
+      };
+      const rates = await shipping.getRates(from, to, {
+        lengthInches: 12,
+        widthInches: 10,
+        heightInches: 6,
+        weightOunces: 16,
+      });
+
+      assert.equal(rates.length, 3);
+      assert.ok(rates[0].amountMinor > 0);
+      const label = await shipping.buyLabel(rates[0].rateId);
+      assert.ok(label.labelUrl.startsWith("/api/fulfillment/label?"));
+      assert.equal(label.costMinor, rates[0].amountMinor);
     });
   });
 });

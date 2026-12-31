@@ -165,6 +165,14 @@ export default function BillingPage() {
         return;
       }
 
+      if (checkoutData.mode === "manual_activation") {
+        setSuccessMessage(
+          checkoutData.message ||
+            `Upgrade request recorded for ${planId.toUpperCase()}. Contact the platform operator to activate your plan.`
+        );
+        return;
+      }
+
       if (checkoutData.simulated) {
         const upgradeRes = await fetch("/api/billing/upgrade", {
           method: "POST",

@@ -70,16 +70,23 @@ export async function POST(request: Request) {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
     const inviteUrl = `${appUrl}/invite?token=${rawToken}`;
 
-    const mailer = new EmailMessagingAdapter(process.env.RESEND_API_KEY);
-    await mailer.sendEmail({
-      to: invitation.email,
-      subject: `You've been invited to ${invitation.organization_name} on Storefront Ops`,
-      html: `<p>You were invited by ${auth.session.fullName} as <strong>${invitation.role}</strong>.</p><p><a href="${inviteUrl}">Accept Invitation</a></p>`,
-      text: `Accept invitation to ${invitation.organization_name}: ${inviteUrl}`,
-    });
+    const hasEmailProvider = Boolean(
+      process.env.RESEND_API_KEY && !process.env.RESEND_API_KEY.startsWith("mock")
+    );
+    if (hasEmailProvider) {
+      const mailer = new EmailMessagingAdapter(process.env.RESEND_API_KEY);
+      await mailer.sendEmail({
+        to: invitation.email,
+        subject: `You've been invited to ${invitation.organization_name} on Storefront Ops`,
+        html: `<p>You were invited by ${auth.session.fullName} as <strong>${invitation.role}</strong>.</p><p><a href="${inviteUrl}">Accept Invitation</a></p>`,
+        text: `Accept invitation to ${invitation.organization_name}: ${inviteUrl}`,
+      });
+    }
 
     return NextResponse.json({
       success: true,
+      emailDispatched: hasEmailProvider,
+      inviteUrl: !hasEmailProvider || process.env.NODE_ENV !== "production" ? inviteUrl : undefined,
       invitation: {
         id: invitation.id,
         email: invitation.email,

@@ -162,10 +162,128 @@ export class ShopifyAdapter implements OrdersProvider, InventoryProvider {
   async pushStockLevels(
     updates: StockSyncUpdate[]
   ): Promise<{ updatedCount: number; errors: string[] }> {
-    return {
-      updatedCount: updates.length,
-      errors: [],
+    const token = this.config.accessToken;
+    const shopDomain = this.config.shopDomain;
+    const isLive = Boolean(
+      shopDomain &&
+      token &&
+      token.trim().length > 8 &&
+      !token.toLowerCase().includes("mock") &&
+      !shopDomain.includes("example")
+    );
+
+    if (!isLive || !token || !shopDomain) {
+      return {
+        updatedCount: updates.length,
+        errors: [],
+      };
+    }
+
+    const endpoint = `https://${shopDomain}/admin/api/2025-01/graphql.json`;
+    const headers = {
+      "X-Shopify-Access-Token": token,
+      "Content-Type": "application/json",
     };
+
+    let updatedCount = 0;
+    const errors: string[] = [];
+
+    for (const item of updates) {
+      try {
+        const lookupRes = await fetch(endpoint, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            query: `query($q: String!) {
+              productVariants(first: 1, query: $q) {
+                nodes {
+                  sku
+                  inventoryItem {
+                    id
+                    inventoryLevels(first: 1) {
+                      nodes {
+                        location { id }
+                      }
+                    }
+                  }
+                }
+              }
+            }`,
+            variables: { q: `sku:${item.sku}` },
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+
+        if (!lookupRes.ok) {
+          errors.push(`${item.sku}: Shopify lookup HTTP ${lookupRes.status}`);
+          continue;
+        }
+        const lookupData = (await lookupRes.json()) as {
+          data?: {
+            productVariants?: {
+              nodes?: Array<{
+                inventoryItem?: {
+                  id?: string;
+                  inventoryLevels?: { nodes?: Array<{ location?: { id?: string } }> };
+                };
+              }>;
+            };
+          };
+        };
+        const variant = lookupData.data?.productVariants?.nodes?.[0];
+        const inventoryItemId = variant?.inventoryItem?.id;
+        const locationId = variant?.inventoryItem?.inventoryLevels?.nodes?.[0]?.location?.id;
+        if (!inventoryItemId || !locationId) {
+          errors.push(`${item.sku}: SKU not found in Shopify inventory`);
+          continue;
+        }
+
+        const setRes = await fetch(endpoint, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            query: `mutation($input: InventorySetQuantitiesInput!) {
+              inventorySetQuantities(input: $input) {
+                userErrors { field message }
+              }
+            }`,
+            variables: {
+              input: {
+                name: "available",
+                reason: "correction",
+                ignoreCompareQuantity: true,
+                quantities: [
+                  {
+                    inventoryItemId,
+                    locationId,
+                    quantity: Math.max(0, Math.floor(item.availableStock)),
+                  },
+                ],
+              },
+            },
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+
+        if (!setRes.ok) {
+          errors.push(`${item.sku}: Shopify inventory update HTTP ${setRes.status}`);
+          continue;
+        }
+        const setData = (await setRes.json()) as {
+          data?: { inventorySetQuantities?: { userErrors?: Array<{ message: string }> } };
+        };
+        const userErrors = setData.data?.inventorySetQuantities?.userErrors || [];
+        if (userErrors.length > 0) {
+          errors.push(`${item.sku}: ${userErrors[0].message}`);
+          continue;
+        }
+        updatedCount += 1;
+      } catch (err) {
+        errors.push(`${item.sku}: ${err instanceof Error ? err.message : "Network error"}`);
+      }
+    }
+
+    return { updatedCount, errors };
   }
 
   async fetchRemoteStock(skus: string[]): Promise<Record<string, number>> {

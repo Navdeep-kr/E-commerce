@@ -2,6 +2,7 @@
 
 import { BarcodeScannerModal } from "@/components/ui/barcode-scanner-modal";
 import { toast } from "@/components/ui/toast";
+import { encodeCode39Bars } from "@/lib/barcode";
 import { FulfillmentService, type PackVerificationLine } from "@storefront-ops/core";
 import {
   AlertOctagon,
@@ -511,7 +512,7 @@ export default function PackStationPage() {
             </p>
           </div>
 
-          {/* Simulated 4x6 Thermal Shipping Label */}
+          {/* Printable 4x6 Thermal Shipping Label */}
           <div className="w-full max-w-sm rounded-xl border-2 border-black bg-white p-5 text-left text-black shadow-lg font-mono">
             <div className="flex justify-between items-start border-b-2 border-black pb-2">
               <div>
@@ -519,11 +520,11 @@ export default function PackStationPage() {
                   {completedShipment.carrier}
                 </p>
                 <p className="text-[10px] uppercase font-bold tracking-wider mt-0.5 text-zinc-600">
-                  PRIORITY MAIL 2-DAY
+                  4x6 PARCEL DISPATCH
                 </p>
               </div>
               <div className="border border-black px-1.5 py-0.5 text-right font-black text-[10px]">
-                ZONE 4
+                {packageWeightLbs} LBS
               </div>
             </div>
 
@@ -536,24 +537,56 @@ export default function PackStationPage() {
               </p>
             </div>
 
-            {/* Simulated 1D Barcode */}
+            {/* Scannable Code-39 1D Barcode */}
             <div className="pt-3 text-center">
-              <div className="h-14 w-full flex items-center justify-center bg-zinc-50 border border-zinc-400 rounded font-mono text-xs tracking-[4px] font-black text-black">
-                ||| | |||| || ||| |||| | ||| ||||
-              </div>
+              {(() => {
+                const { bars, totalWidth } = encodeCode39Bars(completedShipment.trackingNumber);
+                return (
+                  <svg
+                    viewBox={`0 0 ${totalWidth} 52`}
+                    className="h-14 w-full bg-white p-1 border border-zinc-300 rounded"
+                    preserveAspectRatio="none"
+                    role="img"
+                    aria-label="Tracking barcode"
+                  >
+                    {bars.map((bar, idx) => (
+                      <rect
+                        key={idx}
+                        x={bar.x}
+                        y={0}
+                        width={bar.width}
+                        height={52}
+                        fill="#000000"
+                      />
+                    ))}
+                  </svg>
+                );
+              })()}
               <p className="mt-1 text-[11px] font-bold tracking-wider text-black">
                 {completedShipment.trackingNumber}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {completedShipment.labelUrl && (
+              <a
+                href={`${completedShipment.labelUrl}${completedShipment.labelUrl.includes("?") ? "&" : "?"}weight=${encodeURIComponent(`${packageWeightLbs} lbs`)}&toName=${encodeURIComponent(recipient.name)}&street=${encodeURIComponent(recipient.street)}&city=${encodeURIComponent(recipient.city)}&state=${encodeURIComponent(recipient.state)}&zip=${encodeURIComponent(recipient.zip)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-2 rounded-lg border border-black bg-white px-4 py-2.5 text-sm font-bold text-black hover:bg-zinc-100 transition-colors shadow-sm"
+              >
+                <Printer className="h-4 w-4" />
+                Open 4x6 Thermal Label
+              </a>
+            )}
+
             <button
               onClick={() => window.print()}
               className="flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-bold text-black hover:bg-zinc-100 transition-colors shadow-sm"
             >
               <Printer className="h-4 w-4" />
-              Reprint Label
+              Print Page
             </button>
 
             <button

@@ -42,6 +42,7 @@ export default function SettingsHubPage() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("fulfillment");
+  const [latestInviteLink, setLatestInviteLink] = useState<string | null>(null);
   const [devToolsOpen, setDevToolsOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -124,10 +125,12 @@ export default function SettingsHubPage() {
         setInvitations((prev) => [data.invitation, ...prev]);
         setInviteEmail("");
         setInviteOpen(false);
+        const shareLink = data.inviteUrl || data.invitation.devInviteUrl || null;
+        setLatestInviteLink(shareLink);
         showToast(
-          data.invitation.devInviteUrl
-            ? `Invitation created! Dev link: ${data.invitation.devInviteUrl}`
-            : `Invitation sent to ${data.invitation.email}!`
+          data.emailDispatched
+            ? `Invitation emailed to ${data.invitation.email}!`
+            : `Invite link generated for ${data.invitation.email} — copy & share below.`
         );
       } else {
         showToast(data.error || "Failed to send invitation.");
@@ -468,6 +471,27 @@ export default function SettingsHubPage() {
                 </button>
               </div>
             </form>
+          )}
+
+          {latestInviteLink && (
+            <div className="rounded-xl border border-emerald-300 bg-emerald-50/60 p-3 text-xs space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-emerald-900">
+                  Direct Staff Invite Link (Zero-Cost Shareable URL)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(latestInviteLink).catch(() => {});
+                    showToast("Invite link copied to clipboard!");
+                  }}
+                  className="rounded bg-black px-2.5 py-1 text-[11px] font-bold text-white hover:bg-zinc-800"
+                >
+                  Copy Link
+                </button>
+              </div>
+              <p className="font-mono text-[11px] text-zinc-700 break-all">{latestInviteLink}</p>
+            </div>
           )}
 
           <div className="divide-y divide-zinc-100 max-h-[260px] overflow-y-auto">

@@ -4,6 +4,7 @@
  * process-local Map fallback for zero-setup single-node and test runs.
  */
 
+import { db } from "@storefront-ops/db";
 import { isRedisEnabled, upstashCommand } from "./redis.ts";
 
 interface AttemptRecord {
@@ -75,6 +76,12 @@ export class RateLimiter {
     windowSeconds: number
   ): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }> {
     if (!isRedisEnabled()) {
+      const pgQuota = await db.consumePostgresQuotaAsync(
+        `quota:${key}`,
+        maxRequests,
+        windowSeconds
+      );
+      if (pgQuota) return pgQuota;
       return this.consumeQuota(key, maxRequests, windowSeconds);
     }
     try {
@@ -151,6 +158,8 @@ export class RateLimiter {
 
   static async isLockedAsync(key: string): Promise<{ locked: boolean; remainingMinutes: number }> {
     if (!isRedisEnabled()) {
+      const pgLock = await db.checkPostgresLockAsync(`lock:${key}`);
+      if (pgLock) return pgLock;
       return this.isLocked(key);
     }
     try {
@@ -171,6 +180,13 @@ export class RateLimiter {
     remainingMinutes: number;
   }> {
     if (!isRedisEnabled()) {
+      const pgFail = await db.recordPostgresLockFailureAsync(
+        `lock:${key}`,
+        MAX_ATTEMPTS,
+        WINDOW_SECONDS,
+        LOCKOUT_SECONDS
+      );
+      if (pgFail) return pgFail;
       return this.recordFailure(key);
     }
     try {
@@ -194,7 +210,10 @@ export class RateLimiter {
 
   static async resetAsync(key: string): Promise<void> {
     this.reset(key);
-    if (!isRedisEnabled()) return;
+    if (!isRedisEnabled()) {
+      await db.resetPostgresLockAsync(`lock:${key}`);
+      return;
+    }
     try {
       await upstashCommand(["DEL", `auth:fail:${key}`, `auth:lock:${key}`]);
     } catch {

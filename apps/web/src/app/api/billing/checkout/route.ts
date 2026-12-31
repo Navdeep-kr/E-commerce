@@ -87,13 +87,13 @@ export async function POST(request: Request) {
     }
 
     if (process.env.NODE_ENV === "production") {
-      return NextResponse.json(
-        {
-          error:
-            "Live Stripe billing is not configured on this environment yet. Set STRIPE_SECRET_KEY to enable paid upgrades.",
-        },
-        { status: 503 }
-      );
+      return NextResponse.json({
+        success: true,
+        mode: "manual_activation",
+        planId,
+        cadence,
+        message: `Upgrade request recorded for ${planInfo.name} (${cadence} - \$${((cadence === "annual" ? planInfo.annualPriceCents : planInfo.monthlyPriceCents) / 100).toFixed(2)}). Complete direct invoice/UPI payment and ask your platform operator to activate ${planInfo.name} for "${session.organizationSlug}" in /admin/tenants.`,
+      });
     }
 
     // Dev/Test simulation fallback

@@ -4620,6 +4620,131 @@ export class PersistenceEngine {
       return true;
     }
   }
+
+  public async consumePostgresQuotaAsync(
+    bucketKey: string,
+    maxRequests: number,
+    windowSeconds: number
+  ): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number } | null> {
+    if (!bucketKey || !this.isPostgresConfigured()) return null;
+    try {
+      const rows = await PostgresClient.query<{ hit_count: number; retry_after_sec: number }>(
+        `INSERT INTO auth_rate_limits (bucket_key, hit_count, reset_at)
+         VALUES ($1, 1, NOW() + ($2::text || ' seconds')::interval)
+         ON CONFLICT (bucket_key) DO UPDATE SET
+           hit_count = CASE
+             WHEN auth_rate_limits.reset_at <= NOW() THEN 1
+             ELSE auth_rate_limits.hit_count + 1
+           END,
+           reset_at = CASE
+             WHEN auth_rate_limits.reset_at <= NOW()
+               THEN NOW() + ($2::text || ' seconds')::interval
+             ELSE auth_rate_limits.reset_at
+           END
+         RETURNING hit_count,
+                   GREATEST(1, CEIL(EXTRACT(EPOCH FROM (reset_at - NOW())))::int) AS retry_after_sec`,
+        [bucketKey, windowSeconds]
+      );
+      const row = rows[0];
+      if (!row) return null;
+      const count = Number(row.hit_count);
+      const retryAfterSeconds = Number(row.retry_after_sec) || windowSeconds;
+      if (count > maxRequests) {
+        return { allowed: false, remaining: 0, retryAfterSeconds };
+      }
+      return {
+        allowed: true,
+        remaining: Math.max(0, maxRequests - count),
+        retryAfterSeconds,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  public async checkPostgresLockAsync(
+    lockKey: string
+  ): Promise<{ locked: boolean; remainingMinutes: number } | null> {
+    if (!lockKey || !this.isPostgresConfigured()) return null;
+    try {
+      const rows = await PostgresClient.query<{ remaining_min: number }>(
+        `SELECT CEIL(EXTRACT(EPOCH FROM (locked_until - NOW())) / 60.0)::int AS remaining_min
+         FROM auth_rate_limits
+         WHERE bucket_key = $1 AND locked_until IS NOT NULL AND locked_until > NOW()
+         LIMIT 1`,
+        [lockKey]
+      );
+      if (rows.length > 0) {
+        return { locked: true, remainingMinutes: Math.max(1, Number(rows[0].remaining_min)) };
+      }
+      return { locked: false, remainingMinutes: 0 };
+    } catch {
+      return null;
+    }
+  }
+
+  public async recordPostgresLockFailureAsync(
+    lockKey: string,
+    maxAttempts: number,
+    windowSeconds: number,
+    lockoutSeconds: number
+  ): Promise<{ locked: boolean; remainingAttempts: number; remainingMinutes: number } | null> {
+    if (!lockKey || !this.isPostgresConfigured()) return null;
+    try {
+      const rows = await PostgresClient.query<{ hit_count: number; is_locked: boolean }>(
+        `INSERT INTO auth_rate_limits (bucket_key, hit_count, reset_at, locked_until)
+         VALUES (
+           $1,
+           1,
+           NOW() + ($2::text || ' seconds')::interval,
+           CASE WHEN 1 >= $4 THEN NOW() + ($3::text || ' seconds')::interval ELSE NULL END
+         )
+         ON CONFLICT (bucket_key) DO UPDATE SET
+           hit_count = CASE
+             WHEN auth_rate_limits.reset_at <= NOW() THEN 1
+             ELSE auth_rate_limits.hit_count + 1
+           END,
+           reset_at = CASE
+             WHEN auth_rate_limits.reset_at <= NOW()
+               THEN NOW() + ($2::text || ' seconds')::interval
+             ELSE auth_rate_limits.reset_at
+           END,
+           locked_until = CASE
+             WHEN (CASE WHEN auth_rate_limits.reset_at <= NOW() THEN 1 ELSE auth_rate_limits.hit_count + 1 END) >= $4
+               THEN NOW() + ($3::text || ' seconds')::interval
+             ELSE NULL
+           END
+         RETURNING hit_count, (locked_until IS NOT NULL AND locked_until > NOW()) AS is_locked`,
+        [lockKey, windowSeconds, lockoutSeconds, maxAttempts]
+      );
+      const row = rows[0];
+      if (!row) return null;
+      const count = Number(row.hit_count);
+      if (row.is_locked) {
+        return {
+          locked: true,
+          remainingAttempts: 0,
+          remainingMinutes: Math.ceil(lockoutSeconds / 60),
+        };
+      }
+      return {
+        locked: false,
+        remainingAttempts: Math.max(0, maxAttempts - count),
+        remainingMinutes: 0,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  public async resetPostgresLockAsync(lockKey: string): Promise<void> {
+    if (!lockKey || !this.isPostgresConfigured()) return;
+    try {
+      await PostgresClient.query(`DELETE FROM auth_rate_limits WHERE bucket_key = $1`, [lockKey]);
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
 }
 
 // Global Singleton for the process

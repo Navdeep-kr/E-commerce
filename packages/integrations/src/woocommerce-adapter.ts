@@ -114,10 +114,69 @@ export class WooCommerceAdapter implements OrdersProvider, InventoryProvider {
   async pushStockLevels(
     updates: StockSyncUpdate[]
   ): Promise<{ updatedCount: number; errors: string[] }> {
-    return {
-      updatedCount: updates.length,
-      errors: [],
+    const { siteUrl, consumerKey, consumerSecret } = this.config;
+    const isLive = Boolean(
+      siteUrl &&
+      consumerKey &&
+      consumerSecret &&
+      !consumerKey.startsWith("ck_mock") &&
+      !siteUrl.includes("example.com")
+    );
+
+    if (!isLive) {
+      return {
+        updatedCount: updates.length,
+        errors: [],
+      };
+    }
+
+    const baseUrl = siteUrl.replace(/\/$/, "");
+    const authHeader = Buffer.from(`${consumerKey}:${consumerSecret}`).toString("base64");
+    const headers = {
+      Authorization: `Basic ${authHeader}`,
+      "Content-Type": "application/json",
     };
+
+    let updatedCount = 0;
+    const errors: string[] = [];
+
+    for (const item of updates) {
+      try {
+        const searchRes = await fetch(
+          `${baseUrl}/wp-json/wc/v3/products?sku=${encodeURIComponent(item.sku)}`,
+          { headers, signal: AbortSignal.timeout(8000) }
+        );
+        if (!searchRes.ok) {
+          errors.push(`${item.sku}: WooCommerce lookup HTTP ${searchRes.status}`);
+          continue;
+        }
+        const matches = (await searchRes.json()) as Array<{ id: number }>;
+        const productId = matches[0]?.id;
+        if (!productId) {
+          errors.push(`${item.sku}: SKU not found in WooCommerce`);
+          continue;
+        }
+
+        const updateRes = await fetch(`${baseUrl}/wp-json/wc/v3/products/${productId}`, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({
+            manage_stock: true,
+            stock_quantity: Math.max(0, Math.floor(item.availableStock)),
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!updateRes.ok) {
+          errors.push(`${item.sku}: WooCommerce stock update HTTP ${updateRes.status}`);
+          continue;
+        }
+        updatedCount += 1;
+      } catch (err) {
+        errors.push(`${item.sku}: ${err instanceof Error ? err.message : "Network error"}`);
+      }
+    }
+
+    return { updatedCount, errors };
   }
 
   async fetchRemoteStock(skus: string[]): Promise<Record<string, number>> {

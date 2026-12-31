@@ -27,8 +27,11 @@ export async function POST(request: Request) {
     const { orderId, rateId } = parsed.data;
     const adapter = createShippingAdapter();
 
-    // 1. Purchase real or sandbox carrier label
+    // 1. Purchase real or self-hosted 4x6 shipping label
     const label = await adapter.buyLabel(rateId);
+    const resolvedLabelUrl = label.labelUrl.startsWith("/api/fulfillment/label")
+      ? `${label.labelUrl}&order=${encodeURIComponent(orderId)}`
+      : label.labelUrl;
 
     // 2. Closed-loop DB transition: mark shipped, deduct committed stock, log movement & accounting COGS/postage
     const updated = db.completeOrderShipment(orgId, orderId, {
@@ -36,19 +39,19 @@ export async function POST(request: Request) {
       carrier: label.carrier,
       service: label.service,
       trackingNumber: label.trackingNumber,
-      labelUrl: label.labelUrl,
+      labelUrl: resolvedLabelUrl,
       costMinor: label.costMinor,
       actorName: auth.session.fullName,
     });
     await db.flushAsync();
 
-    // 3. Dispatch customer shipping confirmation email
+    // 3. Dispatch customer shipping confirmation email if RESEND_API_KEY is configured
     const customerEmail = updated?.order?.billing_address
       ? (updated.order.billing_address as Record<string, string>).email ||
         (updated.order.shipping_address as Record<string, string>)?.email
       : undefined;
 
-    if (customerEmail) {
+    if (customerEmail && process.env.RESEND_API_KEY) {
       const mailer = new EmailMessagingAdapter(process.env.RESEND_API_KEY);
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
       const trackUrl = `${appUrl}/${auth.session.organizationSlug}/track?order=${encodeURIComponent(
@@ -72,7 +75,7 @@ export async function POST(request: Request) {
         carrier: label.carrier,
         service: label.service,
         trackingNumber: label.trackingNumber,
-        labelUrl: label.labelUrl,
+        labelUrl: resolvedLabelUrl,
         costMinor: label.costMinor,
       },
       message: `Order ${updated?.order.order_number || orderId} packed, inventory deducted, ledger posted, and marked SHIPPED (${label.trackingNumber}).`,
